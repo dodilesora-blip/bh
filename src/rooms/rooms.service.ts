@@ -229,7 +229,8 @@ export class RoomsService {
                     publicId,
                     folder: 'horohouse/rooms/images',
                     resourceType: 'image',
-                    transformation: [{ width: 2048, height: 2048, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
+                    // Room photos aren't stamped: Cloudinary resizes them, in its best automatic quality
+                    transformation: [{ width: 2048, height: 2048, crop: 'limit', quality: 'auto:best', fetch_format: 'auto' }],
                 });
                 return { url: result.secure_url, publicId: result.public_id };
             })

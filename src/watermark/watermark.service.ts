@@ -6,91 +6,112 @@ const sharp: typeof import('sharp').default = require('sharp');
 
 /** Cloudinary refuses images above 10 MB */
 const MAX_UPLOAD_BYTES = 9.5 * 1024 * 1024;
+/** Longest side of a stored photo: sharp on a phone held sideways and on a laptop */
+const MAX_EDGE = 2048;
 
-/**
- * The app's Explore cards cut photos to this height / width, keeping the middle. The mark
- * stays inside that cut, so it's never sliced or lost on a card (square and portrait photos
- * lose a lot of their bottom there), and above the photo dots, which sit in its last 8%. The
- * smaller map cards cut a little more: the clearance covers them too.
- */
-const CARD_RATIO = 0.66;
-const CARD_CLEARANCE = 0.15;
+/** One tile of the pattern, as a share of the photo's shorter side: two logos per tile */
+const TILE = 0.43;
+/** How strong the logos are: faint, so the home stays the subject */
+const STRENGTH = 0.16;
+/** The logos lean like a stamp */
+const ANGLE = -24;
 
 @Injectable()
 export class WatermarkService {
   private readonly logger = new Logger(WatermarkService.name);
 
   /**
-   * The HH logo and the name on one line, low in the middle of the photo: white, with a soft
-   * dark edge so it stays readable on white walls. The layer is only as big as the mark: one
-   * the size of a phone photo would cost ~50 MB of memory per upload.
+   * A faint pattern of small HH logos with the name, tilted and repeated across the whole
+   * photo, so it can't be cropped off. White with a soft dark edge: it shows on dark rooms and
+   * on white walls alike.
+   *
+   * Only one tile is drawn (two logos, the second offset half a tile so rows are staggered),
+   * and sharp repeats it (tile: true). A layer the size of a phone photo would cost ~50 MB of
+   * memory per upload.
    *
    * Drawn as vector outlines (<path>), never as <text>. librsvg (what sharp uses for SVG) only
    * renders fonts installed on the machine and ignores @font-face, and the server image has
    * none: every letter came out as a square. Outlines need no font.
    */
-  private signature(width: number, height: number): { input: Buffer; left: number; top: number } {
-    const size = Math.min(width, height) * 0.062; // the logo
-    const cap = size * 0.5; // capital letters of the name
-    const gap = size * 0.26;
+  private pattern(
+    width: number,
+    height: number,
+  ): { input: Buffer; tile: true } {
+    const short = Math.min(width, height);
+    // Never larger than the photo (sharp refuses that)
+    const t = Math.max(1, Math.min(short, Math.round(short * TILE)));
+    const size = t * 0.086; // the logo
+    const cap = size * 0.42; // capital letters of the name
+    const gap = size * 0.3;
     const scale = cap / HOROHOUSE_LABEL.capHeight;
     const total = size + gap + HOROHOUSE_LABEL.width * scale;
-    const blur = size * 0.1;
-    const pad = blur * 4; // room for the dark edge
-
-    // Never larger than the photo (sharp refuses that)
-    const w = Math.max(1, Math.min(width, Math.ceil(total + pad * 2)));
-    const h = Math.max(1, Math.min(height, Math.ceil(size + pad * 2)));
-
-    const shown = Math.min(height, width * CARD_RATIO); // the height a card shows
-    const bottom = (height + shown) / 2 - shown * CARD_CLEARANCE; // where the logo ends
-    const clamp = (x: number, max: number) => Math.round(Math.min(Math.max(0, x), max));
+    const blur = size * 0.08;
 
     const n = (x: number) => x.toFixed(3);
     const { ring } = HOROHOUSE_MARK;
-    const x0 = (w - total) / 2;
+    // One logo + name, centred on (cx, cy) and tilted
+    const stamp = (cx: number, cy: number) => `
+    <g transform="rotate(${ANGLE} ${n(cx)} ${n(cy)}) translate(${n(cx - total / 2)} ${n(cy - size / 2)})">
+      <g transform="scale(${(size / HOROHOUSE_MARK.size).toFixed(6)})">
+        <circle cx="${ring.centre}" cy="${ring.centre}" r="${ring.radius}" fill="none" stroke="#FFFFFF" stroke-width="${ring.stroke}"/>
+        <path fill="#FFFFFF" d="${HOROHOUSE_MARK.d}"/>
+      </g>
+      <path fill="#FFFFFF" transform="translate(${n(size + gap)} ${n((size + cap) / 2)}) scale(${scale.toFixed(6)})" d="${HOROHOUSE_LABEL.d}"/>
+    </g>`;
 
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${t}" height="${t}">
   <defs>
-    <filter id="edge" filterUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}">
+    <filter id="edge" filterUnits="userSpaceOnUse" x="0" y="0" width="${t}" height="${t}">
       <feGaussianBlur in="SourceAlpha" stdDeviation="${n(blur)}"/>
-      <feComponentTransfer><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+      <feComponentTransfer><feFuncA type="linear" slope="0.6"/></feComponentTransfer>
       <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-  <g opacity="0.9" filter="url(#edge)">
-    <g transform="translate(${n(x0)} ${n(pad)}) scale(${(size / HOROHOUSE_MARK.size).toFixed(6)})">
-      <circle cx="${ring.centre}" cy="${ring.centre}" r="${ring.radius}" fill="none" stroke="#FFFFFF" stroke-width="${ring.stroke}"/>
-      <path fill="#FFFFFF" d="${HOROHOUSE_MARK.d}"/>
-    </g>
-    <path fill="#FFFFFF" transform="translate(${n(x0 + size + gap)} ${n(pad + (size + cap) / 2)}) scale(${scale.toFixed(6)})" d="${HOROHOUSE_LABEL.d}"/>
+  <g opacity="${STRENGTH}" filter="url(#edge)">${stamp(t * 0.25, t * 0.25)}${stamp(t * 0.75, t * 0.75)}
   </g>
 </svg>`;
 
-    return {
-      input: Buffer.from(svg),
-      left: clamp((width - w) / 2, width - w),
-      top: clamp(bottom - size - pad, height - h),
-    };
+    return { input: Buffer.from(svg), tile: true };
   }
 
+  /**
+   * The photo as it's stored: turned upright, no bigger than MAX_EDGE, stamped, and saved
+   * once in high quality. This file is what Cloudinary keeps as-is (no re-save there), so
+   * every step that loses detail happens here, once.
+   */
   async applyWatermark(imageBuffer: Buffer): Promise<Buffer> {
-    const { width = 800, height = 600, orientation = 1, format } = await sharp(imageBuffer).metadata();
+    const {
+      width = 800,
+      height = 600,
+      orientation = 1,
+      format,
+    } = await sharp(imageBuffer).metadata();
     // Phone photos carry their rotation in EXIF: 5 to 8 are a quarter turn, so the picture
     // people see has its sides swapped
-    const [w, h] = orientation >= 5 ? [height, width] : [width, height];
-    const overlay = this.signature(w, h);
+    const [upW, upH] = orientation >= 5 ? [height, width] : [width, height];
+    // Its size once fitted inside MAX_EDGE (never enlarged)
+    const fit = Math.min(1, MAX_EDGE / Math.max(upW, upH));
+    const w = Math.max(1, Math.round(upW * fit));
+    const h = Math.max(1, Math.round(upH * fit));
+    const overlay = this.pattern(w, h);
 
-    // One pass: turned upright, stamped and saved once. It used to be saved twice, which
-    // blurred photos a little more each time.
+    // One pass: upright, resized with the sharpest filter, stamped (sharp composites after
+    // resizing) and saved once. Colours keep full detail (4:4:4) instead of half (4:2:0),
+    // which kept edges of walls and furniture crisp.
     const save = (quality: number) => {
-      const stamped = sharp(imageBuffer).rotate().composite([overlay]);
-      if (format === 'jpeg') stamped.jpeg({ quality });
-      else if (format === 'webp') stamped.webp({ quality });
+      const stamped = sharp(imageBuffer)
+        .rotate()
+        .resize(w, h, { fit: 'fill', kernel: 'lanczos3' })
+        .composite([overlay]);
+      if (format === 'jpeg') {
+        stamped.jpeg({ quality, mozjpeg: true, chromaSubsampling: '4:4:4' });
+      } else if (format === 'webp') {
+        stamped.webp({ quality, smartSubsample: true });
+      }
       return stamped.toBuffer();
     };
 
     const out = await save(90);
-    return out.length > MAX_UPLOAD_BYTES ? save(80) : out;
+    return out.length > MAX_UPLOAD_BYTES ? save(82) : out;
   }
 }

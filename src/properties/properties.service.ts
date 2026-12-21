@@ -822,7 +822,7 @@ export class PropertiesService implements OnModuleInit {
         publicId,
         folder: 'horohouse/properties/images',
         resourceType: 'image',
-        transformation: [{ width: 2048, height: 2048, crop: 'limit', quality: 'auto', fetch_format: 'auto' }],
+        // Already resized and saved in high quality (WatermarkService): stored as-is, no second save
       });
       return { url: result.secure_url, publicId: result.public_id };
     }),
