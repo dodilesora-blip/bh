@@ -2,7 +2,9 @@
 // either can cancel. Accepting holds the date (a whole day holds both day and evening) and
 // declines the other requests it clashes with. Everyone concerned is told in the app and on
 // their phone, in their language.
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { WalletService } from '../payments/services/wallet.service';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Property, PropertyDocument, ListingType, ApprovalStatus } from '../properties/schemas/property.schema';
@@ -10,7 +12,7 @@ import { User, UserRole } from '../users/schemas/user.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
 import { cleanEventHall, HALL_EVENT_TYPES, HALL_SLOTS, type HallSlot } from '../properties/event-hall';
-import { HallBooking, HallBookingDocument, HallBookingStatus, HOLDING_STATUSES } from './hall-booking.schema';
+import { HallBooking, HallBookingDocument, HallBookingStatus, HallPayPart, HOLDING_STATUSES } from './hall-booking.schema';
 import { addDays, priceHall, slotsClash, todayInCameroon } from './hall-pricing';
 
 export interface RequestHallInput {
@@ -31,6 +33,13 @@ const SLOT_WORDS: Record<HallSlot, { en: string; fr: string }> = {
 /** "2027-01-15" → "15/01/2027" */
 const dmy = (date: string) => date.split('-').reverse().join('/');
 const idOf = (v: any) => String(v?._id ?? v ?? '');
+/** HoroHouse's commission on what the owner receives (deposit and balance), as for stays */
+export const HALL_PLATFORM_FEE_RATE = 0.1;
+const PART_WORDS: Record<HallPayPart, { fr: string }> = {
+  deposit: { fr: 'acompte' },
+  balance: { fr: 'solde' },
+  caution: { fr: 'caution' },
+};
 
 @Injectable()
 export class HallBookingsService {
@@ -40,7 +49,114 @@ export class HallBookingsService {
     @InjectModel(HallBooking.name) private readonly bookings: Model<HallBookingDocument>,
     @InjectModel(Property.name) private readonly properties: Model<PropertyDocument>,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() @Inject(forwardRef(() => WalletService)) private readonly wallet?: WalletService,
   ) {}
+
+  // ── Payments (through checkout, purpose "hall") ─────────────────────────────
+
+  /**
+   * What the guest pays for `part` now: the deposit once accepted, the balance once the
+   * deposit is paid, the caution any time after acceptance. Before the event only.
+   */
+  async payable(bookingId: string, part: HallPayPart, userId: string): Promise<{ amount: number; label: string; propertyTitle: string }> {
+    const b: any = await this.load(bookingId);
+    if (idOf(b.guestId) !== String(userId)) throw new ForbiddenException('Only the guest pays this booking');
+    if (b.status !== HallBookingStatus.ACCEPTED) throw new BadRequestException('The owner must accept the request first');
+    if (b.date < todayInCameroon()) throw new BadRequestException('The event date has passed');
+    const paid = b.payments ?? {};
+    if (paid[part]) throw new ConflictException('Already paid');
+    if (part === 'balance' && !paid.deposit) throw new BadRequestException('Pay the deposit first');
+    const amount = part === 'deposit' ? b.price?.deposit : part === 'balance' ? b.price?.balance : b.price?.caution;
+    if (!(Number(amount) > 0)) throw new BadRequestException('Nothing to pay for this');
+    const p: any = await this.properties.findById(b.propertyId).select('title').lean().exec();
+    const title = String(p?.title ?? 'Salle');
+    return { amount: Number(amount), label: `${title} · ${PART_WORDS[part].fr} · ${dmy(b.date)}`, propertyTitle: title };
+  }
+
+  /**
+   * A part was paid (called once per paid checkout). Deposit and balance: the owner's share
+   * (after the 10 % commission) is held in their wallet until the day after the event. The
+   * caution stays with HoroHouse. `not_possible` (cancelled meanwhile…) lets checkout flag
+   * the payment for a refund.
+   */
+  async markPaid(bookingId: string, part: HallPayPart, info: { amount: number; checkoutPaymentId: string; method?: string; providerReference?: string; paidAt?: Date }): Promise<'activated' | 'already_done' | 'not_possible'> {
+    if (!Types.ObjectId.isValid(bookingId)) return 'not_possible';
+    const b: any = await this.bookings.findById(bookingId).lean().exec();
+    if (!b) return 'not_possible';
+    if (b.payments?.[part]?.checkoutPaymentId === info.checkoutPaymentId) return 'already_done';
+    if (b.payments?.[part] || b.status !== HallBookingStatus.ACCEPTED) return 'not_possible';
+
+    const earns = part !== 'caution';
+    const platformFee = earns ? Math.round(info.amount * HALL_PLATFORM_FEE_RATE) : 0;
+    const hostShare = earns ? info.amount - platformFee : 0;
+    const record = {
+      amount: info.amount, paidAt: info.paidAt ?? new Date(), checkoutPaymentId: info.checkoutPaymentId,
+      method: info.method, providerReference: info.providerReference,
+      ...(earns ? { hostShare, platformFee } : {}),
+    };
+    // Only once per part, and only while still accepted
+    const set: any = { [`payments.${part}`]: record };
+    if (part === 'caution') set.cautionState = 'held';
+    const updated = await this.bookings.findOneAndUpdate(
+      { _id: b._id, status: HallBookingStatus.ACCEPTED, [`payments.${part}`]: { $exists: false } },
+      { $set: set, ...(earns ? { $inc: { hostHeld: hostShare } } : {}) },
+      { new: true },
+    ).lean().exec();
+    if (!updated) return 'not_possible';
+    if (earns && hostShare > 0) {
+      try { await this.wallet?.holdFunds(idOf(b.hostId), hostShare); } catch (e: any) {
+        this.logger.error(`Hall booking ${bookingId}: hold of ${hostShare} for the owner failed: ${e?.message}`);
+      }
+    }
+    const p: any = await this.properties.findById(b.propertyId).select('title images').lean().exec();
+    const amt = `${info.amount.toLocaleString('fr-FR')} FCFA`;
+    const words = {
+      deposit: { enT: 'Deposit received', en: 'the deposit', frT: 'Acompte reçu', fr: "l'acompte" },
+      balance: { enT: 'Balance received', en: 'the balance', frT: 'Solde reçu', fr: 'le solde' },
+      caution: { enT: 'Caution received', en: 'the caution', frT: 'Caution reçue', fr: 'la caution' },
+    }[part];
+    void this.tell(idOf(b.hostId), NotificationType.PAYMENT_RECEIVED, String(b._id), p,
+      { title: words.enT, message: `The guest paid ${words.en} (${amt}) for "${p?.title}" on ${dmy(b.date)}.` },
+      { title: words.frT, message: `Le client a payé ${words.fr} (${amt}) pour « ${p?.title} » le ${dmy(b.date)}.` },
+      '/hall-bookings/hosting');
+    return 'activated';
+  }
+
+  /**
+   * Every morning: the events that took place are done, and the owner's held money becomes
+   * withdrawable (the day after the event, as for stays).
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_6AM, { name: 'hall-payouts', timeZone: 'Africa/Douala' })
+  async releasePastEvents(): Promise<number> {
+    const today = todayInCameroon();
+    const due: any[] = await this.bookings
+      .find({ status: HallBookingStatus.ACCEPTED, date: { $lt: today }, payoutReleasedAt: { $exists: false } })
+      .limit(500)
+      .lean()
+      .exec();
+    let released = 0;
+    for (const b of due) {
+      // Claim it first, so two servers never release twice
+      const claimed = await this.bookings.findOneAndUpdate(
+        { _id: b._id, payoutReleasedAt: { $exists: false } },
+        { $set: { payoutReleasedAt: new Date(), status: HallBookingStatus.COMPLETED } },
+      ).lean().exec();
+      if (!claimed) continue;
+      const held = Number(b.hostHeld) || 0;
+      if (held > 0 && this.wallet) {
+        try {
+          await this.wallet.releaseHeldFunds(idOf(b.hostId), held, `Event hall booking ${dmy(b.date)}`, `HALL-${b._id}`);
+          released++;
+        } catch (e: any) {
+          // Put it back to be retried tomorrow
+          await this.bookings.updateOne({ _id: b._id }, { $unset: { payoutReleasedAt: 1 }, $set: { status: HallBookingStatus.ACCEPTED } }).exec();
+          this.logger.error(`Hall booking ${b._id}: payout release failed: ${e?.message}`);
+        }
+      }
+    }
+    if (due.length) this.logger.log(`Hall events done: ${due.length}, payouts released: ${released}`);
+    return released;
+  }
 
   /** The dates and slots already held, from `from` for `days` days (public: for the calendar) */
   async taken(propertyId: string, from?: string, days = 120): Promise<{ date: string; slot: HallSlot }[]> {
@@ -136,7 +252,14 @@ export class HallBookingsService {
   async findOne(id: string, user: User) {
     const b: any = await this.load(id);
     this.assertParty(b, user);
-    return b;
+    // With the hall and both people, for the booking screen
+    return this.bookings
+      .findById(b._id)
+      .populate('propertyId', 'title city neighborhood images eventHall')
+      .populate('guestId', 'name profilePicture')
+      .populate('hostId', 'name profilePicture')
+      .lean()
+      .exec();
   }
 
   async accept(id: string, user: User) {
@@ -194,6 +317,10 @@ export class HallBookingsService {
     const by = this.assertParty(b, user);
     if (![HallBookingStatus.REQUESTED, HallBookingStatus.ACCEPTED].includes(b.status)) {
       throw new BadRequestException('This booking can’t be cancelled any more');
+    }
+    // Once something is paid, a refund is needed: HoroHouse's team handles that cancellation
+    if (Object.keys(b.payments ?? {}).length > 0 && by !== 'admin') {
+      throw new BadRequestException('A payment was made on this booking. Contact HoroHouse support to cancel it.');
     }
     const why = String(reason ?? '').trim().slice(0, 500);
     const updated = await this.bookings

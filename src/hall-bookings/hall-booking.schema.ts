@@ -17,6 +17,22 @@ export enum HallBookingStatus {
   COMPLETED = 'completed',
 }
 
+/** The parts a guest pays: deposit (30 %) after acceptance, then the balance; the caution apart */
+export const HALL_PAY_PARTS = ['deposit', 'balance', 'caution'] as const;
+export type HallPayPart = (typeof HALL_PAY_PARTS)[number];
+
+/** A part once paid (through checkout: Mobile Money or card) */
+export interface HallPartPaid {
+  amount: number;
+  paidAt: Date;
+  checkoutPaymentId: string;
+  method?: string;
+  providerReference?: string;
+  /** Deposit and balance: what the owner gets after HoroHouse's commission, held until the day after the event */
+  hostShare?: number;
+  platformFee?: number;
+}
+
 /** Statuses that hold the date and slot */
 export const HOLDING_STATUSES = [HallBookingStatus.ACCEPTED, HallBookingStatus.COMPLETED];
 
@@ -68,6 +84,22 @@ export class HallBooking {
 
   @Prop()
   answeredAt?: Date;
+
+  /** What was paid, part by part */
+  @Prop({ type: Object, default: {} })
+  payments: Partial<Record<HallPayPart, HallPartPaid>>;
+
+  /** The owner's money held in their wallet (pending) until the day after the event */
+  @Prop({ default: 0 })
+  hostHeld: number;
+
+  /** When the held money became withdrawable */
+  @Prop()
+  payoutReleasedAt?: Date;
+
+  /** The caution is kept by HoroHouse and given back after the event (or kept for damage) */
+  @Prop({ type: String, enum: ['none', 'held', 'refunded', 'kept'], default: 'none' })
+  cautionState: 'none' | 'held' | 'refunded' | 'kept';
 }
 
 export const HallBookingSchema = SchemaFactory.createForClass(HallBooking);

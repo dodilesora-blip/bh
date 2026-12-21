@@ -34,6 +34,7 @@ import { EssentialsService } from '../essentials/essentials.service';
 import { SplitPaymentsService } from '../split-payments/split-payments.service';
 import { normalizeCmPhone } from './momo.util';
 import type { CheckoutPaymentDocument, CheckoutPurchase, CheckoutPurpose } from './schemas/checkout-payment.schema';
+import { HallBookingsService } from '../hall-bookings/hall-bookings.service';
 
 /** The boost types the app sells (getBoostOptions only prices these) */
 const SOLD_BOOSTS: string[] = [BoostType.STANDARD, BoostType.FEATURED, BoostType.HOMEPAGE, BoostType.SOCIAL_MEDIA];
@@ -44,6 +45,8 @@ export interface PurchaseRequest {
   changeId?: string;
   orderId?: string;
   cycleId?: string;
+  hallBookingId?: string;
+  hallPart?: 'deposit' | 'balance' | 'caution';
   planName?: string;
   billingCycle?: 'monthly' | 'quarterly' | 'yearly';
   propertyId?: string;
@@ -62,7 +65,7 @@ export interface PurchaseQuote {
 }
 
 export interface QuoteView {
-  purpose: 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent';
+  purpose: 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall';
   amount: number;
   currency: 'XAF';
   label: string;
@@ -100,6 +103,7 @@ export class PurchaseGateway {
     @Inject(forwardRef(() => BookingChangesService)) private readonly dateChanges: BookingChangesService,
     private readonly essentials: EssentialsService,
     private readonly rent: SplitPaymentsService,
+    @Inject(forwardRef(() => HallBookingsService)) private readonly halls: HallBookingsService,
     private readonly hostPlans: HostPlansService,
   ) {}
 
@@ -112,6 +116,18 @@ export class PurchaseGateway {
     if (!user) throw new NotFoundException('Compte introuvable.');
     const local = normalizeCmPhone(user.phoneNumber);
     const base = { customerName: user.name, customerPhone: local ?? undefined };
+
+    if (req.purpose === 'hall') {
+      if (!req.hallBookingId || !isValidObjectId(req.hallBookingId) || !req.hallPart) throw new BadRequestException('Réservation invalide.');
+      const h = await this.halls.payable(req.hallBookingId, req.hallPart, userId);
+      return {
+        ...base,
+        amount: h.amount,
+        // One pending attempt per booking and part
+        key: `hall:${req.hallBookingId}:${req.hallPart}`,
+        purchase: { label: h.label, hallBookingId: req.hallBookingId, hallPart: req.hallPart, propertyTitle: h.propertyTitle },
+      };
+    }
 
     if (req.purpose === 'rent') {
       if (!req.cycleId || !isValidObjectId(req.cycleId)) throw new BadRequestException('Loyer invalide.');
@@ -262,7 +278,7 @@ export class PurchaseGateway {
       purchase: q.purchase,
       walletBalance,
       // Booking changes and kit orders can be refunded through CamerPay only
-      canUseWallet: req.purpose !== 'date_change' && req.purpose !== 'essentials' && req.purpose !== 'rent' && walletBalance >= q.amount && q.amount > 0,
+      canUseWallet: req.purpose !== 'date_change' && req.purpose !== 'essentials' && req.purpose !== 'rent' && req.purpose !== 'hall' && walletBalance >= q.amount && q.amount > 0,
       planBoostsLeft,
       canUsePlanCredit: req.purpose === 'boost' && planBoostsLeft !== 0,
     };
@@ -328,6 +344,19 @@ export class PurchaseGateway {
   ): Promise<{ result: PurchaseResult; purchase: CheckoutPurchase; reason?: string }> {
     const purchase: CheckoutPurchase = { ...(payment.purchase ?? {}) };
     const userId = String(payment.userId);
+
+    if (payment.purpose === 'hall') {
+      const result = await this.halls.markPaid(String(purchase.hallBookingId), purchase.hallPart!, {
+        amount: payment.amount,
+        checkoutPaymentId: String(payment._id),
+        method: payment.operator ?? payment.method,
+        providerReference: payment.providerReference,
+        paidAt: payment.paidAt,
+      });
+      if (result === 'not_possible') return { result, purchase, reason: 'hall_part_not_payable' };
+      // endsAt tells the waiting screen it is done
+      return { result, purchase: { ...purchase, endsAt: payment.paidAt ?? new Date() } };
+    }
 
     if (payment.purpose === 'rent') {
       const result = await this.rent.markSharePaidFromCheckout(String(purchase.cycleId), userId, {
