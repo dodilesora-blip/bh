@@ -51,6 +51,9 @@ import {
 import { escapeRegex } from '../common/regex.util';
 import { NearbyService, NearbyPlace, NEARBY_RADIUS } from '../geocoding/nearby.service';
 import { calendarHoldFilter } from '../bookings/calendar-hold';
+import { cleanEventHall, hallFromPrice } from './event-hall';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/schemas/notification.schema';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -117,6 +120,9 @@ export function listingKindQuery(kind: ListingKindFilter): Record<string, unknow
   };
 }
 
+/** Shown when someone tries to list or switch on a home for sale */
+const SALE_GONE = 'Homes for sale are no longer listed on HoroHouse. You can list it to rent instead.';
+
 @Injectable()
 export class PropertiesService implements OnModuleInit {
   private readonly logger = new Logger(PropertiesService.name);
@@ -137,7 +143,53 @@ export class PropertiesService implements OnModuleInit {
     @Optional() private readonly hostPlans?: HostPlansService,
     @Optional() private readonly hostInsights?: HostInsightsService,
     @Optional() private readonly nearby?: NearbyService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) { }
+
+  /**
+   * Tells a listing's owner (and its agent, if another person) that HoroHouse approved or
+   * refused it: in the app and on the phone, in their language. Tapping it opens the listing,
+   * which shows the reason and an "Edit listing" button when it was refused.
+   * Never blocks the decision: a failure is only logged.
+   */
+  private async notifyReviewDecision(listing: any, approved: boolean, reason?: string): Promise<void> {
+    if (!this.notifications || !listing) return;
+    const id = String(listing._id ?? '');
+    const title = String(listing.title ?? '').trim() || 'Your listing';
+    const people = [listing.ownerId, listing.agentId]
+      .map((p: any) => String(p?._id ?? p ?? ''))
+      .filter((p, i, all) => Types.ObjectId.isValid(p) && all.indexOf(p) === i);
+
+    const why = reason?.trim();
+    const en = approved
+      ? { title: 'Your listing is live', message: `"${title}" was approved. Guests can now find it.` }
+      : {
+          title: 'Your listing wasn’t approved',
+          message: `"${title}" needs changes${why ? `: ${why}` : '.'} Edit it and we’ll check it again.`,
+        };
+    const fr = approved
+      ? { title: 'Votre annonce est en ligne', message: `« ${title} » a été approuvée. Les voyageurs peuvent maintenant la trouver.` }
+      : {
+          title: 'Votre annonce n’a pas été approuvée',
+          message: `« ${title} » doit être modifiée${why ? ` : ${why}` : '.'} Modifiez-la et nous la vérifierons à nouveau.`,
+        };
+
+    await Promise.all(
+      people.map((userId) =>
+        this.notifications!.create(
+          {
+            userId,
+            type: NotificationType.PROPERTY_UPDATE,
+            ...en,
+            link: `/property/${id}`,
+            // propertyId: the push carries the listing's photo
+            metadata: { propertyId: id, kind: approved ? 'listing_approved' : 'listing_rejected', ...(why ? { reason: why } : {}) },
+          } as any,
+          fr,
+        ).catch((e: any) => this.logger.error(`Listing ${id}: review notice to ${userId} failed: ${e?.message}`)),
+      ),
+    );
+  }
 
   /**
    * Churches, mosques, hospitals, restaurants, schools… near a listing.
@@ -172,6 +224,27 @@ export class PropertiesService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await this.ensureIndexes();
+    await this.hideSaleListings();
+  }
+
+  /**
+   * Selling was removed from HoroHouse: homes listed for sale are hidden (switched off, never
+   * deleted), so their owners keep them and nothing is lost. Runs on every start; it only
+   * touches listings still switched on, so after the first time it changes nothing.
+   */
+  private async hideSaleListings(): Promise<void> {
+    try {
+      const res = await this.propertyModel
+        .updateMany({ listingType: ListingType.SALE, isActive: true }, { $set: { isActive: false } })
+        .exec();
+      if (res.modifiedCount > 0) {
+        this.cacheInvalidate('featured_');
+        this.cacheInvalidate('recent_');
+        this.logger.log(`Selling removed: ${res.modifiedCount} listing(s) for sale switched off`);
+      }
+    } catch (e: any) {
+      this.logger.error(`Could not switch off listings for sale: ${e?.message}`);
+    }
   }
 
   /**
@@ -273,6 +346,20 @@ export class PropertiesService implements OnModuleInit {
 
       const isAdmin = user.role === UserRole.ADMIN;
 
+      if ((createPropertyDto.listingType as string) === ListingType.SALE) {
+        throw new BadRequestException(SALE_GONE);
+      }
+      // Event halls: cleaned details; the card price is the lowest slot, charged per day
+      if (createPropertyDto.listingType === ListingType.EVENT_HALL) {
+        const hall = cleanEventHall(createPropertyDto.eventHall);
+        (restDto as any).eventHall = hall;
+        (restDto as any).price = hallFromPrice(hall);
+        (restDto as any).type = PropertyType.EVENT_HALL;
+        createPropertyDto.pricingUnit = PricingUnit.DAILY;
+      } else {
+        delete (restDto as any).eventHall;
+      }
+
       if (createPropertyDto.listingType === ListingType.SHORT_TERM) {
         this.validateShortTermFields(createPropertyDto);
       }
@@ -331,6 +418,25 @@ export class PropertiesService implements OnModuleInit {
       this.logger.log(
         `Property created: ${savedProperty._id} by user ${user._id} (approvalStatus: ${savedProperty.approvalStatus})`,
       );
+
+      // A listing waiting for HoroHouse: the listings team hears about it (app, phone, email).
+      // Listings an admin adds are approved already. Never blocks the save.
+      if (savedProperty.approvalStatus === ApprovalStatus.PENDING) {
+        const kinds: Record<string, string> = { short_term: 'short stay', rent: 'to rent', sale: 'for sale' };
+        const kind = kinds[String(createPropertyDto.listingType)] ?? '';
+        const city = String(createPropertyDto.city ?? '').trim();
+        const where = [kind, city].filter(Boolean).join(', ');
+        const by = String((user as any).name ?? '').trim();
+        const title = String(createPropertyDto.title ?? '').trim() || 'A listing';
+        void this.notifications
+          ?.notifyAdmins({
+            title: 'New listing waiting for approval',
+            message: `"${title}"${where ? ` (${where})` : ''}${by ? ` by ${by}` : ''} is waiting for approval.`,
+            link: '/admin/properties?filter=pending',
+            metadata: { kind: 'listing_submitted', propertyId: String(savedProperty._id) },
+          })
+          .catch((e: any) => this.logger.error(`Listing ${savedProperty._id}: new-listing alert failed: ${e?.message}`));
+      }
 
       return savedProperty;
     } catch (error) {
@@ -535,7 +641,7 @@ export class PropertiesService implements OnModuleInit {
       // Fetch only the fields we need for the permission check — not the full document
       const property = await this.propertyModel
         .findById(id)
-        .select('ownerId agentId title description city type price originalPrice listingType images amenities shortTermAmenities houseRules studentDetails awaitingHostConfirmation')
+        .select('ownerId agentId title description city type price originalPrice listingType images amenities shortTermAmenities houseRules studentDetails awaitingHostConfirmation approvalStatus')
         .lean()
         .exec();
 
@@ -550,6 +656,37 @@ export class PropertiesService implements OnModuleInit {
 
       // Only the create route may set who a listing is for
       delete (updatePropertyDto as any).onBehalfOf;
+
+      // Selling was removed: no listing becomes one for sale, and old ones can't be switched on
+      if ((updatePropertyDto.listingType as string) === ListingType.SALE) {
+        throw new BadRequestException(SALE_GONE);
+      }
+      if ((property as any).listingType === ListingType.SALE && updatePropertyDto.isActive === true) {
+        throw new BadRequestException(SALE_GONE);
+      }
+      // Event halls: details cleaned again, and the card price follows the slot prices
+      if (updatePropertyDto.eventHall !== undefined) {
+        const isHall = (updatePropertyDto.listingType ?? (property as any).listingType) === ListingType.EVENT_HALL;
+        if (!isHall) {
+          delete updatePropertyDto.eventHall;
+        } else {
+          const hall = cleanEventHall(updatePropertyDto.eventHall);
+          (updatePropertyDto as any).eventHall = hall;
+          updatePropertyDto.price = hallFromPrice(hall);
+          updatePropertyDto.pricingUnit = PricingUnit.DAILY;
+          (updatePropertyDto as any).type = PropertyType.EVENT_HALL;
+        }
+      }
+
+      const isAdmin = user.role === UserRole.ADMIN;
+      // Verified and featured are HoroHouse's to give (PATCH :id/verify and :id/feature)
+      if (!isAdmin) {
+        delete (updatePropertyDto as any).isVerified;
+        delete (updatePropertyDto as any).isFeatured;
+      }
+      // A refused listing that its owner fixes goes back to HoroHouse to be checked again,
+      // and the old reason goes (the app shows "Waiting for approval" instead)
+      const resubmit = !isAdmin && (property as any).approvalStatus === ApprovalStatus.REJECTED;
 
       // Set up by the team: only its owner can put it online, and doing so is their confirmation
       if ((property as any).awaitingHostConfirmation && updatePropertyDto.isActive === true) {
@@ -640,7 +777,16 @@ export class PropertiesService implements OnModuleInit {
         // Nested settings are merged field by field. Saving the whole object used to wipe
         // whatever the screen didn't send (e.g. the edit screen erased check-in times,
         // safety items and smoking / party rules).
-        .findByIdAndUpdate(id, { $set: this.toMergeSet(updatePropertyDto, property) }, { new: true })
+        .findByIdAndUpdate(
+          id,
+          resubmit
+            ? {
+                $set: { ...this.toMergeSet(updatePropertyDto, property), approvalStatus: ApprovalStatus.PENDING },
+                $unset: { rejectionReason: '' },
+              }
+            : { $set: this.toMergeSet(updatePropertyDto, property) },
+          { new: true },
+        )
         .populate('ownerId', 'name email phoneNumber')
         .populate('agentId', 'name email phoneNumber agency')
         .lean()
@@ -652,7 +798,23 @@ export class PropertiesService implements OnModuleInit {
       this.cacheInvalidate(`similar_${id}`);
       this.cacheInvalidate('featured_');
 
-      this.logger.log(`Property updated: ${id} by user ${user._id}`);
+      this.logger.log(
+        `Property updated: ${id} by user ${user._id}${resubmit ? ' (refused listing sent back for review)' : ''}`,
+      );
+      // The listings team hears that a refused listing came back: in the app, on the phone,
+      // and by email. Never blocks the save.
+      if (resubmit) {
+        const title = String((updatedProperty as any).title ?? (property as any).title ?? '').trim() || 'A listing';
+        const by = String((user as any).name ?? '').trim();
+        void this.notifications
+          ?.notifyAdmins({
+            title: 'Listing sent back for review',
+            message: `"${title}" was refused and has been edited${by ? ` by ${by}` : ''}. It's waiting for approval again.`,
+            link: '/admin/properties?filter=pending',
+            metadata: { kind: 'listing_resubmitted', propertyId: id },
+          })
+          .catch((e: any) => this.logger.error(`Listing ${id}: resubmission alert failed: ${e?.message}`));
+      }
       return updatedProperty as unknown as Property;
     } catch (error) {
       this.logger.error(`Error updating property ${id}:`, error);
@@ -729,6 +891,7 @@ export class PropertiesService implements OnModuleInit {
     this.cacheInvalidate('featured_');
     this.cacheInvalidate('recent_');
     this.logger.log(`Property ${id} approved by admin ${admin._id}`);
+    void this.notifyReviewDecision(updated, true);
     // A host someone invited published their first listing: reward who invited them
     const ownerId = (updated as any)?.ownerId?._id ?? (updated as any)?.ownerId;
     if (ownerId) void this.hostPlans?.onListingApproved(String(ownerId));
@@ -756,6 +919,7 @@ export class PropertiesService implements OnModuleInit {
       .exec();
 
     this.logger.log(`Property ${id} rejected by admin ${admin._id}. Reason: ${reason ?? 'none'}`);
+    void this.notifyReviewDecision(updated, false, reason);
     return updated as unknown as Property;
   }
 
@@ -2287,12 +2451,12 @@ export class PropertiesService implements OnModuleInit {
     if (property.city)        raw.push(property.city.toLowerCase());
     if (property.neighborhood) raw.push(...property.neighborhood.toLowerCase().split(' '));
     if (property.type)        raw.push(property.type.toString().toLowerCase());
-    // Listing type labels (help surface rent/sale/short_term listings in search)
+    // Listing type labels (help surface rent/short_term listings in search)
     if (property.listingType) {
       raw.push(property.listingType.toString().toLowerCase());
       if (property.listingType === 'rent')  raw.push('location', 'louer', 'rental');
-      if (property.listingType === 'sale')  raw.push('vente', 'vendre', 'acheter', 'sale');
       if (property.listingType === 'short_term') raw.push('sejour', 'nuit', 'hotel', 'airbnb');
+      if (property.listingType === 'event_hall') raw.push('salle', 'fete', 'mariage', 'evenement', 'reception', 'event', 'hall', 'party');
     }
     // Furnished boost
     if (property.amenities?.furnished) raw.push('meuble', 'furnished');

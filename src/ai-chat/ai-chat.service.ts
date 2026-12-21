@@ -355,9 +355,6 @@ export class AiChatService {
     if (lowerMessage.includes('louer') || lowerMessage.includes('rent') || lowerMessage.includes('location')) {
       filters.listingType = 'rent';
       hasFilters = true;
-    } else if (lowerMessage.includes('acheter') || lowerMessage.includes('buy') || lowerMessage.includes('vente')) {
-      filters.listingType = 'sale';
-      hasFilters = true;
     }
 
     // Check for cities

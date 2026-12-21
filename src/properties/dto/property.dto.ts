@@ -158,9 +158,14 @@ export class CreatePropertyDto {
   @IsEnum(PropertyType)
   type: PropertyType;
 
-  @ApiProperty({ enum: ListingType, description: 'Use short_term for hotels, vacation rentals, etc.' })
-  @IsEnum(ListingType)
+  @ApiProperty({ enum: [ListingType.RENT, ListingType.SHORT_TERM, ListingType.EVENT_HALL], description: 'short_term for hotels and stays, event_hall for salles de fête (selling was removed)' })
+  @IsIn([ListingType.RENT, ListingType.SHORT_TERM, ListingType.EVENT_HALL], { message: 'Homes for sale are no longer listed on HoroHouse' })
   listingType: ListingType;
+
+  @ApiPropertyOptional({ description: 'Event halls only: capacity, events, equipment, slot prices, caution (see event-hall.ts)' })
+  @IsOptional()
+  @IsObject()
+  eventHall?: Record<string, any>;
 
   @ApiProperty()
   @IsString()

@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
+import type { EventHallDetails } from '../event-hall';
 
 export type PropertyDocument = Property & Document;
 
@@ -27,6 +28,8 @@ export enum PropertyType {
   HOSTEL = 'hostel',
   RESORT = 'resort',
   SERVICED_APARTMENT = 'serviced_apartment',
+  /** Salle de fête: details in `eventHall` */
+  EVENT_HALL = 'event_hall',
 }
 
 export enum PropertyStatus {
@@ -44,15 +47,20 @@ export enum ApprovalStatus {
 }
 
 export enum ListingType {
+  /** Legacy: selling was removed from HoroHouse. Kept so old listings still load; never accepted */
   SALE = 'sale',
   RENT = 'rent',
   SHORT_TERM = 'short_term',
+  /** Salles de fête, rented by the day or time slot (see event-hall.ts) */
+  EVENT_HALL = 'event_hall',
 }
 
 export enum PricingUnit {
   NIGHTLY = 'nightly',
   WEEKLY = 'weekly',
   MONTHLY = 'monthly',
+  /** Event halls: per day or time slot */
+  DAILY = 'daily',
 }
 
 export enum CancellationPolicy {
@@ -572,6 +580,11 @@ export class Property {
     default: null,
   })
   studentDetails?: StudentDetails;
+
+  // ── Event hall (salle de fête) ────────────────────────────────────────────
+  /** Only for listingType event_hall: capacity, events, equipment, slot prices, caution… */
+  @Prop({ type: Object, default: null })
+  eventHall?: EventHallDetails | null;
 
   // ── Owner / agent ─────────────────────────────────────────────────────────
 

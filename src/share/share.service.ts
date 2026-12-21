@@ -66,9 +66,12 @@ export class ShareService {
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
   ) {}
 
-  /** Public website that opens the app (or the web version) for a listing or host */
+  /**
+   * Public website that opens the app (or the web version) for a listing or host. www:
+   * horohouse.com redirects there, and the app's links are checked on the address itself.
+   */
   private webBase(): string {
-    return (process.env.PUBLIC_WEB_URL || 'https://horohouse.com').replace(/\/+$/, '');
+    return (process.env.PUBLIC_WEB_URL || 'https://www.horohouse.com').replace(/\/+$/, '');
   }
 
   private apiBase(): string {
