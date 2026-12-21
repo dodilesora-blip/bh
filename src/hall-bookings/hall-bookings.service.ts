@@ -1,0 +1,259 @@
+// Booking a salle de fête: the guest asks for a date and slot, the owner accepts or declines,
+// either can cancel. Accepting holds the date (a whole day holds both day and evening) and
+// declines the other requests it clashes with. Everyone concerned is told in the app and on
+// their phone, in their language.
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { Property, PropertyDocument, ListingType, ApprovalStatus } from '../properties/schemas/property.schema';
+import { User, UserRole } from '../users/schemas/user.schema';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/schemas/notification.schema';
+import { cleanEventHall, HALL_EVENT_TYPES, HALL_SLOTS, type HallSlot } from '../properties/event-hall';
+import { HallBooking, HallBookingDocument, HallBookingStatus, HOLDING_STATUSES } from './hall-booking.schema';
+import { addDays, priceHall, slotsClash, todayInCameroon } from './hall-pricing';
+
+export interface RequestHallInput {
+  propertyId: string;
+  date: string;
+  slot: HallSlot;
+  guests: number;
+  eventType?: string;
+  extras?: string[];
+  message?: string;
+}
+
+const SLOT_WORDS: Record<HallSlot, { en: string; fr: string }> = {
+  full_day: { en: 'whole day', fr: 'journée complète' },
+  day: { en: 'day', fr: 'journée' },
+  evening: { en: 'evening', fr: 'soirée' },
+};
+/** "2027-01-15" → "15/01/2027" */
+const dmy = (date: string) => date.split('-').reverse().join('/');
+const idOf = (v: any) => String(v?._id ?? v ?? '');
+
+@Injectable()
+export class HallBookingsService {
+  private readonly logger = new Logger(HallBookingsService.name);
+
+  constructor(
+    @InjectModel(HallBooking.name) private readonly bookings: Model<HallBookingDocument>,
+    @InjectModel(Property.name) private readonly properties: Model<PropertyDocument>,
+    @Optional() private readonly notifications?: NotificationsService,
+  ) {}
+
+  /** The dates and slots already held, from `from` for `days` days (public: for the calendar) */
+  async taken(propertyId: string, from?: string, days = 120): Promise<{ date: string; slot: HallSlot }[]> {
+    if (!Types.ObjectId.isValid(propertyId)) throw new NotFoundException('Hall not found');
+    const start = from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : todayInCameroon();
+    const end = addDays(start, Math.min(Math.max(days, 1), 400));
+    const rows = await this.bookings
+      .find({ propertyId: new Types.ObjectId(propertyId), status: { $in: HOLDING_STATUSES }, date: { $gte: start, $lt: end } })
+      .select('date slot')
+      .lean()
+      .exec();
+    return rows.map((r: any) => ({ date: r.date, slot: r.slot }));
+  }
+
+  async request(input: RequestHallInput, user: User): Promise<HallBooking> {
+    const guestId = idOf(user);
+    if (!Types.ObjectId.isValid(input.propertyId)) throw new NotFoundException('Hall not found');
+    const p: any = await this.properties.findById(input.propertyId).lean().exec();
+    if (!p || p.listingType !== ListingType.EVENT_HALL) throw new NotFoundException('Hall not found');
+    if (!p.isActive || p.approvalStatus !== ApprovalStatus.APPROVED) throw new BadRequestException('This hall is not open for bookings');
+    const hostId = idOf(p.ownerId);
+    if (hostId === guestId) throw new BadRequestException('You can’t book your own hall');
+
+    const hall = cleanEventHall(p.eventHall);
+    if (!HALL_SLOTS.includes(input.slot) || !hall.slots[input.slot]?.enabled) {
+      throw new BadRequestException('This hall isn’t offered for that slot');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new BadRequestException('Pick a date');
+    const earliest = addDays(todayInCameroon(), hall.minNoticeDays ?? 0);
+    if (input.date < earliest) {
+      throw new BadRequestException(`This hall must be booked at least ${hall.minNoticeDays ?? 0} day(s) ahead`);
+    }
+    const guests = Math.round(Number(input.guests));
+    const max = Math.max(hall.seated, hall.standing ?? 0);
+    if (!(guests >= 1)) throw new BadRequestException('Give the number of guests');
+    if (guests > max) throw new BadRequestException(`This hall holds up to ${max} guests`);
+
+    await this.assertFree(input.propertyId, input.date, input.slot);
+
+    const { price, extras, unknownExtras } = priceHall(hall, input.date, input.slot, input.extras ?? []);
+    if (unknownExtras.length) throw new BadRequestException(`Unknown option: ${unknownExtras.join(', ')}`);
+    const eventType = HALL_EVENT_TYPES.includes(input.eventType as any) ? input.eventType! : 'other';
+
+    // One open request per guest, hall, date and slot
+    const open = await this.bookings.exists({
+      propertyId: p._id, guestId: new Types.ObjectId(guestId), date: input.date, slot: input.slot, status: HallBookingStatus.REQUESTED,
+    });
+    if (open) throw new ConflictException('You already asked for this date and slot');
+
+    const created = await this.bookings.create({
+      propertyId: p._id,
+      guestId: new Types.ObjectId(guestId),
+      hostId: new Types.ObjectId(hostId),
+      date: input.date,
+      slot: input.slot,
+      guests,
+      eventType,
+      extras,
+      message: String(input.message ?? '').trim().slice(0, 1000),
+      price,
+      status: HallBookingStatus.REQUESTED,
+    });
+
+    const name = String((user as any).name ?? '').trim();
+    void this.tell(hostId, NotificationType.BOOKING_REQUEST, String(created._id), p,
+      { title: 'New request for your hall', message: `${name || 'A guest'} asks for "${p.title}" on ${dmy(input.date)} (${SLOT_WORDS[input.slot].en}), ${guests} guests.` },
+      { title: 'Nouvelle demande pour votre salle', message: `${name || 'Un client'} demande « ${p.title} » le ${dmy(input.date)} (${SLOT_WORDS[input.slot].fr}), ${guests} invités.` },
+      '/hall-bookings/hosting');
+    return created.toObject() as HallBooking;
+  }
+
+  /** The guest's requests and bookings, newest first */
+  mine(user: User) {
+    return this.bookings
+      .find({ guestId: new Types.ObjectId(idOf(user)) })
+      .sort({ createdAt: -1 })
+      .populate('propertyId', 'title city neighborhood images eventHall')
+      .lean()
+      .exec();
+  }
+
+  /** Requests and bookings for the halls this user owns */
+  hosting(user: User) {
+    return this.bookings
+      .find({ hostId: new Types.ObjectId(idOf(user)) })
+      .sort({ date: 1, createdAt: -1 })
+      .populate('propertyId', 'title city neighborhood images')
+      .populate('guestId', 'name profilePicture')
+      .lean()
+      .exec();
+  }
+
+  async findOne(id: string, user: User) {
+    const b: any = await this.load(id);
+    this.assertParty(b, user);
+    return b;
+  }
+
+  async accept(id: string, user: User) {
+    const b: any = await this.load(id);
+    this.assertHost(b, user);
+    if (b.status !== HallBookingStatus.REQUESTED) throw new BadRequestException('This request was already answered');
+    await this.assertFree(String(b.propertyId), b.date, b.slot);
+
+    const updated: any = await this.bookings
+      .findOneAndUpdate({ _id: b._id, status: HallBookingStatus.REQUESTED }, { status: HallBookingStatus.ACCEPTED, answeredAt: new Date() }, { new: true })
+      .lean()
+      .exec();
+    if (!updated) throw new ConflictException('This request was already answered');
+
+    // The other requests for a slot that now clashes are declined
+    const others: any[] = await this.bookings
+      .find({ propertyId: b.propertyId, date: b.date, status: HallBookingStatus.REQUESTED, _id: { $ne: b._id } })
+      .lean()
+      .exec();
+    const p: any = await this.properties.findById(b.propertyId).select('title images').lean().exec();
+    for (const o of others.filter((o) => slotsClash(o.slot, b.slot))) {
+      await this.bookings.updateOne({ _id: o._id, status: HallBookingStatus.REQUESTED }, {
+        status: HallBookingStatus.DECLINED, declineReason: 'Date taken', answeredAt: new Date(),
+      }).exec();
+      void this.tell(idOf(o.guestId), NotificationType.BOOKING_REJECTED, String(o._id), p,
+        { title: 'Date no longer available', message: `"${p?.title}" is booked on ${dmy(o.date)}. Try another date.` },
+        { title: 'Date plus disponible', message: `« ${p?.title} » est réservée le ${dmy(o.date)}. Essayez une autre date.` });
+    }
+
+    const deposit = Number(b.price?.deposit) || 0;
+    void this.tell(idOf(b.guestId), NotificationType.BOOKING_CONFIRMED, String(b._id), p,
+      { title: 'Your request was accepted', message: `"${p?.title}" is yours on ${dmy(b.date)}. Next: a deposit of ${deposit.toLocaleString('fr-FR')} FCFA.` },
+      { title: 'Votre demande est acceptée', message: `« ${p?.title} » est à vous le ${dmy(b.date)}. Prochaine étape : un acompte de ${deposit.toLocaleString('fr-FR')} FCFA.` });
+    return updated;
+  }
+
+  async decline(id: string, reason: string | undefined, user: User) {
+    const b: any = await this.load(id);
+    this.assertHost(b, user);
+    if (b.status !== HallBookingStatus.REQUESTED) throw new BadRequestException('This request was already answered');
+    const why = String(reason ?? '').trim().slice(0, 500);
+    const updated = await this.bookings
+      .findByIdAndUpdate(b._id, { status: HallBookingStatus.DECLINED, declineReason: why || undefined, answeredAt: new Date() }, { new: true })
+      .lean()
+      .exec();
+    const p: any = await this.properties.findById(b.propertyId).select('title images').lean().exec();
+    void this.tell(idOf(b.guestId), NotificationType.BOOKING_REJECTED, String(b._id), p,
+      { title: 'Your request was declined', message: `"${p?.title}" isn’t available on ${dmy(b.date)}${why ? `: ${why}` : '.'}` },
+      { title: 'Votre demande est refusée', message: `« ${p?.title} » n’est pas disponible le ${dmy(b.date)}${why ? ` : ${why}` : '.'}` });
+    return updated;
+  }
+
+  async cancel(id: string, reason: string | undefined, user: User) {
+    const b: any = await this.load(id);
+    const by = this.assertParty(b, user);
+    if (![HallBookingStatus.REQUESTED, HallBookingStatus.ACCEPTED].includes(b.status)) {
+      throw new BadRequestException('This booking can’t be cancelled any more');
+    }
+    const why = String(reason ?? '').trim().slice(0, 500);
+    const updated = await this.bookings
+      .findByIdAndUpdate(b._id, { status: HallBookingStatus.CANCELLED, cancelReason: why || undefined, cancelledBy: by === 'host' ? 'host' : 'guest' }, { new: true })
+      .lean()
+      .exec();
+    const p: any = await this.properties.findById(b.propertyId).select('title images').lean().exec();
+    const other = by === 'host' ? idOf(b.guestId) : idOf(b.hostId);
+    void this.tell(other, NotificationType.BOOKING_CANCELLED, String(b._id), p,
+      { title: 'Booking cancelled', message: `The booking of "${p?.title}" on ${dmy(b.date)} was cancelled${why ? `: ${why}` : '.'}` },
+      { title: 'Réservation annulée', message: `La réservation de « ${p?.title} » le ${dmy(b.date)} est annulée${why ? ` : ${why}` : '.'}` },
+      by === 'host' ? undefined : '/hall-bookings/hosting');
+    return updated;
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+
+  private async load(id: string) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Booking not found');
+    const b = await this.bookings.findById(id).lean().exec();
+    if (!b) throw new NotFoundException('Booking not found');
+    return b;
+  }
+
+  private assertHost(b: any, user: User) {
+    if (idOf(b.hostId) !== idOf(user) && user.role !== UserRole.ADMIN) throw new ForbiddenException('Only the hall’s owner can answer');
+  }
+
+  /** The guest, the owner or an admin; says which */
+  private assertParty(b: any, user: User): 'guest' | 'host' | 'admin' {
+    if (idOf(b.guestId) === idOf(user)) return 'guest';
+    if (idOf(b.hostId) === idOf(user)) return 'host';
+    if (user.role === UserRole.ADMIN) return 'admin';
+    throw new ForbiddenException('Not your booking');
+  }
+
+  /** Refuses a date and slot already held (a whole day holds both halves) */
+  private async assertFree(propertyId: string, date: string, slot: HallSlot) {
+    const held: any[] = await this.bookings
+      .find({ propertyId: new Types.ObjectId(propertyId), date, status: { $in: HOLDING_STATUSES } })
+      .select('slot')
+      .lean()
+      .exec();
+    if (held.some((h) => slotsClash(h.slot, slot))) throw new ConflictException('This date and slot are already booked');
+  }
+
+  /** In-app + phone notice, in the person's language; never blocks the booking */
+  private async tell(
+    userId: string, type: NotificationType, bookingId: string, property: any,
+    en: { title: string; message: string }, fr: { title: string; message: string }, link?: string,
+  ) {
+    if (!this.notifications || !Types.ObjectId.isValid(userId)) return;
+    try {
+      await this.notifications.create({
+        userId, type, ...en,
+        link: link ?? `/hall-bookings/${bookingId}`,
+        metadata: { hallBookingId: bookingId, propertyId: idOf(property?._id) },
+      } as any, fr);
+    } catch (e: any) {
+      this.logger.error(`Hall booking ${bookingId}: notice to ${userId} failed: ${e?.message}`);
+    }
+  }
+}

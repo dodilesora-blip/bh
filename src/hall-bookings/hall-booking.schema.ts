@@ -1,0 +1,75 @@
+// A request to book a salle de fête for one date and slot. The guest asks, the owner accepts
+// or declines. Payment (deposit, balance, caution) comes after acceptance.
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Document, Types } from 'mongoose';
+import { HALL_SLOTS, type HallSlot } from '../properties/event-hall';
+import type { HallPrice } from './hall-pricing';
+
+export type HallBookingDocument = HallBooking & Document;
+
+export enum HallBookingStatus {
+  /** Sent by the guest, waiting for the owner */
+  REQUESTED = 'requested',
+  /** The owner said yes: the date and slot are held */
+  ACCEPTED = 'accepted',
+  DECLINED = 'declined',
+  CANCELLED = 'cancelled',
+  COMPLETED = 'completed',
+}
+
+/** Statuses that hold the date and slot */
+export const HOLDING_STATUSES = [HallBookingStatus.ACCEPTED, HallBookingStatus.COMPLETED];
+
+@Schema({ timestamps: true })
+export class HallBooking {
+  @Prop({ type: Types.ObjectId, ref: 'Property', required: true, index: true })
+  propertyId: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true, index: true })
+  guestId: Types.ObjectId;
+
+  /** The hall's owner (who accepts) */
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true, index: true })
+  hostId: Types.ObjectId;
+
+  /** The event's date, "YYYY-MM-DD" (a calendar day in Cameroon) */
+  @Prop({ required: true, match: /^\d{4}-\d{2}-\d{2}$/ })
+  date: string;
+
+  @Prop({ type: String, enum: HALL_SLOTS, required: true })
+  slot: HallSlot;
+
+  @Prop({ required: true, min: 1 })
+  guests: number;
+
+  @Prop({ default: 'other' })
+  eventType: string;
+
+  @Prop({ type: [{ name: String, price: Number }], default: [] })
+  extras: { name: string; price: number }[];
+
+  @Prop({ trim: true, maxlength: 1000, default: '' })
+  message: string;
+
+  @Prop({ type: Object, required: true })
+  price: HallPrice;
+
+  @Prop({ type: String, enum: Object.values(HallBookingStatus), default: HallBookingStatus.REQUESTED, index: true })
+  status: HallBookingStatus;
+
+  @Prop({ trim: true, maxlength: 500 })
+  declineReason?: string;
+
+  @Prop({ trim: true, maxlength: 500 })
+  cancelReason?: string;
+
+  @Prop({ type: String, enum: ['guest', 'host'] })
+  cancelledBy?: 'guest' | 'host';
+
+  @Prop()
+  answeredAt?: Date;
+}
+
+export const HallBookingSchema = SchemaFactory.createForClass(HallBooking);
+// Availability and clash checks: one hall, one date
+HallBookingSchema.index({ propertyId: 1, date: 1, status: 1 });

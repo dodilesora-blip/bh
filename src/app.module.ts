@@ -28,6 +28,7 @@ import { AiChatModule } from './ai-chat/ai-chat.module';
 import { ChatModule } from './chat/chat.module';
 import { LeadsModule } from './leads/leads.module';
 import { AppointmentsModule } from './appointments/appointments.module';
+import { HallBookingsModule } from './hall-bookings/hall-bookings.module';
 import { SystemSettingsModule } from './system-settings/system-settings.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { ReportsModule } from './reports/reports.module';
@@ -126,6 +127,7 @@ import { TeamModule } from './team/team.module';
     ChatModule,
     LeadsModule,
     AppointmentsModule,
+    HallBookingsModule,
     SystemSettingsModule,
     BookingsModule,
     ReportsModule,
