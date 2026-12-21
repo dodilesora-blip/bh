@@ -104,6 +104,11 @@ export class NotificationsService {
       ? new Types.ObjectId(rawUserId)
       : rawUserId;
 
+    // The photo it's about (listing cover, or the person's picture), kept with the notification:
+    // the app's list and live banner show it, like the phone push does
+    const [photo] = await this.photosFor([createNotificationDto.metadata]);
+    if (photo) createNotificationDto = { ...createNotificationDto, metadata: { ...(createNotificationDto.metadata ?? {}), image: photo } };
+
     const notification = new this.notificationModel({
       ...createNotificationDto,
       userId: userIdObj,
@@ -128,7 +133,7 @@ export class NotificationsService {
 
     // 🔥 Actually send an OS-level push (works even when app is backgrounded/killed)
     try {
-      const image = await this.pushImageFor(createNotificationDto.metadata);
+      const image = photo ?? (await this.pushImageFor(createNotificationDto.metadata));
       await this.pushNotificationsService.sendToUser(String(createNotificationDto.userId), {
         title: createNotificationDto.title,
         body: createNotificationDto.message,
@@ -174,6 +179,43 @@ export class NotificationsService {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * The photo each notification is about, like Airbnb: an explicit metadata.image, else the
+   * cover of its listing (straight, or through its booking), else the sender's picture.
+   * Batched: one query per kind for a whole list. Never throws: no photo at worst.
+   */
+  private async photosFor(metas: Array<Record<string, any> | undefined | null>): Promise<(string | undefined)[]> {
+    const out: (string | undefined)[] = metas.map((m) => pushImageUrl(m?.image));
+    try {
+      const idOf = (v: any) => (v && Types.ObjectId.isValid(String(v)) ? String(v) : '');
+      const bookingIds = [...new Set(metas.map((m, i) => (out[i] || idOf(m?.propertyId) ? '' : idOf(m?.bookingId))).filter(Boolean))];
+      const bookingProp = new Map<string, string>();
+      if (bookingIds.length) {
+        const Booking = this.userModel.db.model('Booking');
+        const rows: any[] = await Booking.find({ _id: { $in: bookingIds } }).select('propertyId').lean().exec();
+        rows.forEach((b) => b?.propertyId && bookingProp.set(String(b._id), String(b.propertyId)));
+      }
+      const propOf = (m: any) => idOf(m?.propertyId) || bookingProp.get(idOf(m?.bookingId)) || '';
+      const propIds = [...new Set(metas.map((m, i) => (out[i] ? '' : propOf(m))).filter(Boolean))];
+      const covers = new Map<string, string | undefined>();
+      if (propIds.length) {
+        const rows: any[] = await this.propertyModel.find({ _id: { $in: propIds } }).select('images').lean().exec();
+        rows.forEach((p) => covers.set(String(p._id), listingCoverUrl(p?.images)));
+      }
+      metas.forEach((m, i) => { if (!out[i]) out[i] = covers.get(propOf(m)); });
+      const personOf = (m: any) => idOf(m?.senderId) || idOf(m?.fromUserId) || idOf(m?.actorId);
+      const people = [...new Set(metas.map((m, i) => (out[i] ? '' : personOf(m))).filter(Boolean))];
+      if (people.length) {
+        const rows: any[] = await this.userModel.find({ _id: { $in: people } }).select('profilePicture').lean().exec();
+        const pics = new Map(rows.map((u) => [String(u._id), pushImageUrl(u?.profilePicture)]));
+        metas.forEach((m, i) => { if (!out[i]) out[i] = pics.get(personOf(m)); });
+      }
+    } catch (e: any) {
+      this.logger.warn(`Notification photos skipped: ${e?.message}`);
+    }
+    return out;
   }
 
   /** Push groups the user can turn off; anything else is always sent */
@@ -278,6 +320,13 @@ export class NotificationsService {
       ]);
 
       this.logger.log(`[findByUser] Query results: ${notifications.length} notifications, ${total} total, ${unreadCount} unread`);
+
+      // Saved before photos were kept: find them now (one query per kind, never fails the list)
+      const missing = notifications.filter((n: any) => !n?.metadata?.image);
+      if (missing.length) {
+        const photos = await this.photosFor(missing.map((n: any) => n.metadata));
+        missing.forEach((n: any, i) => { if (photos[i]) n.metadata = { ...(n.metadata ?? {}), image: photos[i] }; });
+      }
 
       return {
         notifications: notifications as Notification[],
