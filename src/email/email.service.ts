@@ -103,7 +103,7 @@ export class EmailService {
       },
       social: {
         facebook: c('SOCIAL_FACEBOOK_URL', 'https://facebook.com/horohouse'),
-        tiktok: c('SOCIAL_TIKTOK_URL', 'https://www.tiktok.com/@horohouse'),
+        tiktok: c('SOCIAL_TIKTOK_URL', 'https://www.tiktok.com/@horohouseofficiel'),
         linkedin: c('SOCIAL_LINKEDIN_URL', 'https://linkedin.com/company/horohouse'),
       },
     };

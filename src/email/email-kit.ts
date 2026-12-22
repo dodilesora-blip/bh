@@ -186,9 +186,9 @@ export function body(x: Parts): string {
     x.callout ? callout(x.callout) : '',
     x.checklist ? checklist(x.checklist) : '',
     x.listings?.length ? listings(x.listings) : '',
-    x.code ? code(x.code) : '',
     x.cta ? button(x.cta.href, x.cta.label, x.cta.color) : '',
     x.rawLink ? `<p style="margin:10px 0 0;font-family:${FONT};font-size:13px;line-height:20px;color:${MUTED};">${x.rawLink.label}<br/><a href="${x.rawLink.href}" style="color:${BRAND_BLUE};word-break:break-all;">${esc(x.rawLink.href)}</a></p>` : '',
+    x.code ? `<div style="height:8px"></div>${code(x.code)}` : '',
     x.secondary ? `<div style="margin:0 0 6px;"><a href="${x.secondary.href}" style="font-family:${FONT};font-size:14px;font-weight:600;color:${BRAND_BLUE};text-decoration:underline;">${x.secondary.label}</a></div>` : '',
     x.outro ? p(x.outro, 'margin-top:12px;') : '',
   ].join('');
