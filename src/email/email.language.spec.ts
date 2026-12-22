@@ -59,4 +59,18 @@ describe('emails in the recipient app language', () => {
     await service.sendWelcomeEmail('a@b.co', 'Ana');
     expect(sent[0].subject).toBe('Welcome to HoroHouse!');
   });
+
+  it('every email has the store badges, the social links and escapes listing titles', async () => {
+    const { service, sent } = build('fr');
+    await service.sendBookingConfirmationEmail('a@b.co', 'Ana', {
+      propertyTitle: '<img src=x onerror=alert(1)>', checkIn: '2026-12-01', checkOut: '2026-12-03', nights: 2, totalAmount: 50000, currency: 'XAF', bookingId: 'b1',
+    });
+    const html: string = sent[0].html;
+    expect(html).toContain('/email/badge-app-store.png');
+    expect(html).toContain('https://play.google.com/store/apps/details?id=com.horohouse.app');
+    expect(html).toContain('/email/social-tiktok.png');
+    expect(html).toContain('/email/art-calendar.png');
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;img src=x');
+  });
 });

@@ -42,6 +42,8 @@ export interface EventHallDetails {
   setting: HallSetting;
   parkingSpots?: number;
   eventTypes: string[];
+  /** With "other": the events the owner typed (e.g. "Remise de diplômes, séminaires") */
+  otherEvents?: string;
   equipment: string[];
   chairs?: number;
   tables?: number;
@@ -103,6 +105,7 @@ export function cleanEventHall(raw: any): EventHallDetails {
     setting: pick(raw.setting, HALL_SETTINGS, 'indoor'),
     parkingSpots: num(raw.parkingSpots, 0, 10_000),
     eventTypes: list(raw.eventTypes, HALL_EVENT_TYPES),
+    otherEvents: undefined,
     equipment: list(raw.equipment, HALL_EQUIPMENT),
     chairs: num(raw.chairs, 0, 100_000),
     tables: num(raw.tables, 0, 10_000),
@@ -122,6 +125,11 @@ export function cleanEventHall(raw: any): EventHallDetails {
     setupHours: num(raw.setupHours, 0, 48),
     minNoticeDays: num(raw.minNoticeDays, 0, 365),
   };
+
+  // Only kept with "other" ticked: plain text, one line, short
+  const other = String(raw.otherEvents ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 120);
+  if (hall.eventTypes.includes('other') && other) hall.otherEvents = other;
+  else delete hall.otherEvents;
 
   if (hall.seated < 1) throw new BadRequestException('Give how many guests the hall seats');
   if (!HALL_SLOTS.some((s) => hall.slots[s].enabled)) {

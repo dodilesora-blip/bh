@@ -96,6 +96,7 @@ export function hostEmail(kind: HostEmailKind, d: HostEmailData, ctx: { t: T; fr
           `${d.guestName} souhaite réserver ${d.propertyTitle} du ${day(d.checkIn)} au ${day(d.checkOut)}. Répondez ici : ${ctx.links.booking}`,
         ),
         parts: {
+          art: 'calendar',
           badge: { text: t('Action needed', 'Action requise'), tone: 'amber' },
           title: t('You have a new booking request', 'Vous avez une nouvelle demande de réservation'),
           intro: `${hello} ${t(`<strong>${guest}</strong> would like to stay at <strong>${listing}</strong>.`, `<strong>${guest}</strong> souhaite séjourner à <strong>${listing}</strong>.`)}`,
@@ -125,6 +126,7 @@ export function hostEmail(kind: HostEmailKind, d: HostEmailData, ctx: { t: T; fr
           `${d.guestName} a réservé ${d.propertyTitle} du ${day(d.checkIn)} au ${day(d.checkOut)} et a payé. Détails : ${ctx.links.booking}`,
         ),
         parts: {
+          art: 'key',
           badge: { text: t('Confirmed and paid', 'Confirmée et payée'), tone: 'green' },
           title: t(`You're booked! ${guest} is coming`, `Réservation confirmée ! ${guest} arrive bientôt`),
           intro: `${hello} ${t(`Good news: <strong>${guest}</strong> booked <strong>${listing}</strong> and the payment went through.`, `Bonne nouvelle : <strong>${guest}</strong> a réservé <strong>${listing}</strong> et le paiement est passé.`)}`,
@@ -153,6 +155,7 @@ export function hostEmail(kind: HostEmailKind, d: HostEmailData, ctx: { t: T; fr
         preheader: t(`${d.guestName} cancelled. Your calendar is open again for these dates.`, `${d.guestName} a annulé. Votre calendrier est de nouveau libre pour ces dates.`),
         text: t(`${d.guestName} cancelled their booking at ${d.propertyTitle} (${day(d.checkIn)} to ${day(d.checkOut)}).`, `${d.guestName} a annulé sa réservation à ${d.propertyTitle} (${day(d.checkIn)} au ${day(d.checkOut)}).`),
         parts: {
+          art: 'calendar',
           badge: { text: t('Cancelled by the guest', 'Annulée par le voyageur'), tone: 'red' },
           title: t('A booking was cancelled', 'Une réservation a été annulée'),
           intro: `${hello} ${t(`<strong>${guest}</strong> cancelled their stay at <strong>${listing}</strong>.`, `<strong>${guest}</strong> a annulé son séjour à <strong>${listing}</strong>.`)}`,
@@ -171,6 +174,7 @@ export function hostEmail(kind: HostEmailKind, d: HostEmailData, ctx: { t: T; fr
         preheader: t(`Check-in ${day(d.checkIn)}${d.checkInTime ? ` at ${d.checkInTime}` : ''}. Here's what to get ready.`, `Arrivée le ${day(d.checkIn)}${d.checkInTime ? ` à ${d.checkInTime}` : ''}. Voici quoi préparer.`),
         text: t(`${d.guestName} checks in at ${d.propertyTitle} tomorrow.`, `${d.guestName} arrive demain à ${d.propertyTitle}.`),
         parts: {
+          art: 'suitcase',
           badge: { text: t('Arriving tomorrow', 'Arrivée demain'), tone: 'blue' },
           title: t(`Get ready for ${guest}`, `Préparez l’arrivée de ${guest}`),
           intro: `${hello} ${t(`<strong>${guest}</strong> checks in at <strong>${listing}</strong> tomorrow.`, `<strong>${guest}</strong> arrive demain à <strong>${listing}</strong>.`)}`,
@@ -190,6 +194,7 @@ export function hostEmail(kind: HostEmailKind, d: HostEmailData, ctx: { t: T; fr
         preheader: t('Accept or decline within 48 hours. The booking stays as it is until you answer.', 'Acceptez ou refusez sous 48 heures. La réservation ne change pas sans votre réponse.'),
         text: t(`${d.guestName} would like to move their stay to ${day(d.newCheckIn)} – ${day(d.newCheckOut)}. Answer: ${ctx.links.booking}`, `${d.guestName} souhaite déplacer son séjour au ${day(d.newCheckIn)} – ${day(d.newCheckOut)}. Répondre : ${ctx.links.booking}`),
         parts: {
+          art: 'clock',
           badge: { text: t('Action needed', 'Action requise'), tone: 'amber' },
           title: t('A guest wants to change their dates', 'Un voyageur souhaite changer ses dates'),
           intro: `${hello} ${t(`<strong>${guest}</strong> asked to move their stay at <strong>${listing}</strong>.`, `<strong>${guest}</strong> souhaite déplacer son séjour à <strong>${listing}</strong>.`)}`,
@@ -210,6 +215,7 @@ export function hostEmail(kind: HostEmailKind, d: HostEmailData, ctx: { t: T; fr
         preheader: t('Add your side so we can resolve it quickly.', 'Donnez votre version pour que nous puissions régler cela vite.'),
         text: t(`${d.guestName} reported a problem with their stay at ${d.propertyTitle}. Add your side: ${ctx.links.booking}`, `${d.guestName} a signalé un problème avec son séjour à ${d.propertyTitle}. Donnez votre version : ${ctx.links.booking}`),
         parts: {
+          art: 'chat',
           badge: { text: t('Needs your answer', 'Votre réponse est attendue'), tone: 'red' },
           title: t('A guest reported a problem', 'Un voyageur a signalé un problème'),
           intro: `${hello} ${t(`<strong>${guest}</strong> reported a problem with their stay at <strong>${listing}</strong>.`, `<strong>${guest}</strong> a signalé un problème avec son séjour à <strong>${listing}</strong>.`)}`,
@@ -231,6 +237,7 @@ export function hostEmail(kind: HostEmailKind, d: HostEmailData, ctx: { t: T; fr
         preheader: t(`Earnings from ${d.guestName ? `${d.guestName}'s stay at ` : ''}${d.propertyTitle} are now in your wallet.`, `Les revenus du séjour ${d.guestName ? `de ${d.guestName} ` : ''}à ${d.propertyTitle} sont dans votre portefeuille.`),
         text: t(`${money(d.amount)} from your booking at ${d.propertyTitle} can now be withdrawn: ${ctx.links.earnings}`, `${money(d.amount)} de votre réservation à ${d.propertyTitle} peuvent être retirés : ${ctx.links.earnings}`),
         parts: {
+          art: 'coins',
           badge: { text: t('Earnings released', 'Revenus disponibles'), tone: 'green' },
           title: t('Your earnings are ready', 'Vos revenus sont disponibles'),
           intro: `${hello} ${t(`The money from <strong>${listing}</strong> is now in your HoroHouse wallet.`, `L’argent de <strong>${listing}</strong> est maintenant dans votre portefeuille HoroHouse.`)}`,

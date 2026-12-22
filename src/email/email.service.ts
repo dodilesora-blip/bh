@@ -5,12 +5,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Resend } from 'resend';
 import { User, UserDocument } from '../users/schemas/user.schema';
-import { body as emailBody, esc as escHtml, frame } from './email-kit';
+import { body as emailBody, esc as escHtml, frame, Parts } from './email-kit';
 import { HostEmailData, HostEmailKind, hostEmail } from './host-emails';
-
-// ─── Brand (same as the app's opening screen) ────────────────────────────────
-
-const BRAND_BLUE = '#155dfc';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -95,6 +91,22 @@ export class EmailService {
 
   private get apiUrl(): string {
     return this.configService.get<string>('API_URL', 'https://backend-horohouse-production-c006.up.railway.app');
+  }
+
+  /** Store pages and social networks shown in every email's footer (override in env) */
+  private get footerLinks() {
+    const c = (k: string, d: string) => this.configService.get<string>(k, d);
+    return {
+      apps: {
+        ios: c('IOS_APP_URL', 'https://apps.apple.com/app/id6821951355'),
+        android: c('ANDROID_APP_URL', 'https://play.google.com/store/apps/details?id=com.horohouse.app'),
+      },
+      social: {
+        facebook: c('SOCIAL_FACEBOOK_URL', 'https://facebook.com/horohouse'),
+        tiktok: c('SOCIAL_TIKTOK_URL', 'https://www.tiktok.com/@horohouse'),
+        linkedin: c('SOCIAL_LINKEDIN_URL', 'https://linkedin.com/company/horohouse'),
+      },
+    };
   }
 
   private get supportEmail(): string {
@@ -198,18 +210,15 @@ export class EmailService {
       to: recipientEmail,
       subject: t(`Your home is ready to publish on ${this.brandName}`, `Votre logement est prêt à être publié sur ${this.brandName}`),
       text: `${this.hi(t, displayName)}\n\n${intro}\n\n${howToSignIn}${setUrl ? `\n\n${setUrl}\n\n${t('Code for the app', "Code pour l'application")}: ${resetToken}` : ''}\n\n${this.signoff(t)}`,
-      html: this.layout(this.brandName, `
-        <h2 style="margin-top:0;">${t('Your home is ready to publish', 'Votre logement est prêt à être publié')}</h2>
-        <p style="line-height:1.6;">${esc(this.hi(t, displayName))}</p>
-        <p style="line-height:1.6;">${esc(intro)}</p>
-        <p style="line-height:1.6;">${esc(howToSignIn)}</p>
-        ${setUrl ? `<div style="margin-top:24px;">${this.btn(setUrl, t('Choose my password', 'Choisir mon mot de passe'))}</div>
-        <div style="margin-top:20px;padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
-          <p style="margin:0 0 4px 0;font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">${t('Code for the app', "Code pour l'application")}</p>
-          <p style="margin:0;font-family:monospace;font-size:13px;color:#0f172a;word-break:break-all;">${resetToken}</p>
-        </div>` : ''}
-        <p style="margin-top:24px;">${this.signoff(t)}</p>
-      `),
+      html: this.page(t, {
+        art: 'key',
+        title: t('Your home is ready to publish', 'Votre logement est prêt à être publié'),
+        intro: `${esc(this.hi(t, displayName))}<br/>${esc(intro)}`,
+        callout: { tone: 'blue', text: esc(howToSignIn) },
+        cta: setUrl ? { href: setUrl, label: t('Choose my password', 'Choisir mon mot de passe') } : undefined,
+        code: setUrl && resetToken ? { label: t('Code for the app', "Code pour l'application"), value: esc(resetToken) } : undefined,
+        outro: this.signoff(t),
+      }),
     });
   }
 
@@ -248,14 +257,13 @@ export class EmailService {
       to: recipientEmail,
       subject: t(`Your ${this.brandName} account has been deleted`, `Votre compte ${this.brandName} a été supprimé`),
       text: `${this.hi(t, displayName)}\n\n${what}\n\n${kept}\n\n${notYou}\n\n${this.signoff(t)}`,
-      html: this.layout(this.brandName, `
-        <h2 style="margin-top:0;">${t('Your account is deleted', 'Votre compte est supprimé')}</h2>
-        <p style="line-height:1.6;">${escHtml(this.hi(t, displayName))}</p>
-        <p style="line-height:1.6;">${what}</p>
-        <p style="line-height:1.6;">${kept}</p>
-        <p style="line-height:1.6;">${notYou}</p>
-        <p style="margin-top:24px;">${this.signoff(t)}</p>
-      `),
+      html: this.page(t, {
+        art: 'idcard',
+        title: t('Your account is deleted', 'Votre compte est supprimé'),
+        intro: `${escHtml(this.hi(t, displayName))}<br/>${what}`,
+        callout: { tone: 'gray', text: kept },
+        outro: `${notYou}<br/>${this.signoff(t)}`,
+      }),
     });
   }
 
@@ -521,11 +529,14 @@ ${this.brandName}`,
   /** The shared frame (header, footer links) around a body */
   private frameHtml(inner: string, t: T, o: { preheader?: string; reason?: string; host?: boolean } = {}): string {
     const site = this.frontendUrl.replace(/\/$/, '');
+    const { apps, social } = this.footerLinks;
     return frame({
       brandName: this.brandName,
-      logoUrl: `${site}/logoHoroHouseWhite.png`,
+      assetBase: site,
       preheader: o.preheader,
       reason: o.reason,
+      apps: { ...apps, label: t('Get the HoroHouse app', "Téléchargez l'application HoroHouse") },
+      social,
       links: [
         { label: t('Help centre', 'Centre d’aide'), href: `${site}/support` },
         ...(o.host ? [{ label: t('My bookings', 'Mes réservations'), href: `${site}/dashboard/host/bookings` }] : []),
@@ -571,14 +582,13 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
 
   // Same blue, white logo and slogan as the app's opening screen. The logo is served by the
   // website (client/public); the alt text shows the name where images are blocked.
-  private layout(_brandName: string, body: string, footer = ''): string {
-    const t: T = (en) => en;
-    const inner = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#101828;">${body}</div>`;
-    return this.frameHtml(inner, t, { reason: footer || undefined });
+  /** One email page from parts, in the shared frame */
+  private page(t: T, parts: Parts, o: { preheader?: string; reason?: string } = {}): string {
+    return this.frameHtml(emailBody(parts), t, o);
   }
 
-  private btn(href: string, label: string, color = BRAND_BLUE): string {
-    return `<a href="${href}" style="display:inline-block;background:${color};color:#fff;text-decoration:none;padding:13px 26px;border-radius:999px;font-weight:700;">${label}</a>`;
+  private money(amount: number, currency: string, t: T): string {
+    return `${Number(amount || 0).toLocaleString(t('en-US', 'fr-FR'))} ${escHtml(currency || 'XAF')}`;
   }
 
   /** The greeting name; without one, "Hi there" / "Bonjour". */
@@ -592,184 +602,158 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
   }
 
   // ─── Templates ───────────────────────────────────────────────────────────────
+  // All built from the shared parts (email-kit). Text from people (names, titles, notes) goes through escHtml.
 
   private buildWelcomeTemplate(p: BaseTemplateParams): string {
     const { t } = p;
-    return this.layout(p.brandName, `
-      <h2 style="margin-top:0;">${t(`Welcome, ${p.recipientName}!`, p.recipientName ? `Bienvenue, ${p.recipientName} !` : 'Bienvenue !')}</h2>
-      <p style="line-height:1.6;">${t(`We're excited to have you on board. Your ${p.brandName} account is ready.`, `Nous sommes ravis de vous compter parmi nous. Votre compte ${p.brandName} est prêt.`)}</p>
-      <p style="line-height:1.6;">${t('Start exploring properties, saving favourites, and managing your listings.', 'Explorez les logements, enregistrez vos favoris et gérez vos annonces.')}</p>
-      <div style="margin-top:24px;">${this.btn(p.frontendUrl, t('Get Started', 'Commencer'))}</div>
-      <p style="line-height:1.6;margin-top:24px;color:#475569;">${t('If you have any questions, just reply to this email.', 'Pour toute question, répondez simplement à cet e-mail.')}</p>
-      <p style="margin-top:8px;">${this.signoff(t)}</p>
-    `);
+    const n = escHtml(p.recipientName);
+    return this.page(t, {
+      art: 'house',
+      title: t(`Welcome, ${n}!`, n ? `Bienvenue, ${n} !` : 'Bienvenue !'),
+      intro: t(`We're excited to have you on board. Your ${p.brandName} account is ready.`, `Nous sommes ravis de vous compter parmi nous. Votre compte ${p.brandName} est prêt.`),
+      checklist: {
+        title: t('What you can do now', 'Ce que vous pouvez faire'),
+        items: [
+          t('Find homes, rooms and event halls near you', 'Trouver logements, chambres et salles de fête près de chez vous'),
+          t('Save favourites and get alerts', 'Enregistrer vos favoris et recevoir des alertes'),
+          t('Book and pay safely in the app', "Réserver et payer en toute sécurité dans l'application"),
+        ],
+      },
+      cta: { href: p.frontendUrl, label: t('Get Started', 'Commencer') },
+      outro: `${t('If you have any questions, just reply to this email.', 'Pour toute question, répondez simplement à cet e-mail.')}<br/>${this.signoff(t)}`,
+    }, { preheader: t('Your account is ready.', 'Votre compte est prêt.') });
   }
 
   private buildPasswordResetTemplate(p: PasswordResetTemplateParams): string {
     const { t } = p;
-    return this.layout(p.brandName, `
-      <h2 style="margin-top:0;">${t('Reset Your Password', 'Réinitialisez votre mot de passe')}</h2>
-      <p style="line-height:1.6;">${this.hi(t, p.recipientName)}</p>
-      <p style="line-height:1.6;">${t(`We received a request to reset your ${p.brandName} password. Click below to create a new one.`, `Nous avons reçu une demande de réinitialisation de votre mot de passe ${p.brandName}. Cliquez ci-dessous pour en créer un nouveau.`)}</p>
-      <div style="margin-top:24px;">${this.btn(p.resetUrl, t('Reset Password', 'Réinitialiser le mot de passe'))}</div>
-      <p style="line-height:1.6;margin-top:16px;font-size:14px;color:#475569;">${t('This link expires in <strong>1 hour</strong>.', 'Ce lien expire dans <strong>1 heure</strong>.')}</p>
-      <p style="line-height:1.6;font-size:14px;color:#475569;">${t("If the button doesn't work, copy and paste this link:", 'Si le bouton ne fonctionne pas, copiez et collez ce lien :')}</p>
-      <p style="font-size:14px;color:${BRAND_BLUE};word-break:break-all;">${p.resetUrl}</p>
-      <div style="margin-top:20px;padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
-        <p style="margin:0 0 4px 0;font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">${t('Mobile App Reset Token', "Code de réinitialisation pour l'application")}</p>
-        <p style="margin:0;font-family:monospace;font-size:13px;color:#0f172a;word-break:break-all;">${p.resetToken}</p>
-      </div>
-      <div style="margin-top:32px;padding-top:24px;border-top:1px solid #e2e8f0;">
-        <p style="font-size:14px;color:#475569;margin:0;">${t("<strong>Didn't request this?</strong> You can safely ignore this email.", "<strong>Vous n'avez rien demandé ?</strong> Vous pouvez ignorer cet e-mail.")}</p>
-      </div>
-      <p style="margin-top:24px;">${this.signoff(t)}</p>
-    `, `<p style="margin:0;">${t('This link can only be used once and expires in 1 hour.', "Ce lien n'est utilisable qu'une fois et expire dans 1 heure.")}</p>`);
+    return this.page(t, {
+      art: 'lock',
+      title: t('Reset Your Password', 'Réinitialisez votre mot de passe'),
+      intro: `${escHtml(this.hi(t, p.recipientName))}<br/>${t(`We received a request to reset your ${p.brandName} password. Tap below to create a new one. This link expires in <strong>1 hour</strong>.`, `Nous avons reçu une demande de réinitialisation de votre mot de passe ${p.brandName}. Touchez ci-dessous pour en créer un nouveau. Ce lien expire dans <strong>1 heure</strong>.`)}`,
+      cta: { href: p.resetUrl, label: t('Reset Password', 'Réinitialiser le mot de passe') },
+      rawLink: { label: t("If the button doesn't work, copy and paste this link:", 'Si le bouton ne fonctionne pas, copiez et collez ce lien :'), href: p.resetUrl },
+      code: { label: t('Mobile App Reset Token', "Code de réinitialisation pour l'application"), value: escHtml(p.resetToken) },
+      outro: `${t("<strong>Didn't request this?</strong> You can safely ignore this email.", "<strong>Vous n'avez rien demandé ?</strong> Vous pouvez ignorer cet e-mail.")}<br/>${this.signoff(t)}`,
+    }, { reason: t('This link can only be used once and expires in 1 hour.', "Ce lien n'est utilisable qu'une fois et expire dans 1 heure.") });
   }
 
   private buildPasswordResetConfirmationTemplate(p: BaseTemplateParams): string {
     const { t } = p;
-    const loginUrl = `${p.frontendUrl}/auth/signin`;
-    return this.layout(p.brandName, `
-      <div style="text-align:center;margin-bottom:24px;">
-        <div style="display:inline-block;background:#10b981;color:#fff;border-radius:50%;width:56px;height:56px;line-height:56px;font-size:32px;">✓</div>
-      </div>
-      <h2 style="margin-top:0;text-align:center;">${t('Password Successfully Reset', 'Mot de passe réinitialisé')}</h2>
-      <p style="line-height:1.6;">${this.hi(t, p.recipientName)}</p>
-      <p style="line-height:1.6;">${t(`Your ${p.brandName} password has been successfully reset. You can now sign in with your new password.`, `Votre mot de passe ${p.brandName} a bien été réinitialisé. Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.`)}</p>
-      <div style="margin-top:24px;text-align:center;">${this.btn(loginUrl, t('Sign In Now', 'Se connecter'))}</div>
-      <div style="margin-top:32px;padding:16px;background:#fef2f2;border-left:4px solid #ef4444;border-radius:4px;">
-        <p style="margin:0;font-size:14px;color:#991b1b;line-height:1.6;">${t('<strong>Security alert:</strong> If you did not make this change, contact support immediately.', "<strong>Alerte de sécurité :</strong> si vous n'êtes pas à l'origine de ce changement, contactez immédiatement le support.")}</p>
-      </div>
-      <p style="margin-top:24px;">${this.signoff(t)}</p>
-    `);
+    return this.page(t, {
+      art: 'shield',
+      badge: { text: t('Password changed', 'Mot de passe modifié'), tone: 'green' },
+      title: t('Password Successfully Reset', 'Mot de passe réinitialisé'),
+      intro: `${escHtml(this.hi(t, p.recipientName))}<br/>${t(`Your ${p.brandName} password has been successfully reset. You can now sign in with your new password.`, `Votre mot de passe ${p.brandName} a bien été réinitialisé. Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.`)}`,
+      callout: { tone: 'red', text: t('<strong>Security alert:</strong> If you did not make this change, contact support immediately.', "<strong>Alerte de sécurité :</strong> si vous n'êtes pas à l'origine de ce changement, contactez immédiatement le support.") },
+      cta: { href: `${p.frontendUrl}/auth/signin`, label: t('Sign In Now', 'Se connecter') },
+      outro: this.signoff(t),
+    });
   }
 
   private buildVerificationTemplate(p: VerificationTemplateParams): string {
     const { t } = p;
-    return this.layout(p.brandName, `
-      <h2 style="margin-top:0;">${t('Verify your email address', 'Confirmez votre adresse e-mail')}</h2>
-      <p style="line-height:1.6;">${this.hi(t, p.recipientName)}</p>
-      <p style="line-height:1.6;">${t(`Please verify your email address to secure your ${p.brandName} account.`, `Confirmez votre adresse e-mail pour sécuriser votre compte ${p.brandName}.`)}</p>
-      <div style="margin-top:24px;">${this.btn(p.verificationUrl, t('Verify Email Address', "Confirmer l'adresse e-mail"))}</div>
-      <p style="line-height:1.6;margin-top:16px;font-size:14px;color:#475569;">${t('This link expires in <strong>24 hours</strong>.', 'Ce lien expire dans <strong>24 heures</strong>.')}</p>
-      <p style="font-size:14px;color:#475569;">${t("If the button doesn't work, copy and paste this link:", 'Si le bouton ne fonctionne pas, copiez et collez ce lien :')}</p>
-      <p style="font-size:14px;color:${BRAND_BLUE};word-break:break-all;">${p.verificationUrl}</p>
-      <p style="line-height:1.6;margin-top:24px;color:#475569;">${t("If you didn't create an account, you can safely ignore this email.", "Si vous n'avez pas créé de compte, vous pouvez ignorer cet e-mail.")}</p>
-      <p style="margin-top:8px;">${this.signoff(t)}</p>
-    `);
+    return this.page(t, {
+      art: 'mail',
+      title: t('Verify your email address', 'Confirmez votre adresse e-mail'),
+      intro: `${escHtml(this.hi(t, p.recipientName))}<br/>${t(`Please verify your email address to secure your ${p.brandName} account. This link expires in <strong>24 hours</strong>.`, `Confirmez votre adresse e-mail pour sécuriser votre compte ${p.brandName}. Ce lien expire dans <strong>24 heures</strong>.`)}`,
+      cta: { href: p.verificationUrl, label: t('Verify Email Address', "Confirmer l'adresse e-mail") },
+      rawLink: { label: t("If the button doesn't work, copy and paste this link:", 'Si le bouton ne fonctionne pas, copiez et collez ce lien :'), href: p.verificationUrl },
+      outro: `${t("If you didn't create an account, you can safely ignore this email.", "Si vous n'avez pas créé de compte, vous pouvez ignorer cet e-mail.")}<br/>${this.signoff(t)}`,
+    });
   }
 
   private buildOnboardingWelcomeTemplate(p: OnboardingWelcomeTemplateParams): string {
     const { t } = p;
-    return this.layout(p.brandName, `
-      <h2 style="margin-top:0;">${t('Complete Your Profile Setup', 'Complétez votre profil')}</h2>
-      <p style="line-height:1.6;">${this.hi(t, p.recipientName)}</p>
-      <p style="line-height:1.6;">${t(`Welcome to ${p.brandName}! To get the most out of the platform, please complete your profile — it only takes a few minutes.`, `Bienvenue sur ${p.brandName} ! Pour profiter pleinement de la plateforme, complétez votre profil : cela ne prend que quelques minutes.`)}</p>
-      <div style="margin-top:24px;">${this.btn(p.onboardingUrl, t('Complete Profile Setup', 'Compléter mon profil'))}</div>
-      <p style="line-height:1.6;margin-top:24px;color:#475569;">${t('This will help us personalise your experience and show you the best matching properties.', 'Cela nous aide à personnaliser votre expérience et à vous montrer les logements qui vous correspondent le mieux.')}</p>
-      <p style="margin-top:8px;">${this.signoff(t)}</p>
-    `);
+    return this.page(t, {
+      art: 'clipboard',
+      title: t('Complete Your Profile Setup', 'Complétez votre profil'),
+      intro: `${escHtml(this.hi(t, p.recipientName))}<br/>${t(`Welcome to ${p.brandName}! To get the most out of the platform, please complete your profile — it only takes a few minutes.`, `Bienvenue sur ${p.brandName} ! Pour profiter pleinement de la plateforme, complétez votre profil : cela ne prend que quelques minutes.`)}`,
+      cta: { href: p.onboardingUrl, label: t('Complete Profile Setup', 'Compléter mon profil') },
+      outro: `${t('This will help us personalise your experience and show you the best matching properties.', 'Cela nous aide à personnaliser votre expérience et à vous montrer les logements qui vous correspondent le mieux.')}<br/>${this.signoff(t)}`,
+    });
   }
 
   private buildOnboardingCompleteTemplate(p: OnboardingCompleteTemplateParams): string {
     const { t } = p;
-    return this.layout(p.brandName, `
-      <h2 style="margin-top:0;">${t("You're All Set!", 'Tout est prêt !')}</h2>
-      <p style="line-height:1.6;">${this.hi(t, p.recipientName)}</p>
-      <p style="line-height:1.6;">${t(`Your ${p.brandName} profile is complete. As a <strong>${p.userRole}</strong>, you can now:`, `Votre profil ${p.brandName} est complet. En tant que <strong>${p.userRole}</strong>, vous pouvez maintenant :`)}</p>
-      <ul style="line-height:1.6;padding-left:20px;">
-        <li>${t('Browse and search properties', 'Parcourir et rechercher des logements')}</li>
-        <li>${t('Save favourites and get notifications', 'Enregistrer vos favoris et recevoir des notifications')}</li>
-        <li>${t('Contact agents and schedule viewings', 'Contacter des agents et planifier des visites')}</li>
-        <li>${t('Manage your preferences', 'Gérer vos préférences')}</li>
-      </ul>
-      <div style="margin-top:24px;">${this.btn(p.frontendUrl, t('Start Exploring', 'Commencer à explorer'))}</div>
-      <p style="line-height:1.6;margin-top:24px;color:#475569;">${t('Our support team is here if you need anything.', 'Notre équipe support est là si vous avez besoin de quoi que ce soit.')}</p>
-      <p style="margin-top:8px;">${this.signoff(t)}</p>
-    `);
+    return this.page(t, {
+      art: 'trophy',
+      title: t("You're All Set!", 'Tout est prêt !'),
+      intro: `${escHtml(this.hi(t, p.recipientName))}<br/>${t(`Your ${p.brandName} profile is complete. As a <strong>${escHtml(p.userRole)}</strong>, you can now:`, `Votre profil ${p.brandName} est complet. En tant que <strong>${escHtml(p.userRole)}</strong>, vous pouvez maintenant :`)}`,
+      checklist: {
+        title: '',
+        items: [
+          t('Browse and search properties', 'Parcourir et rechercher des logements'),
+          t('Save favourites and get notifications', 'Enregistrer vos favoris et recevoir des notifications'),
+          t('Contact hosts and schedule viewings', 'Contacter des hôtes et planifier des visites'),
+          t('Manage your preferences', 'Gérer vos préférences'),
+        ],
+      },
+      cta: { href: p.frontendUrl, label: t('Start Exploring', 'Commencer à explorer') },
+      outro: `${t('Our support team is here if you need anything.', 'Notre équipe support est là si vous avez besoin de quoi que ce soit.')}<br/>${this.signoff(t)}`,
+    });
   }
 
   private buildSavedSearchNotificationTemplate(p: SavedSearchTemplateParams): string {
     const { t } = p;
     const count = p.newProperties.length;
     const one = count === 1;
-    const propertiesHtml = p.newProperties.map((prop) => `
-      <div style="border:1px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:16px;background:#f8fafc;">
-        <h3 style="margin:0 0 8px;font-size:16px;">
-          <a href="${p.frontendUrl}/properties/${prop._id}" style="color:${BRAND_BLUE};text-decoration:none;">${prop.title}</a>
-        </h3>
-        <p style="margin:4px 0;font-size:14px;color:#64748b;"><strong>${prop.type}</strong> · ${prop.listingType}</p>
-        <p style="margin:4px 0;font-size:14px;color:#64748b;">📍 ${prop.city}${prop.state ? ', ' + prop.state : ''}</p>
-        <p style="margin:8px 0 0;font-size:18px;font-weight:600;color:#10b981;">${prop.currency || 'XAF'} ${prop.price.toLocaleString(t('en-US', 'fr-FR'))}</p>
-        ${prop.amenities?.bedrooms || prop.amenities?.bathrooms ? `
-          <p style="margin:8px 0 0;font-size:14px;color:#64748b;">
-            ${prop.amenities.bedrooms ? `🛏 ${prop.amenities.bedrooms} ${t('bed', prop.amenities.bedrooms > 1 ? 'chambres' : 'chambre')}` : ''}
-            ${prop.amenities.bathrooms ? `🚿 ${prop.amenities.bathrooms} ${t('bath', prop.amenities.bathrooms > 1 ? 'salles de bain' : 'salle de bain')}` : ''}
-          </p>` : ''}
-      </div>`).join('');
-
-    return this.layout(p.brandName, `
-      <h2 style="margin-top:0;text-align:center;">${t(`${count} New ${one ? 'Property' : 'Properties'} Found!`, `${count} ${one ? 'nouveau logement trouvé' : 'nouveaux logements trouvés'} !`)}</h2>
-      <p style="line-height:1.6;">${this.hi(t, p.recipientName)}</p>
-      <p style="line-height:1.6;">${t(`We found ${count} new ${one ? 'property' : 'properties'} matching your saved search "<strong>${p.searchName}</strong>".`, `Nous avons trouvé ${count} ${one ? 'nouveau logement' : 'nouveaux logements'} pour votre recherche enregistrée « <strong>${p.searchName}</strong> ».`)}</p>
-      <div style="margin:24px 0;">${propertiesHtml}</div>
-      <div style="text-align:center;">${this.btn(p.searchUrl, t('View All Matches', 'Voir tous les résultats'))}</div>
-      <div style="margin-top:32px;padding-top:24px;border-top:1px solid #e2e8f0;">
-        <p style="font-size:14px;color:#475569;margin:0;">${t('You can adjust or delete this search at any time.', 'Vous pouvez modifier ou supprimer cette recherche à tout moment.')}</p>
-        <p style="margin:8px 0 0;"><a href="${p.manageSearchesUrl}" style="color:${BRAND_BLUE};font-size:14px;">${t('Manage Saved Searches →', 'Gérer mes recherches →')}</a></p>
-      </div>
-      <p style="margin-top:24px;">${this.signoff(t)}</p>
-    `, `
-      <p style="margin:0;">${t(`You're receiving this because you saved a search on ${p.brandName}.`, `Vous recevez cet e-mail car vous avez enregistré une recherche sur ${p.brandName}.`)}</p>
-      <p style="margin:8px 0 0;"><a href="${p.manageSearchesUrl}" style="color:#64748b;">${t('Update preferences', 'Modifier mes préférences')}</a></p>
-    `);
+    const cover = (prop: any): string | undefined => {
+      const img = prop.images?.[0];
+      const url = typeof img === 'string' ? img : img?.url;
+      return typeof url === 'string' && /^https:\/\//.test(url) ? escHtml(url) : undefined;
+    };
+    return this.page(t, {
+      art: 'search',
+      title: t(`${count} New ${one ? 'Property' : 'Properties'} Found!`, `${count} ${one ? 'nouveau logement trouvé' : 'nouveaux logements trouvés'} !`),
+      intro: `${escHtml(this.hi(t, p.recipientName))}<br/>${t(`We found ${count} new ${one ? 'property' : 'properties'} matching your saved search "<strong>${escHtml(p.searchName)}</strong>".`, `Nous avons trouvé ${count} ${one ? 'nouveau logement' : 'nouveaux logements'} pour votre recherche enregistrée « <strong>${escHtml(p.searchName)}</strong> ».`)}`,
+      listings: p.newProperties.map((prop) => ({
+        href: `${p.frontendUrl}/properties/${escHtml(prop._id)}`,
+        title: escHtml(prop.title),
+        sub: escHtml([prop.city, prop.state].filter(Boolean).join(', ')),
+        price: this.money(prop.price, prop.currency, t),
+        image: cover(prop),
+      })),
+      cta: { href: p.searchUrl, label: t('View All Matches', 'Voir tous les résultats') },
+      secondary: { href: p.manageSearchesUrl, label: t('Manage Saved Searches', 'Gérer mes recherches') },
+      outro: this.signoff(t),
+    }, { reason: t(`You're receiving this because you saved a search on ${p.brandName}.`, `Vous recevez cet e-mail car vous avez enregistré une recherche sur ${p.brandName}.`) });
   }
 
   private buildPropertyRemovedTemplate(p: PropertyRemovedTemplateParams): string {
     const { t } = p;
-    return this.layout(p.brandName, `
-      <div style="text-align:center;margin-bottom:20px;">
-        <div style="display:inline-block;background:#ef4444;color:#fff;border-radius:50%;width:56px;height:56px;line-height:56px;font-size:28px;">✕</div>
-      </div>
-      <h2 style="margin-top:0;text-align:center;color:#dc2626;">${t('Listing Removed', 'Annonce retirée')}</h2>
-      <p style="line-height:1.6;">${this.hi(t, p.recipientName)}</p>
-      <p style="line-height:1.6;">${t(`Your listing <strong>"${p.propertyTitle}"</strong> has been permanently removed following a community guidelines review.`, `Votre annonce <strong>« ${p.propertyTitle} »</strong> a été définitivement retirée après un examen au regard de nos règles communautaires.`)}</p>
-      <div style="margin:24px 0;padding:16px;background:#fef2f2;border-left:4px solid #ef4444;border-radius:4px;">
-        <p style="margin:0;font-size:14px;color:#991b1b;line-height:1.6;">${t('If you believe this was a mistake, please contact our support team.', "Si vous pensez qu'il s'agit d'une erreur, contactez notre équipe support.")}</p>
-      </div>
-      <div style="margin-top:24px;text-align:center;">${this.btn(`mailto:${p.supportEmail}`, t('Contact Support', 'Contacter le support'), '#0f172a')}</div>
-      <p style="margin-top:24px;">${this.signoff(t)}</p>
-    `);
+    const title = escHtml(p.propertyTitle);
+    return this.page(t, {
+      art: 'shield',
+      badge: { text: t('Listing removed', 'Annonce retirée'), tone: 'red' },
+      title: t('Listing Removed', 'Annonce retirée'),
+      intro: `${escHtml(this.hi(t, p.recipientName))}<br/>${t(`Your listing <strong>"${title}"</strong> has been permanently removed following a community guidelines review.`, `Votre annonce <strong>« ${title} »</strong> a été définitivement retirée après un examen au regard de nos règles communautaires.`)}`,
+      callout: { tone: 'gray', text: t('If you believe this was a mistake, please contact our support team.', "Si vous pensez qu'il s'agit d'une erreur, contactez notre équipe support.") },
+      cta: { href: `mailto:${p.supportEmail}`, label: t('Contact Support', 'Contacter le support') },
+      outro: this.signoff(t),
+    });
   }
 
   private buildPropertyWarningTemplate(p: PropertyWarningTemplateParams): string {
     const { t } = p;
-    const bg = p.isFinal ? '#fef2f2' : '#fffbeb';
-    const border = p.isFinal ? '#ef4444' : '#f59e0b';
-
-    return this.layout(p.brandName, `
-      <p style="line-height:1.6;margin:0 0 16px;">${this.hi(t, p.recipientName)}</p>
-      <p style="line-height:1.6;">
-        ${p.isFinal
-        ? t('This is a <strong>final warning</strong> regarding', 'Ceci est un <strong>dernier avertissement</strong> concernant')
-        : t('We are issuing a <strong>warning</strong> regarding', 'Nous vous adressons un <strong>avertissement</strong> concernant')}
-        ${t(`your listing <strong>"${p.propertyTitle}"</strong>.`, `votre annonce <strong>« ${p.propertyTitle} »</strong>.`)}
-      </p>
-      <div style="margin:20px 0;padding:16px;background:${bg};border-left:4px solid ${border};border-radius:4px;">
-        <p style="margin:0;font-size:14px;color:#1e293b;line-height:1.7;white-space:pre-wrap;">${p.warningMessage}</p>
-      </div>
-      <p style="font-size:14px;color:#475569;line-height:1.6;">
-        ${p.isFinal
-        ? t('Please take <strong>immediate action</strong>. Continued non-compliance may result in permanent removal of your listing.', 'Merci d\'agir <strong>immédiatement</strong>. Sans mise en conformité, votre annonce pourra être définitivement retirée.')
-        : t('Please review your listing and make the necessary updates to comply with our community guidelines.', 'Vérifiez votre annonce et apportez les modifications nécessaires pour respecter nos règles communautaires.')}
-      </p>
-      <div style="margin-top:24px;">
-        ${this.btn(`${p.frontendUrl}/dashboard/properties`, t('Review My Listings', 'Voir mes annonces'))}
-        <a href="mailto:${p.supportEmail}" style="display:inline-block;background:#f1f5f9;color:#0f172a;text-decoration:none;padding:12px 24px;border-radius:6px;font-weight:600;margin-left:8px;">${t('Contact Support', 'Contacter le support')}</a>
-      </div>
-      <p style="margin-top:24px;">${t(`— The ${p.brandName} Trust &amp; Safety Team`, `— L'équipe Confiance et sécurité ${p.brandName}`)}</p>
-    `, `<p style="margin:0;">${t(`This message was sent because a report was filed against one of your listings on ${p.brandName}.`, `Ce message vous est envoyé suite à un signalement concernant l'une de vos annonces sur ${p.brandName}.`)}</p>`,
-    );
+    const title = escHtml(p.propertyTitle);
+    return this.page(t, {
+      art: 'bell',
+      badge: p.isFinal ? { text: t('Final warning', 'Dernier avertissement'), tone: 'red' } : { text: t('Warning', 'Avertissement'), tone: 'amber' },
+      title: t(`About "${title}"`, `À propos de « ${title} »`),
+      intro: `${escHtml(this.hi(t, p.recipientName))}<br/>${p.isFinal
+        ? t('This is a <strong>final warning</strong> regarding your listing.', 'Ceci est un <strong>dernier avertissement</strong> concernant votre annonce.')
+        : t('We are issuing a <strong>warning</strong> regarding your listing.', 'Nous vous adressons un <strong>avertissement</strong> concernant votre annonce.')}`,
+      quote: { label: t('Our message', 'Notre message'), text: escHtml(p.warningMessage).replace(/\n/g, '<br/>') },
+      callout: {
+        tone: p.isFinal ? 'red' : 'amber',
+        text: p.isFinal
+          ? t('Please take <strong>immediate action</strong>. Continued non-compliance may result in permanent removal of your listing.', "Merci d'agir <strong>immédiatement</strong>. Sans mise en conformité, votre annonce pourra être définitivement retirée.")
+          : t('Please review your listing and make the necessary updates to comply with our community guidelines.', 'Vérifiez votre annonce et apportez les modifications nécessaires pour respecter nos règles communautaires.'),
+      },
+      cta: { href: `${p.frontendUrl}/dashboard/properties`, label: t('Review My Listings', 'Voir mes annonces') },
+      secondary: { href: `mailto:${p.supportEmail}`, label: t('Contact Support', 'Contacter le support') },
+      outro: t(`— The ${p.brandName} Trust &amp; Safety Team`, `— L'équipe Confiance et sécurité ${p.brandName}`),
+    }, { reason: t(`This message was sent because a report was filed against one of your listings on ${p.brandName}.`, `Ce message vous est envoyé suite à un signalement concernant l'une de vos annonces sur ${p.brandName}.`) });
   }
 
   private buildBookingConfirmationTemplate(p: {
@@ -777,19 +761,24 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
     checkOut: string; nights: number; totalAmount: number; currency: string; bookingId: string;
   }): string {
     const { t } = p;
-    return this.layout(this.brandName, `
-      <h2 style="color:#10b981;">${t('Your booking is confirmed!', 'Votre réservation est confirmée !')}</h2>
-      <p>${this.hi(t, p.displayName)}</p>
-      <p>${t(`Your stay at <strong>${p.propertyTitle}</strong> is confirmed.`, `Votre séjour à <strong>${p.propertyTitle}</strong> est confirmé.`)}</p>
-      <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-        <tr style="background:#f8fafc;"><td style="padding:10px;font-size:14px;">${t('Check-in', 'Arrivée')}</td><td style="padding:10px;font-weight:600;">${p.checkIn}</td></tr>
-        <tr><td style="padding:10px;font-size:14px;">${t('Check-out', 'Départ')}</td><td style="padding:10px;font-weight:600;">${p.checkOut}</td></tr>
-        <tr style="background:#f8fafc;"><td style="padding:10px;font-size:14px;">${t('Nights', 'Nuits')}</td><td style="padding:10px;font-weight:600;">${p.nights}</td></tr>
-        <tr><td style="padding:10px;font-size:14px;">${t('Total paid', 'Total payé')}</td><td style="padding:10px;font-weight:600;color:#10b981;">${p.currency} ${p.totalAmount.toLocaleString(t('en-US', 'fr-FR'))}</td></tr>
-      </table>
-      ${this.btn(`${this.frontendUrl}/bookings/${p.bookingId}`, t('View Booking', 'Voir la réservation'))}
-      <p style="margin-top:24px;">${this.signoff(t)}</p>
-    `);
+    const title = escHtml(p.propertyTitle);
+    return this.page(t, {
+      art: 'calendar',
+      badge: { text: t('Confirmed', 'Confirmée'), tone: 'green' },
+      title: t('Your booking is confirmed!', 'Votre réservation est confirmée !'),
+      intro: `${escHtml(this.hi(t, p.displayName))}<br/>${t(`Your stay at <strong>${title}</strong> is confirmed.`, `Votre séjour à <strong>${title}</strong> est confirmé.`)}`,
+      card: {
+        heading: title,
+        rows: [
+          [t('Check-in', 'Arrivée'), escHtml(p.checkIn)],
+          [t('Check-out', 'Départ'), escHtml(p.checkOut)],
+          [t('Nights', 'Nuits'), String(p.nights)],
+          [t('Total paid', 'Total payé'), this.money(p.totalAmount, p.currency, t)],
+        ],
+      },
+      cta: { href: `${this.frontendUrl}/bookings/${encodeURIComponent(p.bookingId)}`, label: t('View Booking', 'Voir la réservation') },
+      outro: this.signoff(t),
+    }, { preheader: t(`${p.propertyTitle} · ${p.checkIn} → ${p.checkOut}`, `${p.propertyTitle} · ${p.checkIn} → ${p.checkOut}`) });
   }
 
   private buildPaymentRequestTemplate(p: {
@@ -797,15 +786,17 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
     totalAmount: number; currency: string; paymentLink: string; expiresInHours: number;
   }): string {
     const { t } = p;
-    return this.layout(this.brandName, `
-      <h2>${t('Complete your booking payment', 'Finalisez le paiement de votre réservation')}</h2>
-      <p>${this.hi(t, p.displayName)}</p>
-      <p>${t(`Your booking for <strong>${p.propertyTitle}</strong> (${p.checkIn} → ${p.checkOut}) is pending payment.`, `Votre réservation pour <strong>${p.propertyTitle}</strong> (${p.checkIn} → ${p.checkOut}) attend votre paiement.`)}</p>
-      <p style="font-size:22px;font-weight:700;color:#0f172a;">${p.currency} ${p.totalAmount.toLocaleString(t('en-US', 'fr-FR'))}</p>
-      <p style="color:#ef4444;font-size:14px;">${t(`This link expires in ${p.expiresInHours} hours.`, `Ce lien expire dans ${p.expiresInHours} heures.`)}</p>
-      ${this.btn(p.paymentLink, t('Pay Now', 'Payer maintenant'))}
-      <p style="margin-top:24px;font-size:13px;color:#64748b;">${t('If you did not make this booking, ignore this email.', "Si vous n'avez pas fait cette réservation, ignorez cet e-mail.")}</p>
-    `);
+    const title = escHtml(p.propertyTitle);
+    return this.page(t, {
+      art: 'coins',
+      badge: { text: t('Payment pending', 'Paiement en attente'), tone: 'amber' },
+      title: t('Complete your booking payment', 'Finalisez le paiement de votre réservation'),
+      intro: `${escHtml(this.hi(t, p.displayName))}<br/>${t(`Your booking for <strong>${title}</strong> (${escHtml(p.checkIn)} → ${escHtml(p.checkOut)}) is pending payment.`, `Votre réservation pour <strong>${title}</strong> (${escHtml(p.checkIn)} → ${escHtml(p.checkOut)}) attend votre paiement.`)}`,
+      money: { rows: [{ label: t('To pay', 'À payer'), value: this.money(p.totalAmount, p.currency, t), strong: true }] },
+      callout: { tone: 'amber', text: t(`This link expires in ${p.expiresInHours} hours.`, `Ce lien expire dans ${p.expiresInHours} heures.`) },
+      cta: { href: p.paymentLink, label: t('Pay Now', 'Payer maintenant') },
+      outro: t('If you did not make this booking, ignore this email.', "Si vous n'avez pas fait cette réservation, ignorez cet e-mail."),
+    });
   }
 
   private buildHostNewBookingTemplate(p: {
@@ -813,17 +804,23 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
     checkIn: string; checkOut: string; totalAmount: number; currency: string; bookingId: string;
   }): string {
     const { t } = p;
-    return this.layout(this.brandName, `
-      <h2>${t('New booking request', 'Nouvelle demande de réservation')}</h2>
-      <p>${this.hi(t, p.displayName)}</p>
-      <p>${t(`<strong>${p.guestName}</strong> has requested to book <strong>${p.propertyTitle}</strong>.`, `<strong>${p.guestName}</strong> souhaite réserver <strong>${p.propertyTitle}</strong>.`)}</p>
-      <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-        <tr style="background:#f8fafc;"><td style="padding:10px;font-size:14px;">${t('Check-in', 'Arrivée')}</td><td style="padding:10px;font-weight:600;">${p.checkIn}</td></tr>
-        <tr><td style="padding:10px;font-size:14px;">${t('Check-out', 'Départ')}</td><td style="padding:10px;font-weight:600;">${p.checkOut}</td></tr>
-        <tr style="background:#f8fafc;"><td style="padding:10px;font-size:14px;">${t('Amount', 'Montant')}</td><td style="padding:10px;font-weight:600;color:#10b981;">${p.currency} ${p.totalAmount.toLocaleString(t('en-US', 'fr-FR'))}</td></tr>
-      </table>
-      ${this.btn(`${this.frontendUrl}/hosting/bookings/${p.bookingId}`, t('Review Request', 'Voir la demande'))}
-    `);
+    const title = escHtml(p.propertyTitle);
+    const guest = escHtml(p.guestName);
+    return this.page(t, {
+      art: 'key',
+      badge: { text: t('Action needed', 'Action requise'), tone: 'amber' },
+      title: t('New booking request', 'Nouvelle demande de réservation'),
+      intro: `${escHtml(this.hi(t, p.displayName))}<br/>${t(`<strong>${guest}</strong> has requested to book <strong>${title}</strong>.`, `<strong>${guest}</strong> souhaite réserver <strong>${title}</strong>.`)}`,
+      card: {
+        heading: title,
+        rows: [
+          [t('Check-in', 'Arrivée'), escHtml(p.checkIn)],
+          [t('Check-out', 'Départ'), escHtml(p.checkOut)],
+          [t('Amount', 'Montant'), this.money(p.totalAmount, p.currency, t)],
+        ],
+      },
+      cta: { href: `${this.frontendUrl}/hosting/bookings/${encodeURIComponent(p.bookingId)}`, label: t('Review Request', 'Voir la demande') },
+    });
   }
 
   async sendNewsletterWelcome(recipientEmail: string): Promise<void> {
@@ -835,22 +832,23 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
       `Thanks for subscribing! You'll now receive the latest property listings and exclusive deals from ${this.brandName}.`,
       `Merci de votre inscription ! Vous recevrez désormais les dernières annonces et les offres exclusives de ${this.brandName}.`,
     ),
-    html: this.layout(this.brandName, `
-      <h2 style="margin-top:0;">${t("You're on the list! 🎉", 'Vous êtes inscrit ! 🎉')}</h2>
-      <p style="line-height:1.6;">${t(`Thanks for subscribing to the <strong>${this.brandName}</strong> newsletter.`, `Merci de vous être inscrit à la newsletter <strong>${this.brandName}</strong>.`)}</p>
-      <p style="line-height:1.6;">${t("You'll be the first to hear about:", 'Vous serez le premier informé de :')}</p>
-      <ul style="line-height:1.8;padding-left:20px;">
-        <li>${t('New property listings across Africa', 'Nouveaux logements partout en Afrique')}</li>
-        <li>${t('Exclusive deals and price drops', 'Offres exclusives et baisses de prix')}</li>
-        <li>${t('Market insights and real estate tips', 'Tendances du marché et conseils immobiliers')}</li>
-      </ul>
-      <div style="margin-top:24px;">${this.btn(this.frontendUrl, t('Browse Properties', 'Voir les logements'))}</div>
-      <p style="margin-top:24px;font-size:13px;color:#64748b;">
-        ${t('You can unsubscribe at any time by clicking', 'Vous pouvez vous désinscrire à tout moment en cliquant')}
-        <a href="${this.apiUrl}/api/v1/newsletter/unsubscribe?email=${encodeURIComponent(recipientEmail)}&token=${unsubscribeToken(recipientEmail)}" style="color:${BRAND_BLUE};">${t('here', 'ici')}</a>.
-      </p>
-      <p style="margin-top:8px;">${this.signoff(t)}</p>
-    `),
+    html: this.page(t, {
+      art: 'gift',
+      title: t("You're on the list!", 'Vous êtes inscrit !'),
+      intro: t(`Thanks for subscribing to the <strong>${this.brandName}</strong> newsletter.`, `Merci de vous être inscrit à la newsletter <strong>${this.brandName}</strong>.`),
+      checklist: {
+        title: t("You'll be the first to hear about:", 'Vous serez le premier informé de :'),
+        items: [
+          t('New property listings across Africa', 'Nouveaux logements partout en Afrique'),
+          t('Exclusive deals and price drops', 'Offres exclusives et baisses de prix'),
+          t('Market insights and real estate tips', 'Tendances du marché et conseils immobiliers'),
+        ],
+      },
+      cta: { href: this.frontendUrl, label: t('Browse Properties', 'Voir les logements') },
+      outro: this.signoff(t),
+    }, {
+      reason: `${t('You can unsubscribe at any time by clicking', 'Vous pouvez vous désinscrire à tout moment en cliquant')} <a href="${this.apiUrl}/api/v1/newsletter/unsubscribe?email=${encodeURIComponent(recipientEmail)}&token=${unsubscribeToken(recipientEmail)}" style="color:#5B6475;">${t('here', 'ici')}</a>.`,
+    }),
   });
 }
 
@@ -866,9 +864,6 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
     const displayName = this.display(recipientName, t);
-    const ctaHtml = link
-      ? `<div style="margin-top:24px;">${this.btn(`${this.frontendUrl}${link}`, t('View Details', 'Voir les détails'))}</div>`
-      : '';
 
     await this.safeSendMail({
       to: recipientEmail,
@@ -879,7 +874,7 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
         recipientName: displayName,
         title,
         message,
-        ctaHtml,
+        link: link ? `${this.frontendUrl}${link}` : undefined,
       }),
     });
   }
@@ -887,17 +882,14 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
   private buildAdminNotificationTemplate(p: BaseTemplateParams & {
     title: string;
     message: string;
-    ctaHtml: string;
+    link?: string;
   }): string {
-    return this.layout(p.brandName, `
-      <div style="text-align:center;margin-bottom:20px;">
-        <div style="display:inline-block;background:#155dfc;color:#fff;border-radius:50%;width:56px;height:56px;line-height:56px;font-size:24px;">📢</div>
-      </div>
-      <h2 style="margin-top:0;text-align:center;">${p.title}</h2>
-      <p style="line-height:1.6;">${this.hi(p.t, p.recipientName)}</p>
-      <p style="line-height:1.6;white-space:pre-wrap;">${p.message}</p>
-      ${p.ctaHtml}
-      <p style="margin-top:24px;">${this.signoff(p.t)}</p>
-    `);
+    return this.page(p.t, {
+      art: 'chat',
+      title: escHtml(p.title),
+      intro: `${escHtml(this.hi(p.t, p.recipientName))}<br/>${escHtml(p.message).replace(/\n/g, '<br/>')}`,
+      cta: p.link ? { href: p.link, label: p.t('View Details', 'Voir les détails') } : undefined,
+      outro: this.signoff(p.t),
+    });
   }
 }

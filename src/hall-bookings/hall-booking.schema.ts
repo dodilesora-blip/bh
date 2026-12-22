@@ -33,6 +33,24 @@ export interface HallPartPaid {
   platformFee?: number;
 }
 
+export const CAUTION_STATES = ['none', 'held', 'settling', 'refunded', 'kept', 'partly_kept'] as const;
+export type CautionState = (typeof CAUTION_STATES)[number];
+
+export interface CautionSettlement {
+  /** Given back to the guest (CamerPay refund, or their HoroHouse wallet when paid from it) */
+  refunded: number;
+  /** Kept for damage, credited to the owner's wallet */
+  kept: number;
+  reason?: string;
+  note?: string;
+  via?: 'camerpay' | 'wallet';
+  at: Date;
+  by: string;
+  byName?: string;
+  /** The last failed attempt (the caution stays held) */
+  error?: string;
+}
+
 /** Statuses that hold the date and slot */
 export const HOLDING_STATUSES = [HallBookingStatus.ACCEPTED, HallBookingStatus.COMPLETED];
 
@@ -97,9 +115,16 @@ export class HallBooking {
   @Prop()
   payoutReleasedAt?: Date;
 
-  /** The caution is kept by HoroHouse and given back after the event (or kept for damage) */
-  @Prop({ type: String, enum: ['none', 'held', 'refunded', 'kept'], default: 'none' })
-  cautionState: 'none' | 'held' | 'refunded' | 'kept';
+  /**
+   * The caution is kept by HoroHouse and given back after the event. The team can keep all
+   * or part of it for damage: that part goes to the owner. `settling` while a refund runs.
+   */
+  @Prop({ type: String, enum: CAUTION_STATES, default: 'none' })
+  cautionState: CautionState;
+
+  /** How the team settled the caution */
+  @Prop({ type: Object })
+  cautionSettlement?: CautionSettlement;
 }
 
 export const HallBookingSchema = SchemaFactory.createForClass(HallBooking);

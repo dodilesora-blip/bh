@@ -1,6 +1,8 @@
 /**
- * The look of every HoroHouse email: a blue header with the white logo, one white card, and a
- * footer with help and settings links. Table-based with inline styles so it renders the same
+ * The look of every HoroHouse email (style "blanc épuré"): white page, blue logo, one of our
+ * illustrations above the title, one white card, then a footer with the app store badges,
+ * our social networks and help links. Images are PNGs on the website (/email/...), since
+ * most mail apps don't show SVG. Table-based with inline styles so it renders the same
  * in Gmail, Outlook and phone mail apps. Text from users (names, notes) must go through esc().
  */
 
@@ -33,15 +35,26 @@ export function esc(s: unknown): string {
 
 export interface Frame {
   brandName: string;
-  logoUrl: string;
+  /** Where the /email/*.png images live: the website root, no trailing slash */
+  assetBase: string;
   /** Hidden first line most mail apps show next to the subject */
   preheader?: string;
   /** Why the person gets this email, under the card */
   reason?: string;
   links: { label: string; href: string }[];
+  /** App store pages (badges in the footer) */
+  apps?: { ios?: string; android?: string; label?: string };
+  /** Social networks (round icons in the footer) */
+  social?: { facebook?: string; tiktok?: string; linkedin?: string };
 }
 
+/** The illustrations in /email/art-<name>.png */
+export type Art = 'house' | 'lock' | 'shield' | 'mail' | 'clipboard' | 'trophy' | 'search' | 'bell' | 'calendar'
+  | 'coins' | 'key' | 'gift' | 'chat' | 'suitcase' | 'clock' | 'idcard' | 'tag';
+
 export interface Parts {
+  /** Illustration above the title */
+  art?: Art;
   badge?: { text: string; tone: Tone };
   title: string;
   /** Already-safe HTML (use esc() for anything from people) */
@@ -52,7 +65,13 @@ export interface Parts {
   money?: { rows: { label: string; value: string; strong?: boolean; tone?: Tone }[] };
   callout?: { tone: Tone; text: string };
   checklist?: { title: string; items: string[] };
-  cta?: { href: string; label: string };
+  /** A list of homes (saved search) */
+  listings?: { href: string; title: string; sub?: string; price?: string; image?: string }[];
+  /** A code to type in the app */
+  code?: { label: string; value: string };
+  /** "If the button doesn't work" with the raw link */
+  rawLink?: { label: string; href: string };
+  cta?: { href: string; label: string; color?: string };
   secondary?: { href: string; label: string };
   outro?: string;
 }
@@ -122,21 +141,42 @@ function checklist(c: NonNullable<Parts['checklist']>): string {
   const items = c.items
     .map((i) => `<tr><td style="padding:4px 10px 4px 0;vertical-align:top;font-family:${FONT};font-size:14px;color:#0E7A4B;font-weight:700;">✓</td><td style="padding:4px 0;font-family:${FONT};font-size:14px;line-height:21px;color:${INK};">${i}</td></tr>`)
     .join('');
-  return `<div style="font-family:${FONT};font-size:14px;font-weight:700;color:${INK};margin:4px 0 6px;">${c.title}</div>
+  return `${c.title ? `<div style="font-family:${FONT};font-size:14px;font-weight:700;color:${INK};margin:4px 0 6px;">${c.title}</div>` : ''}
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">${items}</table>`;
 }
 
-export function button(href: string, label: string, color = BRAND_BLUE): string {
+function listings(items: NonNullable<Parts['listings']>): string {
+  return items
+    .map((l) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border:1px solid ${LINE};border-radius:14px;border-collapse:separate;"><tr>
+      ${l.image ? `<td width="96" style="padding:10px 0 10px 10px;vertical-align:top;"><a href="${l.href}"><img src="${l.image}" width="86" height="72" alt="" style="display:block;width:86px;height:72px;object-fit:cover;border-radius:10px;border:0;" /></a></td>` : ''}
+      <td style="padding:12px 14px;vertical-align:top;font-family:${FONT};">
+        <a href="${l.href}" style="font-size:15px;font-weight:700;color:${INK};text-decoration:none;line-height:21px;">${l.title}</a>
+        ${l.sub ? `<div style="font-size:13px;color:${MUTED};margin-top:2px;line-height:19px;">${l.sub}</div>` : ''}
+        ${l.price ? `<div style="font-size:14px;font-weight:700;color:${INK};margin-top:6px;">${l.price}</div>` : ''}
+      </td></tr></table>`)
+    .join('');
+}
+
+function code(c: NonNullable<Parts['code']>): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;"><tr>
+    <td style="background:#F7F8FA;border-radius:12px;padding:12px 16px;font-family:${FONT};">
+      <div style="font-size:12px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">${c.label}</div>
+      <div style="font-family:SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:${INK};word-break:break-all;">${c.value}</div>
+    </td></tr></table>`;
+}
+
+export function button(href: string, label: string, color = INK): string {
   // A bulletproof-ish button: the table cell carries the colour for Outlook
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 10px;"><tr>
     <td style="background:${color};border-radius:999px;">
-      <a href="${href}" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:999px;">${label}</a>
+      <a href="${href}" style="display:inline-block;padding:15px 30px;font-family:${FONT};font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:999px;">${label}</a>
     </td></tr></table>`;
 }
 
 /** The inside of the card, from parts */
 export function body(x: Parts): string {
   return [
+    x.art ? `<img src="{{ASSET}}/email/art-${x.art}.png" width="80" height="80" alt="" style="display:block;width:80px;height:80px;border:0;margin:0 0 14px -6px;" />` : '',
     x.badge ? badge(x.badge) : '',
     `<h1 style="margin:0 0 12px;font-family:${FONT};font-size:24px;line-height:31px;font-weight:800;color:${INK};letter-spacing:-.3px;">${x.title}</h1>`,
     x.intro ? p(x.intro) : '',
@@ -145,7 +185,10 @@ export function body(x: Parts): string {
     x.money ? money(x.money) : '',
     x.callout ? callout(x.callout) : '',
     x.checklist ? checklist(x.checklist) : '',
-    x.cta ? button(x.cta.href, x.cta.label) : '',
+    x.listings?.length ? listings(x.listings) : '',
+    x.code ? code(x.code) : '',
+    x.cta ? button(x.cta.href, x.cta.label, x.cta.color) : '',
+    x.rawLink ? `<p style="margin:10px 0 0;font-family:${FONT};font-size:13px;line-height:20px;color:${MUTED};">${x.rawLink.label}<br/><a href="${x.rawLink.href}" style="color:${BRAND_BLUE};word-break:break-all;">${esc(x.rawLink.href)}</a></p>` : '',
     x.secondary ? `<div style="margin:0 0 6px;"><a href="${x.secondary.href}" style="font-family:${FONT};font-size:14px;font-weight:600;color:${BRAND_BLUE};text-decoration:underline;">${x.secondary.label}</a></div>` : '',
     x.outro ? p(x.outro, 'margin-top:12px;') : '',
   ].join('');
@@ -153,22 +196,35 @@ export function body(x: Parts): string {
 
 /** The whole email around an already-built body */
 export function frame(f: Frame, inner: string): string {
+  const A = f.assetBase.replace(/\/$/, '');
   const pre = f.preheader
-    ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#F4F6FA;opacity:0;">${esc(f.preheader)}${'&nbsp;&zwnj;'.repeat(40)}</div>`
+    ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#FFFFFF;opacity:0;">${esc(f.preheader)}${'&nbsp;&zwnj;'.repeat(40)}</div>`
     : '';
   const links = f.links.map((l) => `<a href="${l.href}" style="color:${MUTED};text-decoration:underline;">${l.label}</a>`).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
+  const apps = [
+    f.apps?.ios ? `<a href="${f.apps.ios}" style="display:inline-block;margin:0 4px 8px;"><img src="${A}/email/badge-app-store.png" width="150" height="46" alt="App Store" style="display:block;border:0;width:150px;height:46px;" /></a>` : '',
+    f.apps?.android ? `<a href="${f.apps.android}" style="display:inline-block;margin:0 4px 8px;"><img src="${A}/email/badge-google-play.png" width="150" height="46" alt="Google Play" style="display:block;border:0;width:150px;height:46px;" /></a>` : '',
+  ].join('');
+  const social = (['facebook', 'tiktok', 'linkedin'] as const)
+    .filter((k) => f.social?.[k])
+    .map((k) => `<a href="${f.social![k]}" style="display:inline-block;margin:0 6px;"><img src="${A}/email/social-${k}.png" width="32" height="32" alt="${k === 'tiktok' ? 'TikTok' : k === 'linkedin' ? 'LinkedIn' : 'Facebook'}" style="display:block;border:0;width:32px;height:32px;" /></a>`)
+    .join('');
   return `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(f.brandName)}</title></head>
-<body style="margin:0;padding:0;background:#F4F6FA;">
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(f.brandName)}</title></head>
+<body style="margin:0;padding:0;background:#FFFFFF;">
 ${pre}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6FA;">
-  <tr><td align="center" style="padding:28px 14px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
-      <tr><td style="background:${BRAND_BLUE};border-radius:18px 18px 0 0;padding:22px 28px;">
-        <img src="${f.logoUrl}" width="150" alt="${esc(f.brandName)}" style="display:block;border:0;width:150px;height:auto;color:#FFFFFF;font-family:${FONT};font-size:22px;font-weight:800;" />
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;">
+  <tr><td align="center" style="padding:28px 16px 32px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+      <tr><td style="padding:0 4px 22px;">
+        <img src="${A}/email/logo-blue.png" width="150" alt="${esc(f.brandName)}" style="display:block;border:0;width:150px;height:auto;color:${BRAND_BLUE};font-family:${FONT};font-size:22px;font-weight:800;" />
       </td></tr>
-      <tr><td style="background:#FFFFFF;border-radius:0 0 18px 18px;padding:30px 28px 26px;">${inner}</td></tr>
-      <tr><td style="padding:22px 12px 0;text-align:center;font-family:${FONT};font-size:12px;line-height:19px;color:${MUTED};">
+      <tr><td style="background:#FFFFFF;border:1px solid ${LINE};border-radius:20px;padding:28px 26px 24px;">${inner.split('{{ASSET}}').join(A)}</td></tr>
+      ${apps || social ? `<tr><td align="center" style="padding:30px 8px 0;font-family:${FONT};">
+        ${apps ? `<div style="font-size:14px;font-weight:700;color:${INK};margin:0 0 12px;">${f.apps?.label ?? ''}</div><div>${apps}</div>` : ''}
+        ${social ? `<div style="margin:14px 0 0;">${social}</div>` : ''}
+      </td></tr>` : ''}
+      <tr><td align="center" style="padding:22px 12px 0;font-family:${FONT};font-size:12px;line-height:19px;color:${MUTED};">
         ${f.reason ? `${f.reason}<br/>` : ''}
         ${links ? `<div style="margin:8px 0;">${links}</div>` : ''}
         <div style="margin-top:8px;"><span style="color:${BRAND_BLUE};font-weight:700;">${esc(f.brandName)}</span> · ${TAGLINE}</div>

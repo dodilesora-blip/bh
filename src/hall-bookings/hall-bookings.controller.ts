@@ -5,8 +5,9 @@ import { IsArray, IsIn, IsInt, IsMongoId, IsOptional, IsString, Length, Matches,
 import { Type } from 'class-transformer';
 import { FastifyRequest } from 'fastify';
 import { JwtAuthGuard } from '../auth/guards/jwt.auth.guard';
-import { Public, RolesGuard } from '../auth/guards/roles.guard';
-import { User } from '../users/schemas/user.schema';
+import { Public, Roles, RolesGuard } from '../auth/guards/roles.guard';
+import { Area } from '../auth/team-areas';
+import { User, UserRole } from '../users/schemas/user.schema';
 import { HALL_SLOTS, type HallSlot } from '../properties/event-hall';
 import { HallBookingsService } from './hall-bookings.service';
 
@@ -22,6 +23,13 @@ class RequestHallDto {
 
 class ReasonDto {
   @IsOptional() @IsString() @Length(0, 500) reason?: string;
+}
+
+class SettleCautionDto {
+  /** XAF kept for damage (goes to the owner); 0 or left out = all given back */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) keep?: number;
+  @IsOptional() @IsString() @Length(0, 300) reason?: string;
+  @IsOptional() @IsString() @Length(0, 300) note?: string;
 }
 
 @ApiTags('hall-bookings')
@@ -42,6 +50,21 @@ export class HallBookingsController {
   @ApiOperation({ summary: 'Ask to book a hall for a date and slot' })
   request(@Body() dto: RequestHallDto, @Req() req: FastifyRequest & { user: User }) {
     return this.halls.request(dto, req.user);
+  }
+
+  // ── Admin: cautions (before ':id', so the paths don't clash) ──
+  @Get('admin/cautions')
+  @Roles(UserRole.ADMIN) @Area('finance_view')
+  @ApiOperation({ summary: 'Hall cautions to settle (state=open) or settled (state=done) (Admin)' })
+  cautions(@Query('state') state?: string) {
+    return this.halls.adminCautions(state === 'done' ? 'done' : 'open');
+  }
+
+  @Post('admin/:id/caution')
+  @Roles(UserRole.ADMIN) @Area('finance_view', 'finance_refunds')
+  @ApiOperation({ summary: 'Give the caution back, or keep part of it for damage (Admin)' })
+  settleCaution(@Param('id') id: string, @Body() dto: SettleCautionDto, @Req() req: FastifyRequest & { user: User }) {
+    return this.halls.settleCaution(id, req.user, dto);
   }
 
   @Get('mine')

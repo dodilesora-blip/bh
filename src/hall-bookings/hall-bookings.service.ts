@@ -2,11 +2,14 @@
 // either can cancel. Accepting holds the date (a whole day holds both day and evening) and
 // declines the other requests it clashes with. Everyone concerned is told in the app and on
 // their phone, in their language.
-import { BadRequestException, ConflictException, ForbiddenException, forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { WalletService } from '../payments/services/wallet.service';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { ModuleRef } from '@nestjs/core';
+import { CamerPayService } from '../payments/services/camerpay.service';
+import { assertCanRefund } from '../auth/team-areas';
 import { Property, PropertyDocument, ListingType, ApprovalStatus } from '../properties/schemas/property.schema';
 import { User, UserRole } from '../users/schemas/user.schema';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -50,6 +53,7 @@ export class HallBookingsService {
     @InjectModel(Property.name) private readonly properties: Model<PropertyDocument>,
     @Optional() private readonly notifications?: NotificationsService,
     @Optional() @Inject(forwardRef(() => WalletService)) private readonly wallet?: WalletService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   // ── Payments (through checkout, purpose "hall") ─────────────────────────────
@@ -156,6 +160,122 @@ export class HallBookingsService {
     }
     if (due.length) this.logger.log(`Hall events done: ${due.length}, payouts released: ${released}`);
     return released;
+  }
+
+  // ── Cautions (the team gives them back after the event) ──────────────────────
+
+  /**
+   * Admin: cautions to settle (`open`: held, event passed or booking closed, first) or
+   * settled ones (`done`). With the hall, guest and owner, for the finance screen.
+   */
+  async adminCautions(state: 'open' | 'done' = 'open', limit = 100): Promise<any[]> {
+    const filter: any = state === 'done'
+      ? { cautionState: { $in: ['refunded', 'kept', 'partly_kept'] } }
+      : { cautionState: { $in: ['held', 'settling'] } };
+    const rows: any[] = await this.bookings.find(filter)
+      .sort(state === 'done' ? { 'cautionSettlement.at': -1 } : { date: 1 })
+      .limit(Math.min(Math.max(limit, 1), 300))
+      .populate('propertyId', 'title city images')
+      .populate('guestId', 'name email phoneNumber profilePicture')
+      .populate('hostId', 'name email phoneNumber profilePicture')
+      .lean().exec();
+    const today = todayInCameroon();
+    return rows.map((b) => ({
+      ...b,
+      cautionAmount: b.payments?.caution?.amount ?? 0,
+      // Settle once the event is over (or the booking closed); before that only by exception
+      eventPassed: b.date < today || [HallBookingStatus.CANCELLED, HallBookingStatus.DECLINED].includes(b.status),
+    }));
+  }
+
+  /**
+   * Admin: settle a caution. `keep` XAF (0 by default) goes to the owner for damage, with a
+   * reason; the rest goes back to the guest through CamerPay (or their wallet if they paid
+   * from it). Claimed first, so it can only ever be settled once; a failed refund leaves it held.
+   */
+  async settleCaution(id: string, admin: any, input: { keep?: number; reason?: string; note?: string }): Promise<HallBooking> {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Hall booking not found');
+    const current: any = await this.bookings.findById(id).lean().exec();
+    if (!current) throw new NotFoundException('Hall booking not found');
+    const paid = current.payments?.caution;
+    if (!paid || current.cautionState !== 'held') throw new ConflictException('There is no caution waiting to be settled on this booking');
+    const total = Number(paid.amount) || 0;
+    const keep = Math.round(Number(input.keep) || 0);
+    if (keep < 0 || keep > total) throw new BadRequestException(`Keep between 0 and ${total} XAF`);
+    const reason = input.reason?.trim();
+    if (keep > 0 && !reason) throw new BadRequestException('Say why part of the caution is kept (the guest and owner see it)');
+    const refund = total - keep;
+    // Team members: refunds within their limit, written out (the owner of HoroHouse above that)
+    if (refund > 0) assertCanRefund(admin, refund);
+
+    const by = { id: idOf(admin), name: admin?.name ?? admin?.email };
+    const claimed: any = await this.bookings.findOneAndUpdate(
+      { _id: current._id, cautionState: 'held' },
+      { $set: { cautionState: 'settling' } },
+      { new: true },
+    ).lean().exec();
+    if (!claimed) throw new ConflictException('This caution is already being settled');
+
+    const fail = async (msg: string, err: any) => {
+      await this.bookings.updateOne({ _id: current._id }, {
+        $set: { cautionState: 'held', 'cautionSettlement.error': msg, 'cautionSettlement.at': new Date(), 'cautionSettlement.by': by.id },
+      }).exec();
+      this.logger.error(`Hall booking ${id}: caution refund failed: ${msg}`);
+      throw err;
+    };
+
+    let via: 'camerpay' | 'wallet' | undefined;
+    if (refund > 0) {
+      const label = `Caution — salle de fête ${dmy(current.date)}`;
+      if (paid.method === 'wallet') {
+        if (!this.wallet) await fail('Wallet unavailable', new BadGatewayException('The wallet is not available on this server'));
+        try { await this.wallet!.creditWallet(idOf(current.guestId), refund, label, `HALL-CAUTION-${current._id}`); via = 'wallet'; } catch (e: any) {
+          await fail(String(e?.message ?? e).slice(0, 300), new BadGatewayException(`Wallet refund failed: ${e?.message}`));
+        }
+      } else {
+        if (!paid.providerReference) {
+          await fail('No CamerPay reference', new BadRequestException('No CamerPay reference on this caution payment. Refund it in CamerPay first.'));
+        }
+        const camerPay = this.moduleRef?.get(CamerPayService, { strict: false });
+        if (!camerPay) await fail('CamerPay unavailable', new BadGatewayException('CamerPay is not available on this server'));
+        try { await camerPay!.refundPayment(paid.providerReference, refund, input.note?.trim() || 'HoroHouse caution refund'); via = 'camerpay'; } catch (e: any) {
+          const msg = String(e?.message ?? e).slice(0, 300);
+          await fail(msg, new BadGatewayException(`CamerPay refused the refund: ${msg}`));
+        }
+      }
+    }
+    if (keep > 0 && this.wallet) {
+      try {
+        await this.wallet.creditWallet(idOf(current.hostId), keep, `Caution kept for damage — ${dmy(current.date)}`, `HALL-DAMAGE-${current._id}`);
+      } catch (e: any) {
+        // The guest part is done: record it and say so, the owner part is retried by hand
+        this.logger.error(`Hall booking ${id}: crediting ${keep} XAF kept from the caution to the owner failed: ${e?.message}`);
+      }
+    }
+
+    const state = keep === 0 ? 'refunded' : refund === 0 ? 'kept' : 'partly_kept';
+    const settlement = { refunded: refund, kept: keep, reason, note: input.note?.trim() || undefined, via, at: new Date(), by: by.id, byName: by.name };
+    const done: any = await this.bookings.findByIdAndUpdate(current._id, { $set: { cautionState: state, cautionSettlement: settlement } }, { new: true }).lean().exec();
+    this.logger.log(`Hall booking ${id}: caution settled by ${by.id} — refunded ${refund}, kept ${keep}`);
+
+    const p: any = await this.properties.findById(current.propertyId).select('title images').lean().exec();
+    const xaf = (n: number) => `${n.toLocaleString('fr-FR')} FCFA`;
+    const why = reason ? ` Reason: ${reason}` : '';
+    const pourquoi = reason ? ` Motif : ${reason}` : '';
+    void this.tell(idOf(current.guestId), NotificationType.REFUND_PROCESSED, String(current._id), p,
+      keep === 0
+        ? { title: 'Caution refunded', message: `Your caution of ${xaf(refund)} for "${p?.title}" is on its way back to you.` }
+        : { title: refund ? 'Caution partly refunded' : 'Caution kept', message: `${refund ? `${xaf(refund)} of your caution is on its way back; ` : ''}${xaf(keep)} was kept for damage at "${p?.title}".${why}` },
+      keep === 0
+        ? { title: 'Caution remboursée', message: `Votre caution de ${xaf(refund)} pour « ${p?.title} » vous est rendue.` }
+        : { title: refund ? 'Caution remboursée en partie' : 'Caution retenue', message: `${refund ? `${xaf(refund)} de votre caution vous sont rendus ; ` : ''}${xaf(keep)} ont été retenus pour des dégâts à « ${p?.title} ».${pourquoi}` });
+    if (keep > 0) {
+      void this.tell(idOf(current.hostId), NotificationType.PAYMENT_RECEIVED, String(current._id), p,
+        { title: 'Damage compensation', message: `${xaf(keep)} from the guest's caution was added to your wallet for "${p?.title}".${why}` },
+        { title: 'Dédommagement reçu', message: `${xaf(keep)} de la caution du client ont été ajoutés à votre portefeuille pour « ${p?.title} ».${pourquoi}` },
+        '/host/withdraw');
+    }
+    return done;
   }
 
   /** The dates and slots already held, from `from` for `days` days (public: for the calendar) */

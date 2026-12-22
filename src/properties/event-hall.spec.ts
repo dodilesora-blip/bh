@@ -38,4 +38,12 @@ describe('event hall details', () => {
   it('refuses missing details', () => {
     expect(() => cleanEventHall(undefined)).toThrow(BadRequestException);
   });
+
+  it('keeps the events typed under "other", only when "other" is ticked', () => {
+    const typed = cleanEventHall({ ...base, eventTypes: ['wedding', 'other'], otherEvents: '  Remise de diplômes,\n séminaires ' });
+    expect(typed.otherEvents).toBe('Remise de diplômes, séminaires');
+    const untick = cleanEventHall({ ...base, eventTypes: ['wedding'], otherEvents: 'Séminaires' });
+    expect(untick.otherEvents).toBeUndefined();
+    expect(cleanEventHall({ ...base, eventTypes: ['other'], otherEvents: 'x'.repeat(300) }).otherEvents).toHaveLength(120);
+  });
 });
