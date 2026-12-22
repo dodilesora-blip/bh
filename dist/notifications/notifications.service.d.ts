@@ -7,15 +7,24 @@ import { NotificationsGateway } from './notifications.gateway';
 import { PushNotificationsService } from './push-notifications.service';
 import { EmailService } from '../email/email.service';
 import { UserDocument } from '../users/schemas/user.schema';
+import type { HostEmailData, HostEmailKind } from '../email/host-emails';
 export declare class NotificationsService {
     private notificationModel;
     private userModel;
+    private propertyModel;
     private notificationsGateway;
     private pushNotificationsService;
     private emailService;
     private readonly logger;
-    constructor(notificationModel: Model<NotificationDocument>, userModel: Model<UserDocument>, notificationsGateway: NotificationsGateway, pushNotificationsService: PushNotificationsService, emailService: EmailService);
-    create(createNotificationDto: CreateNotificationDto): Promise<Notification>;
+    constructor(notificationModel: Model<NotificationDocument>, userModel: Model<UserDocument>, propertyModel: Model<any>, notificationsGateway: NotificationsGateway, pushNotificationsService: PushNotificationsService, emailService: EmailService);
+    emailHost(kind: HostEmailKind, bookingId: string, extra?: HostEmailData): Promise<void>;
+    create(createNotificationDto: CreateNotificationDto, fr?: {
+        title: string;
+        message: string;
+    }): Promise<Notification>;
+    private languageOf;
+    private pushImageFor;
+    private photosFor;
     private static readonly PUSH_GROUPS;
     wantsPush(userId: string, type?: string): Promise<boolean>;
     createBulk(userIds: string[], notificationData: Omit<CreateNotificationDto, 'userId'>): Promise<any[]>;
@@ -64,6 +73,17 @@ export declare class NotificationsService {
         hostName: string;
         checkIn: string;
         checkOut: string;
+    }): Promise<void>;
+    notifyBookingExpired(params: {
+        guestId: string;
+        hostId?: string;
+        bookingId: string;
+        propertyId: string;
+        propertyTitle: string;
+        guestName: string;
+        checkIn: string;
+        checkOut: string;
+        reason: 'payment_timeout' | 'payment_not_received_after_acceptance' | 'host_did_not_respond';
     }): Promise<void>;
     notifyBookingCancelled(params: {
         guestId: string;
@@ -129,12 +149,14 @@ export declare class NotificationsService {
         guestName: string;
         amount: number;
         currency: string;
+        availableOn?: Date;
     }): Promise<void>;
     notifyRefundProcessed(guestId: string, params: {
         bookingId: string;
         propertyTitle: string;
         amount: number;
         currency: string;
+        forStay?: boolean;
     }): Promise<void>;
     adminSendNotification(adminId: string, dto: AdminSendNotificationDto): Promise<{
         sent: number;

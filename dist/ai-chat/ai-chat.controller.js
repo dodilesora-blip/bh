@@ -14,9 +14,18 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var AiChatController_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AiChatController = void 0;
+const throttler_1 = require("@nestjs/throttler");
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
+const roles_guard_1 = require("../auth/guards/roles.guard");
+const user_schema_1 = require("../users/schemas/user.schema");
+const uidOf = (req) => {
+    const u = req?.user;
+    const id = u?._id ?? u?.id ?? u?.userId ?? u?.sub;
+    return id ? String(id) : undefined;
+};
+const isAdmin = (req) => req?.user?.role === user_schema_1.UserRole.ADMIN;
 const ai_chat_service_1 = require("./ai-chat.service");
 let AiChatController = AiChatController_1 = class AiChatController {
     aiChatService;
@@ -27,9 +36,7 @@ let AiChatController = AiChatController_1 = class AiChatController {
     async chat(chatRequest, req) {
         try {
             const user = req.user;
-            if (user && !chatRequest.userId) {
-                chatRequest.userId = user.userId;
-            }
+            chatRequest.userId = uidOf(req);
             this.logger.log(`Chat request from user: ${chatRequest.userId || 'guest'}`);
             const response = await this.aiChatService.processChat(chatRequest, user);
             return response;
@@ -42,6 +49,14 @@ let AiChatController = AiChatController_1 = class AiChatController {
     async chatGuest(chatRequest) {
         try {
             this.logger.log(`Guest chat request from session: ${chatRequest.sessionId || 'new'}`);
+            chatRequest.userId = undefined;
+            if (typeof chatRequest?.message !== 'string' || !chatRequest.message.trim()) {
+                throw new common_1.BadRequestException('message is required');
+            }
+            chatRequest.message = chatRequest.message.slice(0, 1000);
+            chatRequest.conversationHistory = (Array.isArray(chatRequest.conversationHistory) ? chatRequest.conversationHistory : [])
+                .slice(-10)
+                .map((m) => ({ ...m, role: m?.role === 'assistant' ? 'assistant' : 'user', content: typeof m?.content === 'string' ? m.content.slice(0, 1000) : '' }));
             const response = await this.aiChatService.processChat(chatRequest, undefined);
             return response;
         }
@@ -77,9 +92,12 @@ let AiChatController = AiChatController_1 = class AiChatController {
             throw error;
         }
     }
-    async getSession(sessionId) {
+    async getSession(sessionId, req) {
         try {
             const session = await this.aiChatService.getSession(sessionId);
+            if (session && String(session.userId) !== uidOf(req) && !isAdmin(req)) {
+                return { success: false, message: 'Session not found' };
+            }
             if (!session) {
                 return {
                     success: false,
@@ -96,8 +114,10 @@ let AiChatController = AiChatController_1 = class AiChatController {
             throw error;
         }
     }
-    async getLeadScore(userId) {
+    async getLeadScore(userId, req) {
         try {
+            if (userId !== uidOf(req) && !isAdmin(req))
+                throw new common_1.ForbiddenException('Admins only');
             const leadScore = await this.aiChatService.getLeadScore(userId);
             return {
                 success: true,
@@ -198,6 +218,7 @@ __decorate([
 ], AiChatController.prototype, "chat", null);
 __decorate([
     (0, common_1.Post)('chat/guest'),
+    (0, throttler_1.Throttle)({ default: { limit: 8, ttl: 60000 } }),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     (0, swagger_1.ApiOperation)({
         summary: 'Send chat message as guest (no authentication required)',
@@ -262,8 +283,9 @@ __decorate([
         description: 'Chat session data',
     }),
     __param(0, (0, common_1.Param)('sessionId')),
+    __param(1, (0, common_1.Request)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], AiChatController.prototype, "getSession", null);
 __decorate([
@@ -291,13 +313,15 @@ __decorate([
         },
     }),
     __param(0, (0, common_1.Param)('userId')),
+    __param(1, (0, common_1.Request)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], AiChatController.prototype, "getLeadScore", null);
 __decorate([
     (0, common_1.Get)('hot-leads'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({
         summary: 'Get hot leads for sales team',
@@ -344,6 +368,8 @@ __decorate([
 ], AiChatController.prototype, "getHotLeads", null);
 __decorate([
     (0, common_1.Get)('stats'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({
         summary: 'Get chat statistics',
         description: 'Analytics including active sessions, messages, and lead distribution'
@@ -376,7 +402,8 @@ __decorate([
 ], AiChatController.prototype, "getStats", null);
 __decorate([
     (0, common_1.Post)('cleanup'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiBearerAuth)(),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     (0, swagger_1.ApiOperation)({

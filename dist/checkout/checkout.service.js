@@ -24,6 +24,8 @@ const purchase_gateway_1 = require("./purchase.gateway");
 const momo_util_1 = require("./momo.util");
 const checkout_payment_schema_1 = require("./schemas/checkout-payment.schema");
 const notifications_service_1 = require("../notifications/notifications.service");
+const store_verify_service_1 = require("./store-verify.service");
+const store_products_1 = require("./store-products");
 const LIMITS = {
     mobile_money: { min: 100, max: 1_000_000 },
     card: { min: 350, max: 99_999_999 },
@@ -34,6 +36,7 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
     bookings;
     purchases;
     notifications;
+    store;
     logger = new common_1.Logger(CheckoutService_1.name);
     publicApiUrl;
     momoTtlMs;
@@ -41,12 +44,13 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
     returnSchemes;
     frontendUrl;
     defaultAppReturn;
-    constructor(payments, camerpay, bookings, purchases, config, notifications) {
+    constructor(payments, camerpay, bookings, purchases, config, notifications, store) {
         this.payments = payments;
         this.camerpay = camerpay;
         this.bookings = bookings;
         this.purchases = purchases;
         this.notifications = notifications;
+        this.store = store;
         this.publicApiUrl = (config.get('CHECKOUT_PUBLIC_API_URL') ?? config.get('BACKEND_URL') ?? '').replace(/\/+$/, '');
         if (!this.publicApiUrl.startsWith('https://')) {
             this.logger.warn(`CHECKOUT_PUBLIC_API_URL is "${this.publicApiUrl}". CamerPay needs public HTTPS callback/return URLs — use a tunnel in dev.`);
@@ -99,16 +103,31 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
             });
         }
     }
+    async releaseBookingHold(payment) {
+        if (!payment?.bookingId || (payment.purpose && payment.purpose !== 'booking'))
+            return;
+        try {
+            const stillPaying = await this.payments.exists({ bookingId: payment.bookingId, status: 'pending' });
+            if (stillPaying)
+                return;
+            await this.bookings.releaseHold(String(payment.bookingId));
+        }
+        catch (e) {
+            this.logger.warn(`Could not release the hold of booking ${payment.bookingId}: ${e?.message}`);
+        }
+    }
     async createPayment(userId, dto) {
         const purpose = dto.purpose ?? 'booking';
         if (purpose !== 'booking')
             return this.createPurchasePayment(userId, dto, purpose);
-        if (dto.method === 'wallet' || dto.method === 'plan_credit') {
+        if (dto.method === 'wallet' || dto.method === 'plan_credit' || dto.method === 'app_store' || dto.method === 'google_play') {
             throw new common_1.BadRequestException({ code: 'METHOD_NOT_ALLOWED', message: 'Ce moyen de paiement n’est pas disponible pour une réservation.' });
         }
         if (!dto.bookingId)
             throw new common_1.BadRequestException('bookingId requis');
-        const booking = await this.bookings.getPayableBooking(dto.bookingId, userId);
+        let booking = await this.bookings.getPayableBooking(dto.bookingId, userId);
+        await this.bookings.holdForPayment(booking.id);
+        booking = await this.bookings.getPayableBooking(dto.bookingId, userId);
         const { phone, operator } = this.resolveMomo(dto);
         const method = dto.method;
         this.checkLimits(method, booking.amount);
@@ -183,20 +202,32 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
         catch (err) {
             const reason = err instanceof camerpay_client_1.CamerPayError ? `initiate_${err.kind}` : 'initiate_error';
             await this.payments.updateOne({ _id: payment._id, status: 'pending' }, { $set: { status: 'failed', failedAt: new Date(), failureReason: reason } });
+            await this.releaseBookingHold(payment);
             throw this.toHttpError(err, dto.method === 'mobile_money' ? operator : undefined);
         }
     }
     async createPurchasePayment(userId, dto, purpose) {
         const q = await this.purchases.quote(userId, {
             purpose: purpose,
+            changeId: dto.changeId,
+            hallBookingId: dto.hallBookingId,
+            hallPart: dto.hallPart,
+            cycleId: dto.cycleId,
+            orderId: dto.orderId,
             planName: dto.planName,
             billingCycle: dto.billingCycle,
             propertyId: dto.propertyId,
             boostType: dto.boostType,
             duration: dto.duration != null ? Number(dto.duration) : undefined,
         });
+        if ((purpose === 'date_change' || purpose === 'essentials' || purpose === 'rent' || purpose === 'hall') && (dto.method === 'wallet' || dto.method === 'plan_credit')) {
+            throw new common_1.BadRequestException({ code: 'METHOD_NOT_ALLOWED', message: 'Choisissez Mobile Money ou la carte pour ce paiement.' });
+        }
         if (dto.method === 'wallet' || dto.method === 'plan_credit')
             return this.payInstantly(userId, dto, purpose, q);
+        if (dto.method === 'app_store' || dto.method === 'google_play') {
+            throw new common_1.BadRequestException({ code: 'METHOD_NOT_ALLOWED', message: 'Use the store purchase for this.' });
+        }
         const method = dto.method;
         const { phone, operator } = this.resolveMomo(dto);
         this.checkLimits(method, q.amount);
@@ -313,8 +344,91 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
         return this.toView((await this.payments.findById(payment._id)));
     }
     samePurchase(a, b) {
-        const k = (p) => [p?.planName, p?.billingCycle, p?.propertyId, p?.boostType, p?.duration].join('|');
+        const k = (p) => [p?.planName, p?.billingCycle, p?.propertyId, p?.boostType, p?.duration, p?.orderId].join('|');
         return k(a) === k(b);
+    }
+    async storePurchase(userId, dto) {
+        if (!this.store)
+            throw new common_1.ServiceUnavailableException('In-app purchases aren’t set up on this server.');
+        const product = (0, store_products_1.parseStoreProductId)(dto.productId);
+        if (!product)
+            throw new common_1.BadRequestException({ code: 'UNKNOWN_PRODUCT', message: 'Unknown product.' });
+        const proof = dto.platform === 'ios' ? dto.transactionId : dto.purchaseToken;
+        if (!proof)
+            throw new common_1.BadRequestException(dto.platform === 'ios' ? 'transactionId is required.' : 'purchaseToken is required.');
+        let verified;
+        try {
+            verified = await this.store.verify(dto.platform, dto.productId, proof);
+        }
+        catch (err) {
+            if (err instanceof store_verify_service_1.StorePurchaseRejected)
+                throw new common_1.BadRequestException({ code: err.code, message: err.message });
+            throw err;
+        }
+        if (!verified.accountToken || verified.accountToken !== (0, store_verify_service_1.accountTokenFor)(userId)) {
+            throw new common_1.ForbiddenException({ code: 'OTHER_ACCOUNT', message: 'This purchase was made from another HoroHouse account.' });
+        }
+        const finishGoogle = async () => {
+            if (dto.platform === 'android')
+                await this.store.consumeGoogle(dto.productId, proof).catch(() => undefined);
+        };
+        const used = await this.payments.findOne({ providerReference: verified.reference });
+        if (used) {
+            if (String(used.userId) !== String(userId))
+                throw new common_1.ForbiddenException({ code: 'OTHER_ACCOUNT', message: 'This purchase belongs to another account.' });
+            await finishGoogle();
+            return this.toView(used);
+        }
+        const req = product.purpose === 'subscription'
+            ? { purpose: 'subscription', planName: product.planName, billingCycle: product.billingCycle }
+            : { purpose: 'boost', propertyId: dto.propertyId, boostType: product.boostType, duration: product.duration };
+        const _id = new mongoose_2.Types.ObjectId();
+        const now = new Date();
+        let q = null;
+        let quoteError = null;
+        try {
+            q = await this.purchases.quote(userId, req);
+        }
+        catch (err) {
+            quoteError = String(err?.response?.code ?? err?.message ?? err);
+        }
+        let payment;
+        try {
+            payment = await this.payments.create({
+                _id,
+                purpose: product.purpose,
+                purchase: q?.purchase ?? { label: dto.productId },
+                userId: new mongoose_2.Types.ObjectId(userId),
+                method: dto.platform === 'ios' ? 'app_store' : 'google_play',
+                amount: q?.amount ?? 0,
+                currency: 'XAF',
+                status: 'paid',
+                paidAt: now,
+                providerReference: verified.reference,
+                providerStatus: verified.environment ?? 'store',
+                storePrice: verified.price,
+                merchantInvoiceId: `HH-${_id.toHexString()}`,
+                expiresAt: now,
+            });
+        }
+        catch (err) {
+            if (err?.code === 11000) {
+                const again = await this.payments.findOne({ providerReference: verified.reference });
+                if (again)
+                    return this.toView(again);
+            }
+            throw err;
+        }
+        if (quoteError) {
+            await this.flag(payment, `store_purchase_not_activated: ${quoteError} — refund it in ${dto.platform === 'ios' ? 'App Store Connect (or the buyer asks Apple)' : 'Google Play Console'}`);
+            await this.payments.updateOne({ _id: payment._id }, { $set: { fulfilledAt: new Date() } });
+        }
+        else {
+            await this.fulfil(payment);
+        }
+        await finishGoogle();
+        this.logger.log(`Store purchase ${verified.reference} (${dto.productId}) → payment ${payment.id}`);
+        return this.toView((await this.payments.findById(payment._id)));
     }
     async getPayment(userId, paymentId) {
         return this.toView(await this.findOwned(userId, paymentId));
@@ -322,6 +436,7 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
     async cancelPayment(userId, paymentId) {
         const p = await this.findOwned(userId, paymentId);
         const updated = await this.payments.findOneAndUpdate({ _id: p._id, status: 'pending' }, { $set: { status: 'failed', failedAt: new Date(), failureReason: 'cancelled_by_user' } }, { new: true });
+        await this.releaseBookingHold(p);
         return this.toView(updated ?? p);
     }
     async handleWebhook(rawBody, signature) {
@@ -379,6 +494,7 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
             case 'failed':
             case 'cancelled':
                 await this.payments.updateOne({ _id: payment._id, status: 'pending' }, { $set: { status: 'failed', failedAt: now, failureReason: `provider_${tx.status}`, providerStatus: tx.status } });
+                await this.releaseBookingHold(payment);
                 return;
             case 'refunded':
                 await this.payments.updateOne({ _id: payment._id, refundedAt: { $exists: false } }, { $set: { refundedAt: now, providerStatus: 'refunded' } });
@@ -412,6 +528,9 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
         }
         else if (result === 'not_payable') {
             await this.flag(claimed, 'paid_after_booking_closed — refund or rebook');
+        }
+        else if (result === 'amount_changed') {
+            await this.flag(claimed, 'booking_price_changed_after_payment_started — booking not confirmed, refund this payment');
         }
         await this.payments.updateOne({ _id: claimed._id }, { $set: { fulfilledAt: new Date() }, $unset: { fulfillingAt: 1 } });
         this.logger.log(`Payment ${claimed.id} paid → booking ${claimed.bookingId}: ${result}`);
@@ -497,6 +616,8 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
             }
             const res = await this.payments.updateOne({ _id: p._id, status: 'pending' }, { $set: { status: 'expired', expiredAt: new Date(), failureReason: 'expired' } });
             expired += res.modifiedCount;
+            if (res.modifiedCount)
+                await this.releaseBookingHold(p);
         }
         if (expired)
             this.logger.log(`Expired ${expired} unconfirmed payment(s)`);
@@ -549,6 +670,12 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
                     boostType: pu.boostType,
                     duration: pu.duration,
                     endsAt: pu.endsAt ? new Date(pu.endsAt).toISOString() : undefined,
+                    changeId: pu.changeId,
+                    bookingId: pu.bookingId,
+                    checkIn: pu.checkIn ? new Date(pu.checkIn).toISOString() : undefined,
+                    checkOut: pu.checkOut ? new Date(pu.checkOut).toISOString() : undefined,
+                    orderId: pu.orderId,
+                    orderNumber: pu.orderNumber,
                 }
                 : undefined,
             method: doc.method,
@@ -601,11 +728,13 @@ exports.CheckoutService = CheckoutService = CheckoutService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(checkout_payment_schema_1.CheckoutPayment.name)),
     __param(5, (0, common_1.Optional)()),
+    __param(6, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         camerpay_client_1.CamerPayClient,
         booking_payment_gateway_1.BookingPaymentGateway,
         purchase_gateway_1.PurchaseGateway,
         config_1.ConfigService,
-        notifications_service_1.NotificationsService])
+        notifications_service_1.NotificationsService,
+        store_verify_service_1.StoreVerifyService])
 ], CheckoutService);
 //# sourceMappingURL=checkout.service.js.map

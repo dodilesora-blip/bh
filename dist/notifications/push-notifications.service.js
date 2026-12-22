@@ -19,6 +19,8 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const user_schema_1 = require("../users/schemas/user.schema");
 const devices_service_1 = require("../devices/devices.service");
+const push_image_1 = require("./push-image");
+const push_copy_1 = require("./push-copy");
 const dynamicImport = new Function('modulePath', 'return import(modulePath)');
 let PushNotificationsService = PushNotificationsService_1 = class PushNotificationsService {
     userModel;
@@ -41,6 +43,29 @@ let PushNotificationsService = PushNotificationsService_1 = class PushNotificati
         this.expo = new Expo({ accessToken: accessToken || undefined });
         this.logger.log(`Expo Push SDK initialised (accessToken: ${accessToken ? 'YES' : 'MISSING'})`);
     }
+    async unreadTotal(userId) {
+        try {
+            if (!mongoose_2.Types.ObjectId.isValid(userId))
+                return undefined;
+            const id = new mongoose_2.Types.ObjectId(userId);
+            const models = this.userModel.db.models;
+            const notifs = models.Notification ? await models.Notification.countDocuments({ userId: id, read: false }) : 0;
+            let chat = 0;
+            if (models.Conversation) {
+                const [row] = await models.Conversation.aggregate([
+                    { $match: { 'participants.userId': id } },
+                    { $unwind: '$participants' },
+                    { $match: { 'participants.userId': id } },
+                    { $group: { _id: null, n: { $sum: { $ifNull: ['$participants.unreadCount', 0] } } } },
+                ]);
+                chat = Number(row?.n) || 0;
+            }
+            return notifs + chat;
+        }
+        catch {
+            return undefined;
+        }
+    }
     async sendToUser(userId, payload) {
         try {
             if (!userId)
@@ -62,21 +87,34 @@ let PushNotificationsService = PushNotificationsService_1 = class PushNotificati
                 this.logger.debug(`User ${userStr} has push notifications disabled in preferences`);
                 return;
             }
+            const image = (0, push_image_1.pushImageUrl)(payload.image);
+            const threadId = (0, push_copy_1.threadFor)(payload.data);
+            const data = { ...(payload.data ?? {}), ...(image ? { image } : {}), ...(threadId ? { threadId } : {}) };
+            const channelId = (0, push_copy_1.channelFor)(payload.data?.type);
+            const badge = payload.badge ?? (await this.unreadTotal(userStr));
+            const title = (0, push_copy_1.cleanTitle)(payload.title);
+            const bodyText = (0, push_copy_1.shortBody)(payload.body);
             const messages = [];
             for (const { token } of user.pushTokens) {
                 if (!this.ExpoClass.isExpoPushToken(token)) {
                     this.logger.warn(`Invalid Expo push token skipped: ${token}`);
                     continue;
                 }
-                messages.push({
+                const message = {
                     to: token,
                     sound: 'default',
-                    title: payload.title,
-                    body: payload.body,
-                    data: payload.data ?? {},
-                    channelId: 'default',
-                    priority: 'high',
-                });
+                    title,
+                    body: bodyText,
+                    data,
+                    channelId,
+                    priority: channelId === 'updates' ? 'normal' : 'high',
+                    ...(typeof badge === 'number' ? { badge: Math.max(0, Math.floor(badge)) } : {}),
+                };
+                if (image) {
+                    message.richContent = { image };
+                    message.mutableContent = true;
+                }
+                messages.push(message);
             }
             const chunks = this.expo.chunkPushNotifications(messages);
             const invalidTokens = [];

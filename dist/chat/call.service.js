@@ -237,6 +237,14 @@ let CallService = CallService_1 = class CallService {
         }
         return call;
     }
+    async getCallFor(callId, userId) {
+        const call = await this.getCall(callId);
+        const idOf = (u) => String(u?._id ?? u ?? '');
+        if (idOf(call.initiatorId) !== String(userId) && idOf(call.recipientId) !== String(userId)) {
+            throw new common_1.NotFoundException('Call not found');
+        }
+        return call;
+    }
     async getCall(callId) {
         const call = await this.callModel
             .findById(callId)

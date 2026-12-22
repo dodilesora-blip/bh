@@ -28,6 +28,10 @@ export declare class ReviewsController {
         };
     }>;
     getInsightReviews(insightId: string, query: any): Promise<any>;
+    canReviewAgent(agentId: string, req: any): Promise<{
+        canReview: boolean;
+        reason?: "self" | "no_dealing" | "already" | "not_found";
+    }>;
     getAgentReviews(agentId: string, query: any): Promise<any>;
     getAgentReviewStats(agentId: string): Promise<{
         averageRating: number;

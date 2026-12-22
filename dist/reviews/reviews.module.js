@@ -16,6 +16,9 @@ const review_schema_1 = require("./schemas/review.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const booking_schema_1 = require("../bookings/schema/booking.schema");
+const appointment_schema_1 = require("../appointments/schemas/appointment.schema");
+const digital_lease_schema_1 = require("../digital-lease/schemas/digital-lease.schema");
+const room_schema_1 = require("../rooms/schemas/room.schema");
 let ReviewsModule = class ReviewsModule {
 };
 exports.ReviewsModule = ReviewsModule;
@@ -27,6 +30,9 @@ exports.ReviewsModule = ReviewsModule = __decorate([
                 { name: property_schema_1.Property.name, schema: property_schema_1.PropertySchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
                 { name: booking_schema_1.Booking.name, schema: booking_schema_1.BookingSchema },
+                { name: appointment_schema_1.Appointment.name, schema: appointment_schema_1.AppointmentSchema },
+                { name: digital_lease_schema_1.DigitalLease.name, schema: digital_lease_schema_1.DigitalLeaseSchema },
+                { name: room_schema_1.Room.name, schema: room_schema_1.RoomSchema },
             ]),
         ],
         controllers: [reviews_controller_1.ReviewsController],

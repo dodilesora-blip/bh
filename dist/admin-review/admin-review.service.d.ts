@@ -53,6 +53,10 @@ export declare class AdminReviewService {
     constructor(checkouts: Model<CheckoutPaymentDocument>, transactions: Model<TransactionDocument>, bookings: Model<BookingDocument>, users: Model<UserDocument>, moduleRef: ModuleRef);
     private camerPay;
     private notifications;
+    weeklyReminder(): Promise<{
+        flagged: number;
+        withdrawals: number;
+    }>;
     list(state?: 'open' | 'resolved', limit?: number): Promise<{
         items: ReviewItem[];
         openCount: number;

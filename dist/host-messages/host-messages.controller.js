@@ -50,7 +50,7 @@ let HostMessagesController = class HostMessagesController {
         return this.service.updateGuide(propertyId, dto, req.user);
     }
     async addPhoto(req, propertyId, caption) {
-        const data = await req.file();
+        const data = await req.file({ limits: { fileSize: 15 * 1024 * 1024 } });
         if (!data)
             throw new common_1.BadRequestException('No file uploaded');
         if (!PHOTO_TYPES.includes(String(data.mimetype).toLowerCase()))

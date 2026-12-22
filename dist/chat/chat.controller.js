@@ -36,8 +36,23 @@ let ChatController = class ChatController {
     async createConversation(req, dto) {
         return this.chatService.createConversation(req.user.userId, dto);
     }
+    async createSupportConversation(req) {
+        return this.chatService.createSupportConversation(req.user.userId);
+    }
     async getConversations(req, query) {
         return this.chatService.getConversations(req.user.userId, query);
+    }
+    async getBlocked(req) {
+        return this.chatService.blockedUsers(req.user.userId);
+    }
+    async isBlocked(req, userId) {
+        return { blocked: await this.chatService.hasBlocked(req.user.userId, userId) };
+    }
+    async block(req, userId) {
+        return this.chatService.blockUser(req.user.userId, userId);
+    }
+    async unblock(req, userId) {
+        return this.chatService.unblockUser(req.user.userId, userId);
     }
     async getConversation(req, id) {
         return this.chatService.getConversation(id, req.user.userId);
@@ -47,10 +62,13 @@ let ChatController = class ChatController {
     }
     async deleteConversation(req, id) {
         await this.chatService.deleteConversation(id, req.user.userId);
+        this.chatGateway.conversationDeleted(String(req.user.userId), id);
         return { message: 'Conversation deleted successfully' };
     }
     async sendMessage(req, dto) {
-        return this.chatService.sendMessage(req.user.userId, dto);
+        const message = await this.chatService.sendMessage(req.user.userId, dto);
+        await this.chatGateway.announce(String(dto.conversationId), message, String(req.user.userId));
+        return message;
     }
     async sendMessageWithAttachments(req) {
         const MAX_FILES = 5;
@@ -59,7 +77,7 @@ let ChatController = class ChatController {
         const ALLOWED_DOCS = ['application/pdf'];
         const files = [];
         const dto = {};
-        for await (const part of req.parts()) {
+        for await (const part of req.parts({ limits: { fileSize: MAX_BYTES } })) {
             if (part.type === 'file') {
                 if (files.length >= MAX_FILES) {
                     await part.toBuffer();
@@ -121,7 +139,7 @@ let ChatController = class ChatController {
         }
         const messageDto = { ...dto, type: messageType, attachments };
         const message = await this.chatService.sendMessage(req.user.userId, messageDto);
-        this.chatGateway.broadcastNewMessage(dto.conversationId, message);
+        await this.chatGateway.announce(String(dto.conversationId), message, String(req.user.userId));
         return message;
     }
     async getMessages(req, conversationId, query) {
@@ -132,10 +150,13 @@ let ChatController = class ChatController {
         return { message: 'Messages marked as read' };
     }
     async editMessage(req, messageId, dto) {
-        return this.chatService.editMessage(messageId, req.user.userId, dto);
+        const message = await this.chatService.editMessage(messageId, req.user.userId, dto);
+        await this.chatGateway.broadcastMessageChange(String(message.conversationId), 'message:updated', { message });
+        return message;
     }
     async deleteMessage(req, messageId) {
-        await this.chatService.deleteMessage(messageId, req.user.userId);
+        const conversationId = await this.chatService.deleteMessage(messageId, req.user.userId);
+        await this.chatGateway.broadcastMessageChange(conversationId, 'message:deleted', { messageId, conversationId });
         return { message: 'Message deleted successfully' };
     }
     async getUnreadCount(req) {
@@ -148,8 +169,8 @@ let ChatController = class ChatController {
     async getUserCallHistory(req, limit) {
         return this.callService.getUserCallHistory(req.user.userId, limit);
     }
-    async getCall(id) {
-        return this.callService.getCall(id);
+    async getCall(req, id) {
+        return this.callService.getCallFor(id, req.user.userId);
     }
     async initiateCall(req, dto) {
         return this.callService.initiateCall(req.user.userId, dto);
@@ -166,6 +187,14 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], ChatController.prototype, "createConversation", null);
 __decorate([
+    (0, common_1.Post)('conversations/support'),
+    (0, swagger_1.ApiOperation)({ summary: 'Create or get my conversation with HoroHouse support' }),
+    __param(0, (0, common_1.Request)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], ChatController.prototype, "createSupportConversation", null);
+__decorate([
     (0, common_1.Get)('conversations'),
     (0, swagger_1.ApiOperation)({ summary: 'Get user conversations with pagination' }),
     __param(0, (0, common_1.Request)()),
@@ -174,6 +203,41 @@ __decorate([
     __metadata("design:paramtypes", [Object, chat_dto_1.GetConversationsQueryDto]),
     __metadata("design:returntype", Promise)
 ], ChatController.prototype, "getConversations", null);
+__decorate([
+    (0, common_1.Get)('blocks'),
+    (0, swagger_1.ApiOperation)({ summary: 'People I blocked' }),
+    __param(0, (0, common_1.Request)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], ChatController.prototype, "getBlocked", null);
+__decorate([
+    (0, common_1.Get)('blocks/:userId'),
+    (0, swagger_1.ApiOperation)({ summary: 'Did I block this person?' }),
+    __param(0, (0, common_1.Request)()),
+    __param(1, (0, common_1.Param)('userId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", Promise)
+], ChatController.prototype, "isBlocked", null);
+__decorate([
+    (0, common_1.Post)('blocks/:userId'),
+    (0, swagger_1.ApiOperation)({ summary: 'Block someone: neither can write to or call the other' }),
+    __param(0, (0, common_1.Request)()),
+    __param(1, (0, common_1.Param)('userId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", Promise)
+], ChatController.prototype, "block", null);
+__decorate([
+    (0, common_1.Delete)('blocks/:userId'),
+    (0, swagger_1.ApiOperation)({ summary: 'Unblock someone' }),
+    __param(0, (0, common_1.Request)()),
+    __param(1, (0, common_1.Param)('userId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", Promise)
+], ChatController.prototype, "unblock", null);
 __decorate([
     (0, common_1.Get)('conversations/:id'),
     (0, swagger_1.ApiOperation)({ summary: 'Get conversation by ID' }),
@@ -288,9 +352,10 @@ __decorate([
 __decorate([
     (0, common_1.Get)('calls/:id'),
     (0, swagger_1.ApiOperation)({ summary: 'Get call by ID' }),
-    __param(0, (0, common_1.Param)('id')),
+    __param(0, (0, common_1.Request)()),
+    __param(1, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", Promise)
 ], ChatController.prototype, "getCall", null);
 __decorate([

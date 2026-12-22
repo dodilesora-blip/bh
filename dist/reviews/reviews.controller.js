@@ -49,11 +49,15 @@ let ReviewsController = class ReviewsController {
         return this.reviewsService.findAll(filters, options);
     }
     async getPropertyReviews(propertyId, query) {
+        const sort = ['relevant', 'recent', 'highest', 'lowest'].includes(query.sort) ? query.sort : undefined;
         return this.reviewsService.getPropertyReviews(propertyId, {
             page: query.page ? parseInt(query.page) : 1,
             limit: query.limit ? parseInt(query.limit) : 20,
             sortBy: query.sortBy || 'createdAt',
             sortOrder: query.sortOrder || 'desc',
+            sort,
+            q: typeof query.q === 'string' ? query.q.slice(0, 100) : undefined,
+            topic: typeof query.topic === 'string' ? query.topic : undefined,
         });
     }
     async getPropertyReviewStats(propertyId) {
@@ -66,6 +70,9 @@ let ReviewsController = class ReviewsController {
             sortBy: query.sortBy || 'createdAt',
             sortOrder: query.sortOrder || 'desc',
         });
+    }
+    async canReviewAgent(agentId, req) {
+        return this.reviewsService.canReviewAgent(String(req.user._id), agentId);
     }
     async getAgentReviews(agentId, query) {
         return this.reviewsService.getAgentReviews(agentId, {
@@ -199,6 +206,16 @@ __decorate([
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], ReviewsController.prototype, "getInsightReviews", null);
+__decorate([
+    (0, common_1.Get)('agent/:agentId/can-review'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, swagger_1.ApiOperation)({ summary: 'Whether I can review this agent now' }),
+    __param(0, (0, common_1.Param)('agentId')),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], ReviewsController.prototype, "canReviewAgent", null);
 __decorate([
     (0, common_1.Get)('agent/:agentId'),
     (0, roles_guard_1.Public)(),

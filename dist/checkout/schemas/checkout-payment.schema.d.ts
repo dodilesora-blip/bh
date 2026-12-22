@@ -1,11 +1,15 @@
 import { HydratedDocument, Types } from 'mongoose';
-export type CheckoutMethod = 'mobile_money' | 'card' | 'wallet' | 'plan_credit';
+export type CheckoutMethod = 'mobile_money' | 'card' | 'wallet' | 'plan_credit' | 'app_store' | 'google_play';
 export declare const CHECKOUT_METHODS: CheckoutMethod[];
-export type CheckoutPurpose = 'booking' | 'subscription' | 'boost';
+export type CheckoutPurpose = 'booking' | 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall';
 export interface CheckoutPurchase {
     label?: string;
     planName?: string;
     billingCycle?: 'monthly' | 'quarterly' | 'yearly';
+    change?: 'new' | 'upgrade' | 'renew' | 'downgrade';
+    credit?: number;
+    price?: number;
+    startsAt?: Date;
     propertyId?: string;
     propertyTitle?: string;
     boostType?: string;
@@ -14,6 +18,16 @@ export interface CheckoutPurchase {
     subscriptionId?: string;
     boostId?: string;
     endsAt?: Date;
+    changeId?: string;
+    bookingId?: string;
+    checkIn?: Date;
+    checkOut?: Date;
+    orderId?: string;
+    orderNumber?: string;
+    cycleId?: string;
+    leaseId?: string;
+    hallBookingId?: string;
+    hallPart?: 'deposit' | 'balance' | 'caution';
 }
 export type MomoOperator = 'orange_money' | 'mtn_momo';
 export type CheckoutStatus = 'pending' | 'paid' | 'failed' | 'expired';
@@ -32,6 +46,10 @@ export declare class CheckoutPayment {
     amount: number;
     currency: 'XAF';
     status: CheckoutStatus;
+    storePrice?: {
+        amount: number;
+        currency: string;
+    };
     merchantInvoiceId: string;
     providerReference?: string;
     providerStatus?: string;

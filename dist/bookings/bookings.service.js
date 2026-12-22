@@ -15,6 +15,7 @@ var BookingsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BookingsService = void 0;
 const common_1 = require("@nestjs/common");
+const promo_codes_service_1 = require("../host-plans/promo-codes.service");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const booking_schema_1 = require("./schema/booking.schema");
@@ -23,20 +24,16 @@ const user_schema_1 = require("../users/schemas/user.schema");
 const rooms_service_1 = require("../rooms/rooms.service");
 const notifications_service_1 = require("../notifications/notifications.service");
 const payments_service_1 = require("../payments/services/payments.service");
+const host_payouts_service_1 = require("../payments/services/host-payouts.service");
+const co_hosts_service_1 = require("../co-hosts/co-hosts.service");
+const calendar_hold_1 = require("./calendar-hold");
 const SERVICE_FEE_RATE = 0;
 const MAX_OPEN_HOLDS_PER_GUEST = 3;
-const INSTANT_BOOK_PAYMENT_MINUTES = 30;
+const INSTANT_BOOK_PAYMENT_MINUTES = calendar_hold_1.INSTANT_HOLD_MINUTES;
 const REQUEST_RESPONSE_HOURS = 48;
 const PAYMENT_AFTER_ACCEPT_HOURS = 24;
 function activeHoldFilter(now = new Date()) {
-    return {
-        $or: [
-            { paymentStatus: booking_schema_1.PaymentStatus.PAID },
-            { expiresAt: { $exists: false } },
-            { expiresAt: null },
-            { expiresAt: { $gt: now } },
-        ],
-    };
+    return (0, calendar_hold_1.calendarHoldFilter)(now);
 }
 let BookingsService = BookingsService_1 = class BookingsService {
     bookingModel;
@@ -45,14 +42,28 @@ let BookingsService = BookingsService_1 = class BookingsService {
     roomsService;
     notificationsService;
     paymentsService;
+    hostPayouts;
+    coHosts;
+    promoCodes;
     logger = new common_1.Logger(BookingsService_1.name);
-    constructor(bookingModel, propertyModel, userModel, roomsService, notificationsService, paymentsService) {
+    constructor(bookingModel, propertyModel, userModel, roomsService, notificationsService, paymentsService, hostPayouts, coHosts, promoCodes) {
         this.bookingModel = bookingModel;
         this.propertyModel = propertyModel;
         this.userModel = userModel;
         this.roomsService = roomsService;
         this.notificationsService = notificationsService;
         this.paymentsService = paymentsService;
+        this.hostPayouts = hostPayouts;
+        this.coHosts = coHosts;
+        this.promoCodes = promoCodes;
+    }
+    applyPromo(priceBreakdown, percent, code) {
+        const base = Math.max(0, (priceBreakdown.subtotal ?? 0) - (priceBreakdown.discountAmount ?? 0));
+        const promoDiscount = Math.round((base * percent) / 100);
+        priceBreakdown.promoCode = code;
+        priceBreakdown.promoPercent = percent;
+        priceBreakdown.promoDiscount = promoDiscount;
+        priceBreakdown.totalAmount = Math.max(0, priceBreakdown.totalAmount - promoDiscount);
     }
     async createBooking(dto, guest) {
         const property = await this.propertyModel
@@ -71,42 +82,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
         if (property.availability !== property_schema_1.PropertyStatus.ACTIVE) {
             throw new common_1.BadRequestException('This property is not currently available');
         }
-        const checkIn = new Date(dto.checkIn);
-        const checkOut = new Date(dto.checkOut);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        if (isNaN(checkIn.getTime()) || isNaN(checkOut.getTime())) {
-            throw new common_1.BadRequestException('Invalid check-in or check-out date');
-        }
-        if (checkIn < today) {
-            throw new common_1.BadRequestException('Check-in date cannot be in the past');
-        }
-        if (checkOut <= checkIn) {
-            throw new common_1.BadRequestException('Check-out must be after check-in');
-        }
-        const nights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
-        const minNights = property.minNights ?? 1;
-        const maxNights = property.maxNights ?? 365;
-        if (nights < minNights) {
-            throw new common_1.BadRequestException(`Minimum stay for this property is ${minNights} night(s)`);
-        }
-        if (nights > maxNights) {
-            throw new common_1.BadRequestException(`Maximum stay for this property is ${maxNights} night(s)`);
-        }
-        const advanceNoticeDays = Math.max(Number(property.noticeDays ?? 0), Number(property.advanceNoticeDays ?? 0));
-        const windowMonths = property.windowMonths;
-        const bookingWindowDays = windowMonths === null
-            ? Number.POSITIVE_INFINITY
-            : typeof windowMonths === 'number' && windowMonths > 0
-                ? Math.round(windowMonths * 30.44)
-                : Number(property.bookingWindowDays ?? 365);
-        const daysTilCheckin = Math.ceil((checkIn.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        if (daysTilCheckin < advanceNoticeDays) {
-            throw new common_1.BadRequestException(`This property requires at least ${advanceNoticeDays} day(s) advance notice before check-in`);
-        }
-        if (daysTilCheckin > bookingWindowDays) {
-            throw new common_1.BadRequestException(`Bookings can only be made up to ${bookingWindowDays} day(s) in advance for this property`);
-        }
+        const { checkIn, checkOut, nights } = this.assertStayAllowed(property, new Date(dto.checkIn), new Date(dto.checkOut));
         let room = null;
         if (dto.roomId) {
             room = await this.roomsService.getRoomById(dto.roomId);
@@ -117,6 +93,11 @@ let BookingsService = BookingsService_1 = class BookingsService {
                 throw new common_1.BadRequestException('This room type is no longer available');
             }
         }
+        const breakfastPrice = Number(room?.breakfastPrice) || 0;
+        if (dto.withBreakfast && !(breakfastPrice > 0)) {
+            throw new common_1.BadRequestException('This room does not offer breakfast');
+        }
+        const withBreakfast = !!dto.withBreakfast && breakfastPrice > 0;
         const maxGuests = room?.maxGuests ?? property.shortTermAmenities?.maxGuests ?? 99;
         const totalGuests = dto.guests.adults + (dto.guests.children ?? 0);
         if (totalGuests > maxGuests) {
@@ -142,7 +123,8 @@ let BookingsService = BookingsService_1 = class BookingsService {
             expiresAt: { $gt: now },
         }).exec();
         if (existingHold) {
-            if (existingHold.expiresAt.getTime() > now.getTime() + RESUME_MIN_MS) {
+            const sameRate = !!existingHold.withBreakfast === withBreakfast;
+            if (sameRate && existingHold.expiresAt.getTime() > now.getTime() + RESUME_MIN_MS) {
                 return existingHold;
             }
             await this.bookingModel.updateOne({ _id: existingHold._id, status: booking_schema_1.BookingStatus.PENDING, paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID } }, {
@@ -169,6 +151,17 @@ let BookingsService = BookingsService_1 = class BookingsService {
             await this.assertDatesAvailable(dto.propertyId, checkIn, checkOut);
         }
         const priceBreakdown = this.computePrice(property, nights, room, checkIn, totalGuests);
+        if (withBreakfast) {
+            const breakfastFee = Math.round(breakfastPrice * totalGuests * nights);
+            priceBreakdown.breakfastFee = breakfastFee;
+            priceBreakdown.totalAmount += breakfastFee;
+        }
+        let promoUsed;
+        if (dto.promoCode && this.promoCodes) {
+            const promo = await this.promoCodes.use(dto.promoCode, dto.propertyId, nights);
+            promoUsed = promo.code;
+            this.applyPromo(priceBreakdown, promo.percentOff, promo.code);
+        }
         const rawHostRef = property.ownerId ?? property.agentId;
         const hostIdStr = rawHostRef?._id
             ? rawHostRef._id.toString()
@@ -216,8 +209,16 @@ let BookingsService = BookingsService_1 = class BookingsService {
             confirmedAt,
             expiresAt,
             guestNote: dto.guestNote,
+            withBreakfast,
         });
-        const saved = await booking.save();
+        let saved;
+        try {
+            saved = await booking.save();
+        }
+        catch (err) {
+            await this.promoCodes?.giveBack(promoUsed);
+            throw err;
+        }
         const fmt = (d) => d.toISOString().split('T')[0];
         const propertyTitle = property.title ?? 'your property';
         const guestIdStr = guest._id.toString();
@@ -226,14 +227,9 @@ let BookingsService = BookingsService_1 = class BookingsService {
             if (isInstantBook) {
             }
             else {
-                await this.notificationsService.notifyBookingRequest(hostIdStr ?? '', {
-                    guestId: guestIdStr,
-                    bookingId: bookingIdStr,
-                    propertyId: dto.propertyId,
-                    propertyTitle,
-                    guestName: guest.name,
-                    checkIn: fmt(checkIn),
-                    checkOut: fmt(checkOut),
+                await this.notifyNewRequest({
+                    hostId: hostIdStr ?? '', guestId: guestIdStr, guestName: guest.name, bookingId: bookingIdStr,
+                    propertyId: dto.propertyId, propertyTitle, checkIn, checkOut,
                 });
             }
         }
@@ -241,6 +237,127 @@ let BookingsService = BookingsService_1 = class BookingsService {
             this.logger.warn(`createBooking: notification delivery failed for booking ${bookingIdStr}: ${notifErr?.message}`);
         }
         return saved;
+    }
+    async notifyNewRequest(p) {
+        const fmt = (d) => new Date(d).toISOString().split('T')[0];
+        await this.notificationsService.notifyBookingRequest(p.hostId, {
+            guestId: p.guestId,
+            bookingId: p.bookingId,
+            propertyId: p.propertyId,
+            propertyTitle: p.propertyTitle,
+            guestName: p.guestName ?? 'A guest',
+            checkIn: fmt(p.checkIn),
+            checkOut: fmt(p.checkOut),
+        });
+        await this.coHosts.notifyCoHosts(p.propertyId, {
+            title: 'New booking request',
+            message: `${p.guestName ?? 'A guest'} asked to stay at ${p.propertyTitle} from ${fmt(p.checkIn)} to ${fmt(p.checkOut)}.`,
+            fr: { title: 'Nouvelle demande de réservation', message: `${p.guestName ?? 'Un voyageur'} souhaite séjourner à ${p.propertyTitle} du ${fmt(p.checkIn)} au ${fmt(p.checkOut)}.` },
+            link: `/host/booking/${p.bookingId}`,
+            metadata: { bookingId: p.bookingId, propertyId: p.propertyId },
+        });
+    }
+    async assertStillFree(booking) {
+        const id = String(booking._id);
+        if (booking.roomId) {
+            await this.roomsService.assertRoomDatesAvailable(String(booking.roomId), booking.checkIn, booking.checkOut, id);
+        }
+        else {
+            await this.assertDatesAvailable(String(booking.propertyId), booking.checkIn, booking.checkOut, id);
+        }
+    }
+    async holdForPayment(bookingId) {
+        const b = await this.bookingModel.findById(bookingId).lean();
+        if (!b || b.status !== booking_schema_1.BookingStatus.PENDING || !b.isInstantBook || b.paymentStatus === booking_schema_1.PaymentStatus.PAID)
+            return;
+        const soon = Date.now() + 5 * 60_000;
+        if (!b.holdReleasedAt && b.expiresAt && new Date(b.expiresAt).getTime() > soon)
+            return;
+        await this.assertStillFree(b);
+        await this.bookingModel.updateOne({ _id: b._id, status: booking_schema_1.BookingStatus.PENDING, paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID } }, { $unset: { holdReleasedAt: 1 }, $set: { expiresAt: new Date(Date.now() + calendar_hold_1.INSTANT_HOLD_MINUTES * 60_000) } });
+    }
+    async releaseHoldAfterFailedPayment(bookingId) {
+        const until = new Date(Date.now() + calendar_hold_1.RETRY_WINDOW_MINUTES * 60_000);
+        const b = await this.bookingModel.findById(bookingId).select('expiresAt').lean();
+        if (!b)
+            return;
+        const expiresAt = b.expiresAt && new Date(b.expiresAt) > until ? b.expiresAt : until;
+        await this.bookingModel.updateOne({ _id: bookingId, status: booking_schema_1.BookingStatus.PENDING, isInstantBook: true, paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID } }, { $set: { holdReleasedAt: new Date(), expiresAt } });
+    }
+    async requestInstead(bookingId, user, note) {
+        const booking = await this.findBookingOrThrow(bookingId);
+        if (String(booking.guestId?._id ?? booking.guestId) !== String(user._id ?? user.userId)) {
+            throw new common_1.ForbiddenException('Only the guest of this booking can do this');
+        }
+        if (booking.paymentStatus === booking_schema_1.PaymentStatus.PAID)
+            throw new common_1.BadRequestException('This booking is already paid.');
+        if (booking.status !== booking_schema_1.BookingStatus.PENDING || !booking.isInstantBook) {
+            throw new common_1.BadRequestException('Only an unpaid Instant Book can be sent to the host as a request.');
+        }
+        if (booking.expiresAt && new Date(booking.expiresAt).getTime() <= Date.now()) {
+            throw new common_1.BadRequestException('This booking has expired. Start a new one.');
+        }
+        const now = new Date();
+        const guestNote = typeof note === 'string' && note.trim() ? note.trim().slice(0, 1000) : booking.guestNote;
+        const updated = await this.bookingModel.findOneAndUpdate({ _id: booking._id, status: booking_schema_1.BookingStatus.PENDING, isInstantBook: true, paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID } }, {
+            $set: {
+                isInstantBook: false,
+                holdReleasedAt: booking.holdReleasedAt ?? now,
+                requestedAfterPaymentFailedAt: now,
+                expiresAt: new Date(now.getTime() + REQUEST_RESPONSE_HOURS * 60 * 60 * 1000),
+                ...(guestNote ? { guestNote } : {}),
+            },
+        }, { new: true }).exec();
+        if (!updated)
+            throw new common_1.ConflictException('This booking has just changed. Refresh to see it.');
+        try {
+            const property = await this.propertyModel.findById(booking.propertyId).select('title ownerId agentId').lean();
+            const hostId = String(booking.hostId?._id ?? booking.hostId ?? property?.ownerId ?? property?.agentId ?? '');
+            await this.notifyNewRequest({
+                hostId, guestId: String(user._id ?? user.userId), guestName: user.name,
+                bookingId: String(booking._id), propertyId: String(booking.propertyId?._id ?? booking.propertyId),
+                propertyTitle: property?.title ?? 'your property', checkIn: booking.checkIn, checkOut: booking.checkOut,
+            });
+        }
+        catch (e) {
+            this.logger.warn(`requestInstead: could not notify the host for ${bookingId}: ${e?.message}`);
+        }
+        this.logger.log(`Booking ${bookingId}: payment didn't go through, sent to the host as a request`);
+        return updated;
+    }
+    async declineOverlappingRequests(paidBookingId) {
+        const paid = await this.bookingModel.findById(paidBookingId).select('propertyId roomId checkIn checkOut').lean();
+        if (!paid || paid.roomId)
+            return 0;
+        const others = await this.bookingModel.find({
+            _id: { $ne: paid._id },
+            propertyId: paid.propertyId,
+            $or: [{ roomId: { $exists: false } }, { roomId: null }],
+            status: booking_schema_1.BookingStatus.PENDING,
+            isInstantBook: { $ne: true },
+            paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID },
+            checkIn: { $lt: paid.checkOut },
+            checkOut: { $gt: paid.checkIn },
+        }).select('_id guestId propertyId checkIn checkOut priceBreakdown.promoCode').lean().exec();
+        if (!others.length)
+            return 0;
+        const property = await this.propertyModel.findById(paid.propertyId).select('title').lean();
+        const fmt = (d) => new Date(d).toISOString().split('T')[0];
+        let declined = 0;
+        for (const o of others) {
+            const res = await this.bookingModel.updateOne({ _id: o._id, status: booking_schema_1.BookingStatus.PENDING, paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID } }, { $set: { status: booking_schema_1.BookingStatus.REJECTED, cancellation: { cancelledBy: booking_schema_1.CancelledBy.SYSTEM, cancelledAt: new Date(), reason: 'dates_no_longer_available', refundAmount: 0 } } });
+            if (!res.modifiedCount)
+                continue;
+            declined++;
+            await this.promoCodes?.giveBack(o.priceBreakdown?.promoCode).catch(() => undefined);
+            await this.notificationsService.notifyBookingRejected(String(o.guestId), {
+                bookingId: String(o._id), propertyId: String(o.propertyId), propertyTitle: property?.title ?? 'the listing',
+                hostName: 'HoroHouse', checkIn: fmt(o.checkIn), checkOut: fmt(o.checkOut),
+            }).catch(() => undefined);
+        }
+        if (declined)
+            this.logger.log(`Declined ${declined} request(s) for dates now paid (booking ${paidBookingId})`);
+        return declined;
     }
     async cancelBooking(bookingId, dto, user) {
         const booking = await this.findBookingOrThrow(bookingId);
@@ -273,13 +390,24 @@ let BookingsService = BookingsService_1 = class BookingsService {
         }, { new: true })
             .exec();
         this.logger.log(`Booking ${bookingId} cancelled by ${cancelledBy}`);
+        if (booking.paymentStatus !== booking_schema_1.PaymentStatus.PAID)
+            await this.promoCodes?.giveBack(booking.priceBreakdown?.promoCode);
+        let refundSettled = refundAmount === 0;
         if (refundAmount > 0) {
             try {
-                await this.paymentsService.processBookingRefund(bookingId, refundAmount, dto.reason);
+                refundSettled = await this.paymentsService.processBookingRefund(bookingId, refundAmount, dto.reason);
             }
             catch (refundErr) {
                 this.logger.error(`cancelBooking: Refund failed for booking ${bookingId}: ${refundErr.message}. ` +
                     `Manual refund required.`);
+            }
+        }
+        if (refundSettled) {
+            try {
+                await this.hostPayouts.settleNow(bookingId);
+            }
+            catch (payoutErr) {
+                this.logger.warn(`cancelBooking: payout not settled for ${bookingId}: ${payoutErr?.message}`);
             }
         }
         try {
@@ -296,7 +424,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
                 propertyId: booking.propertyId.toString(),
                 propertyTitle: property?.title ?? 'the property',
                 guestName: guest?.name ?? 'Guest',
-                hostName: host?.name ?? 'Host',
+                hostName: cancelledBy === booking_schema_1.CancelledBy.ADMIN ? 'HoroHouse' : host?.name ?? 'Host',
                 checkIn: fmt(booking.checkIn),
                 checkOut: fmt(booking.checkOut),
                 cancelledByGuest: cancelledBy === booking_schema_1.CancelledBy.GUEST,
@@ -312,7 +440,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
     }
     async confirmBooking(bookingId, dto, host) {
         const booking = await this.findBookingOrThrow(bookingId);
-        this.assertIsHost(booking, host);
+        await this.assertIsHost(booking, host);
         if (booking.status !== booking_schema_1.BookingStatus.PENDING) {
             throw new common_1.BadRequestException(`Only PENDING bookings can be confirmed. Current status: ${booking.status}`);
         }
@@ -352,22 +480,26 @@ let BookingsService = BookingsService_1 = class BookingsService {
     }
     async rejectBooking(bookingId, dto, host) {
         const booking = await this.findBookingOrThrow(bookingId);
-        this.assertIsHost(booking, host);
+        await this.assertIsHost(booking, host);
         if (booking.status !== booking_schema_1.BookingStatus.PENDING) {
             throw new common_1.BadRequestException('Only PENDING bookings can be rejected');
         }
         const updated = await this.bookingModel
-            .findByIdAndUpdate(bookingId, {
+            .findOneAndUpdate({ _id: booking._id, status: booking_schema_1.BookingStatus.PENDING, paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID } }, {
             status: booking_schema_1.BookingStatus.REJECTED,
             hostNote: dto.hostNote,
             cancellation: {
                 cancelledBy: booking_schema_1.CancelledBy.HOST,
                 cancelledAt: new Date(),
-                reason: dto.reason,
+                reason: dto.reason?.trim() || undefined,
                 refundAmount: 0,
             },
         }, { new: true })
             .exec();
+        if (!updated) {
+            throw new common_1.ConflictException('This booking has just been paid or has closed. Refresh to see it.');
+        }
+        await this.promoCodes?.giveBack(booking.priceBreakdown?.promoCode).catch(() => undefined);
         const property = await this.propertyModel.findById(booking.propertyId).select('title').lean();
         const fmt = (d) => d.toISOString().split('T')[0];
         await this.notificationsService.notifyBookingRejected(booking.guestId.toString(), {
@@ -383,7 +515,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
     }
     async completeBooking(bookingId, host) {
         const booking = await this.findBookingOrThrow(bookingId);
-        this.assertIsHost(booking, host);
+        await this.assertIsHost(booking, host);
         return this.markCompleted(booking);
     }
     async completeFinishedStays(batchSize = 100) {
@@ -448,7 +580,9 @@ let BookingsService = BookingsService_1 = class BookingsService {
         return updated;
     }
     async getHostBookings(hostId, query) {
-        return this.paginateBookings({ hostId: new mongoose_2.Types.ObjectId(hostId) }, query);
+        const coHosted = await this.coHosts.propertyIdsFor(hostId);
+        const mine = { hostId: new mongoose_2.Types.ObjectId(hostId) };
+        return this.paginateBookings(coHosted.length ? { $or: [mine, { propertyId: { $in: coHosted } }] } : mine, query);
     }
     async getPropertyBookings(propertyId, query, user) {
         await this.assertCanManageProperty(propertyId, user);
@@ -559,6 +693,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
                 return { checkIn: b.checkIn, checkOut: b.checkOut };
             const guestCount = (b.guests?.adults ?? 0) + (b.guests?.children ?? 0);
             return {
+                bookingId: String(b._id),
                 checkIn: b.checkIn,
                 checkOut: b.checkOut,
                 status: b.status,
@@ -596,6 +731,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
         const bookedRanges = bookings.map((b) => {
             const guestCount = (b.guests?.adults ?? 0) + (b.guests?.children ?? 0);
             return {
+                bookingId: String(b._id),
                 checkIn: b.checkIn,
                 checkOut: b.checkOut,
                 roomId,
@@ -626,7 +762,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
             paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID },
             expiresAt: { $lte: now },
         })
-            .select('_id status isInstantBook guestId hostId propertyId checkIn checkOut')
+            .select('_id status isInstantBook guestId hostId propertyId checkIn checkOut priceBreakdown.promoCode')
             .limit(batchSize)
             .lean()
             .exec();
@@ -650,24 +786,23 @@ let BookingsService = BookingsService_1 = class BookingsService {
             if (!res.modifiedCount)
                 continue;
             expired++;
+            await this.promoCodes?.giveBack(b.priceBreakdown?.promoCode).catch(() => undefined);
             try {
-                const [property, guest, host] = await Promise.all([
+                const [property, guest] = await Promise.all([
                     this.propertyModel.findById(b.propertyId).select('title').lean(),
                     this.userModel.findById(b.guestId).select('name').lean(),
-                    this.userModel.findById(b.hostId).select('name').lean(),
                 ]);
                 const fmt = (d) => new Date(d).toISOString().split('T')[0];
-                await this.notificationsService.notifyBookingCancelled({
+                await this.notificationsService.notifyBookingExpired({
                     guestId: b.guestId.toString(),
-                    hostId: b.hostId.toString(),
+                    hostId: b.hostId?.toString(),
                     bookingId: b._id.toString(),
                     propertyId: b.propertyId.toString(),
                     propertyTitle: property?.title ?? 'the property',
                     guestName: guest?.name ?? 'Guest',
-                    hostName: host?.name ?? 'Host',
                     checkIn: fmt(b.checkIn),
                     checkOut: fmt(b.checkOut),
-                    cancelledByGuest: false,
+                    reason,
                 });
             }
             catch (err) {
@@ -698,7 +833,14 @@ let BookingsService = BookingsService_1 = class BookingsService {
         const isHost = hostId.toString() === user._id.toString();
         const isAdmin = user.role === user_schema_1.UserRole.ADMIN;
         if (!isGuest && !isHost && !isAdmin) {
-            throw new common_1.ForbiddenException('You do not have access to this booking');
+            const propertyId = booking.propertyId?._id ?? booking.propertyId;
+            if (!(await this.coHosts.isActive(user._id, propertyId))) {
+                throw new common_1.ForbiddenException('You do not have access to this booking');
+            }
+            const forCoHost = booking.toObject();
+            delete forCoHost.payout;
+            forCoHost.viewerIsCoHost = true;
+            return forCoHost;
         }
         return booking;
     }
@@ -740,6 +882,78 @@ let BookingsService = BookingsService_1 = class BookingsService {
                 return acc;
             }, {}),
         };
+    }
+    assertStayAllowed(property, checkIn, checkOut) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        if (isNaN(checkIn.getTime()) || isNaN(checkOut.getTime())) {
+            throw new common_1.BadRequestException('Invalid check-in or check-out date');
+        }
+        if (checkIn < today) {
+            throw new common_1.BadRequestException('Check-in date cannot be in the past');
+        }
+        if (checkOut <= checkIn) {
+            throw new common_1.BadRequestException('Check-out must be after check-in');
+        }
+        const nights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
+        const minNights = property.minNights ?? 1;
+        const maxNights = property.maxNights ?? 365;
+        if (nights < minNights) {
+            throw new common_1.BadRequestException(`Minimum stay for this property is ${minNights} night(s)`);
+        }
+        if (nights > maxNights) {
+            throw new common_1.BadRequestException(`Maximum stay for this property is ${maxNights} night(s)`);
+        }
+        const advanceNoticeDays = Math.max(Number(property.noticeDays ?? 0), Number(property.advanceNoticeDays ?? 0));
+        const windowMonths = property.windowMonths;
+        const bookingWindowDays = windowMonths === null
+            ? Number.POSITIVE_INFINITY
+            : typeof windowMonths === 'number' && windowMonths > 0
+                ? Math.round(windowMonths * 30.44)
+                : Number(property.bookingWindowDays ?? 365);
+        const daysTilCheckin = Math.ceil((checkIn.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        if (daysTilCheckin < advanceNoticeDays) {
+            throw new common_1.BadRequestException(`This property requires at least ${advanceNoticeDays} day(s) advance notice before check-in`);
+        }
+        if (daysTilCheckin > bookingWindowDays) {
+            throw new common_1.BadRequestException(`Bookings can only be made up to ${bookingWindowDays} day(s) in advance for this property`);
+        }
+        return { checkIn, checkOut, nights };
+    }
+    async quoteStayChange(booking, checkInRaw, checkOutRaw) {
+        const property = await this.propertyModel.findById(booking.propertyId).exec();
+        if (!property)
+            throw new common_1.NotFoundException('Property not found');
+        if (property.approvalStatus !== property_schema_1.ApprovalStatus.APPROVED || !property.isActive) {
+            throw new common_1.BadRequestException('This property is not available for booking');
+        }
+        const { checkIn, checkOut, nights } = this.assertStayAllowed(property, new Date(checkInRaw), new Date(checkOutRaw));
+        const room = booking.roomId ? await this.roomsService.getRoomById(String(booking.roomId)) : null;
+        if (room) {
+            await this.roomsService.assertRoomDatesAvailable(String(booking.roomId), checkIn, checkOut, String(booking._id));
+        }
+        else {
+            await this.assertDatesAvailable(String(booking.propertyId), checkIn, checkOut, String(booking._id));
+        }
+        const guests = (booking.guests?.adults ?? 1) + (booking.guests?.children ?? 0);
+        const priceBreakdown = this.computePrice(property, nights, room, checkIn, guests);
+        const breakfastPrice = Number(room?.breakfastPrice) || 0;
+        if (booking.withBreakfast && breakfastPrice > 0) {
+            const breakfastFee = Math.round(breakfastPrice * guests * nights);
+            priceBreakdown.breakfastFee = breakfastFee;
+            priceBreakdown.totalAmount += breakfastFee;
+        }
+        const pb = booking.priceBreakdown ?? {};
+        if (pb.promoCode && pb.promoPercent > 0)
+            this.applyPromo(priceBreakdown, pb.promoPercent, pb.promoCode);
+        return { nights, priceBreakdown };
+    }
+    async refundForCheaperStay(booking, cheaperBy) {
+        const total = booking.priceBreakdown.totalAmount;
+        if (!(total > 0))
+            return 0;
+        const policyRefund = await this.computeRefund(booking, booking_schema_1.CancelledBy.GUEST);
+        return Math.round(cheaperBy * Math.min(1, policyRefund / total));
     }
     async assertDatesAvailable(propertyId, checkIn, checkOut, excludeBookingId) {
         const filter = {
@@ -829,15 +1043,18 @@ let BookingsService = BookingsService_1 = class BookingsService {
     async computeRefund(booking, cancelledBy = booking_schema_1.CancelledBy.GUEST) {
         if (booking.paymentStatus !== booking_schema_1.PaymentStatus.PAID)
             return 0;
+        const refundable = await this.paymentsService.refundableAmount(booking._id);
         if (cancelledBy !== booking_schema_1.CancelledBy.GUEST)
-            return booking.priceBreakdown.totalAmount;
+            return refundable || booking.priceBreakdown.totalAmount;
         const property = await this.propertyModel
             .findById(booking.propertyId)
             .select('cancellationPolicy')
             .lean()
             .exec();
         const policy = property?.cancellationPolicy ?? 'flexible';
-        const paidAmount = booking.priceBreakdown.totalAmount;
+        const paidAmount = refundable
+            ? Math.min(booking.priceBreakdown.totalAmount, refundable)
+            : booking.priceBreakdown.totalAmount;
         const daysUntilCheckin = Math.ceil((booking.checkIn.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
         switch (policy) {
             case 'flexible':
@@ -885,7 +1102,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
         const [bookings, total] = await Promise.all([
             this.bookingModel
                 .find(filter)
-                .populate('propertyId', 'title address city images price')
+                .populate('propertyId', 'title address city images price shortTermAmenities.checkInTime shortTermAmenities.checkOutTime')
                 .populate('guestId', 'name email phoneNumber profilePicture')
                 .populate('hostId', 'name email phoneNumber profilePicture')
                 .sort({ createdAt: sortOrder === 'asc' ? 1 : -1 })
@@ -916,14 +1133,14 @@ let BookingsService = BookingsService_1 = class BookingsService {
         const uid = user._id.toString();
         const ownerId = property.ownerId?.toString();
         const agentId = property.agentId?.toString();
-        if (ownerId !== uid && agentId !== uid) {
+        if (ownerId !== uid && agentId !== uid && !(await this.coHosts.isActive(uid, propertyId))) {
             throw new common_1.ForbiddenException('You do not manage this property');
         }
     }
-    assertIsHost(booking, user) {
+    async assertIsHost(booking, user) {
         const isHost = booking.hostId.toString() === user._id.toString();
         const isAdmin = user.role === user_schema_1.UserRole.ADMIN;
-        if (!isHost && !isAdmin) {
+        if (!isHost && !isAdmin && !(await this.coHosts.isActive(user._id, booking.propertyId))) {
             throw new common_1.ForbiddenException('Only the host or an admin can perform this action');
         }
     }
@@ -935,11 +1152,16 @@ exports.BookingsService = BookingsService = BookingsService_1 = __decorate([
     __param(1, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(5, (0, common_1.Inject)((0, common_1.forwardRef)(() => payments_service_1.PaymentsService))),
+    __param(6, (0, common_1.Inject)((0, common_1.forwardRef)(() => host_payouts_service_1.HostPayoutsService))),
+    __param(8, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         rooms_service_1.RoomsService,
         notifications_service_1.NotificationsService,
-        payments_service_1.PaymentsService])
+        payments_service_1.PaymentsService,
+        host_payouts_service_1.HostPayoutsService,
+        co_hosts_service_1.CoHostsService,
+        promo_codes_service_1.PromoCodesService])
 ], BookingsService);
 //# sourceMappingURL=bookings.service.js.map

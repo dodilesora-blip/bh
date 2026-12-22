@@ -12,7 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.CheckoutPaymentSchema = exports.CheckoutPayment = exports.CHECKOUT_STATUSES = exports.CHECKOUT_METHODS = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
-exports.CHECKOUT_METHODS = ['mobile_money', 'card', 'wallet', 'plan_credit'];
+exports.CHECKOUT_METHODS = ['mobile_money', 'card', 'wallet', 'plan_credit', 'app_store', 'google_play'];
 exports.CHECKOUT_STATUSES = ['pending', 'paid', 'failed', 'expired'];
 let CheckoutPayment = class CheckoutPayment {
     purpose;
@@ -26,6 +26,7 @@ let CheckoutPayment = class CheckoutPayment {
     amount;
     currency;
     status;
+    storePrice;
     merchantInvoiceId;
     providerReference;
     providerStatus;
@@ -55,7 +56,7 @@ let CheckoutPayment = class CheckoutPayment {
 };
 exports.CheckoutPayment = CheckoutPayment;
 __decorate([
-    (0, mongoose_1.Prop)({ type: String, enum: ['booking', 'subscription', 'boost'], default: 'booking', index: true }),
+    (0, mongoose_1.Prop)({ type: String, enum: ['booking', 'subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall'], default: 'booking', index: true }),
     __metadata("design:type", String)
 ], CheckoutPayment.prototype, "purpose", void 0);
 __decorate([
@@ -98,6 +99,10 @@ __decorate([
     (0, mongoose_1.Prop)({ type: String, enum: exports.CHECKOUT_STATUSES, default: 'pending', index: true }),
     __metadata("design:type", String)
 ], CheckoutPayment.prototype, "status", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Object }),
+    __metadata("design:type", Object)
+], CheckoutPayment.prototype, "storePrice", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String, required: true, unique: true }),
     __metadata("design:type", String)

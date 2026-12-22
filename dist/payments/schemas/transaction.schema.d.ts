@@ -23,7 +23,9 @@ export declare enum PaymentMethod {
     ORANGE_MONEY = "orange_money",
     CARD = "card",
     BANK_TRANSFER = "bank_transfer",
-    WALLET = "wallet"
+    WALLET = "wallet",
+    APP_STORE = "app_store",
+    GOOGLE_PLAY = "google_play"
 }
 export declare enum Currency {
     XAF = "XAF",
@@ -66,6 +68,7 @@ export declare class Transaction {
     customerEmail?: string;
     customerPhone?: string;
     refundedAt?: Date;
+    refundedAmount?: number;
     refundReason?: string;
     refundTransactionId?: Types.ObjectId;
     failureReason?: string;

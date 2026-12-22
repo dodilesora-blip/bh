@@ -27,6 +27,8 @@ export interface TenantShare {
     momoPhone?: string;
     momoProvider?: MoMoProvider;
     momoTransactionId?: string;
+    checkoutPaymentId?: string;
+    paymentMethod?: string;
     paidAt?: Date;
     dueDate: Date;
 }

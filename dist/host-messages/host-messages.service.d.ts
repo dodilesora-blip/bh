@@ -1,3 +1,4 @@
+import { HostPlansService } from '../host-plans/host-plans.service';
 import { Model, Types } from 'mongoose';
 import { HostMessageDeliveryDocument, HostMessageTemplate, HostMessageTemplateDocument, TemplateKind } from './schemas/host-message.schema';
 import { CheckInGuideDto, CreateTemplateDto, UpdateTemplateDto } from './dto/host-messages.dto';
@@ -18,9 +19,10 @@ export declare class HostMessagesService {
     private readonly bookingModel;
     private readonly userModel;
     private readonly moduleRef;
+    private readonly hostPlans?;
     private readonly notifications?;
     private readonly logger;
-    constructor(templateModel: Model<HostMessageTemplateDocument>, deliveryModel: Model<HostMessageDeliveryDocument>, propertyModel: Model<PropertyDocument>, bookingModel: Model<BookingDocument>, userModel: Model<UserDocument>, moduleRef: ModuleRef, notifications?: NotificationsService | undefined);
+    constructor(templateModel: Model<HostMessageTemplateDocument>, deliveryModel: Model<HostMessageDeliveryDocument>, propertyModel: Model<PropertyDocument>, bookingModel: Model<BookingDocument>, userModel: Model<UserDocument>, moduleRef: ModuleRef, hostPlans?: HostPlansService | undefined, notifications?: NotificationsService | undefined);
     private postToChat;
     listTemplates(user: User, kind?: TemplateKind): Promise<(import("mongoose").FlattenMaps<HostMessageTemplateDocument> & Required<{
         _id: Types.ObjectId;

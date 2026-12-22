@@ -4,13 +4,23 @@ import { ListingBoostDocument } from '../payments/schemas/listing-boost.schema';
 import { WalletDocument } from '../payments/schemas/wallet.schema';
 import { SubscriptionDocument } from '../payments/schemas/subscription.schema';
 import { SubscriptionsService } from '../payments/services/subscriptions.service';
+import { HostPlansService } from '../host-plans/host-plans.service';
 import { ListingBoostService } from '../payments/services/listing-boost.service';
 import { WalletService } from '../payments/services/wallet.service';
 import { PropertyDocument } from '../properties/schemas/property.schema';
 import { UserDocument } from '../users/schemas/user.schema';
+import { BookingChangesService } from '../booking-changes/booking-changes.service';
+import { EssentialsService } from '../essentials/essentials.service';
+import { SplitPaymentsService } from '../split-payments/split-payments.service';
 import type { CheckoutPaymentDocument, CheckoutPurchase, CheckoutPurpose } from './schemas/checkout-payment.schema';
+import { HallBookingsService } from '../hall-bookings/hall-bookings.service';
 export interface PurchaseRequest {
     purpose: Exclude<CheckoutPurpose, 'booking'>;
+    changeId?: string;
+    orderId?: string;
+    cycleId?: string;
+    hallBookingId?: string;
+    hallPart?: 'deposit' | 'balance' | 'caution';
     planName?: string;
     billingCycle?: 'monthly' | 'quarterly' | 'yearly';
     propertyId?: string;
@@ -25,7 +35,7 @@ export interface PurchaseQuote {
     customerPhone?: string;
 }
 export interface QuoteView {
-    purpose: 'subscription' | 'boost';
+    purpose: 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall';
     amount: number;
     currency: 'XAF';
     label: string;
@@ -46,12 +56,18 @@ export declare class PurchaseGateway {
     private readonly subscriptions;
     private readonly listingBoosts;
     private readonly walletService;
+    private readonly dateChanges;
+    private readonly essentials;
+    private readonly rent;
+    private readonly halls;
+    private readonly hostPlans;
     private readonly logger;
-    constructor(transactions: Model<TransactionDocument>, boosts: Model<ListingBoostDocument>, properties: Model<PropertyDocument>, users: Model<UserDocument>, wallets: Model<WalletDocument>, subscriptionDocs: Model<SubscriptionDocument>, subscriptions: SubscriptionsService, listingBoosts: ListingBoostService, walletService: WalletService);
+    constructor(transactions: Model<TransactionDocument>, boosts: Model<ListingBoostDocument>, properties: Model<PropertyDocument>, users: Model<UserDocument>, wallets: Model<WalletDocument>, subscriptionDocs: Model<SubscriptionDocument>, subscriptions: SubscriptionsService, listingBoosts: ListingBoostService, walletService: WalletService, dateChanges: BookingChangesService, essentials: EssentialsService, rent: SplitPaymentsService, halls: HallBookingsService, hostPlans: HostPlansService);
     quote(userId: string, req: PurchaseRequest): Promise<PurchaseQuote>;
     quoteView(userId: string, req: PurchaseRequest): Promise<QuoteView>;
     chargeWallet(userId: string, amount: number, label: string, reference: string): Promise<void>;
     refundWallet(userId: string, amount: number, label: string, reference: string): Promise<void>;
+    private boostLimitOf;
     usePlanBoost(userId: string): Promise<boolean>;
     releasePlanBoost(userId: string): Promise<void>;
     activate(payment: CheckoutPaymentDocument, save: (p: CheckoutPurchase) => Promise<void>): Promise<{

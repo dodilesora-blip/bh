@@ -23,6 +23,8 @@ const student_profile_schema_1 = require("./schemas/student-profile.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const notifications_service_1 = require("../notifications/notifications.service");
 const notification_schema_1 = require("../notifications/schemas/notification.schema");
+const regex_util_1 = require("../common/regex.util");
+const private_files_1 = require("../common/private-files");
 let StudentProfilesService = StudentProfilesService_1 = class StudentProfilesService {
     studentProfileModel;
     userModel;
@@ -48,6 +50,9 @@ let StudentProfilesService = StudentProfilesService_1 = class StudentProfilesSer
         const user = await this.userModel.findById(userObjectId).exec();
         if (!user)
             throw new common_1.NotFoundException('User not found');
+        if (![user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.STUDENT].includes(user.role)) {
+            throw new common_1.BadRequestException('Student profiles are for student accounts. This account is used to host or manage listings.');
+        }
         const existing = await this.studentProfileModel
             .findOne({ userId: userObjectId })
             .exec();
@@ -117,7 +122,7 @@ let StudentProfilesService = StudentProfilesService_1 = class StudentProfilesSer
         if (verificationStatus)
             filter.verificationStatus = verificationStatus;
         if (campusCity)
-            filter.campusCity = { $regex: campusCity, $options: 'i' };
+            filter.campusCity = { $regex: (0, regex_util_1.escapeRegex)(campusCity), $options: 'i' };
         if (typeof isAmbassador === 'boolean')
             filter.isAmbassador = isAmbassador;
         const [profiles, total] = await Promise.all([
@@ -133,9 +138,18 @@ let StudentProfilesService = StudentProfilesService_1 = class StudentProfilesSer
         return { profiles, total, page, totalPages: Math.ceil(total / limit) };
     }
     async update(userId, dto) {
+        const set = { ...dto };
+        const current = await this.studentProfileModel.findOne({ userId: new mongoose_2.Types.ObjectId(userId) }).select('universityName verificationStatus').lean();
+        const movingSchool = !!current && !!dto.universityName && dto.universityName !== current.universityName;
+        if (movingSchool && [user_schema_1.StudentVerificationStatus.VERIFIED, user_schema_1.StudentVerificationStatus.PENDING].includes(current.verificationStatus)) {
+            set.verificationStatus = user_schema_1.StudentVerificationStatus.UNVERIFIED;
+        }
         const profile = await this.studentProfileModel
-            .findOneAndUpdate({ userId: new mongoose_2.Types.ObjectId(userId) }, { $set: dto }, { new: true })
+            .findOneAndUpdate({ userId: new mongoose_2.Types.ObjectId(userId) }, { $set: set }, { new: true })
             .exec();
+        if (profile && set.verificationStatus) {
+            await this.userModel.findByIdAndUpdate(userId, { $set: { 'studentProfile.verificationStatus': set.verificationStatus } }).exec();
+        }
         if (!profile) {
             throw new common_1.NotFoundException('No student profile found. Complete student onboarding first.');
         }
@@ -168,6 +182,7 @@ let StudentProfilesService = StudentProfilesService_1 = class StudentProfilesSer
         }
         if (profile.studentIdPublicId) {
             try {
+                await cloudinary_1.v2.uploader.destroy(profile.studentIdPublicId, { type: 'authenticated' });
                 await cloudinary_1.v2.uploader.destroy(profile.studentIdPublicId);
             }
             catch (err) {
@@ -177,7 +192,7 @@ let StudentProfilesService = StudentProfilesService_1 = class StudentProfilesSer
         const uploadResult = await new Promise((resolve, reject) => {
             const stream = cloudinary_1.v2.uploader.upload_stream({
                 folder: 'horohouse/student-ids',
-                resource_type: 'image',
+                ...private_files_1.PRIVATE_IMAGE,
                 transformation: [{ quality: 80, fetch_format: 'auto' }],
                 tags: ['student-id', 'pending-review'],
             }, (error, result) => {
@@ -355,6 +370,7 @@ let StudentProfilesService = StudentProfilesService_1 = class StudentProfilesSer
             message: isApproved
                 ? 'Your student ID has been approved. You now have full access to roommate matching and student-verified listings.'
                 : `Your student ID was not approved. Reason: ${rejectionReason}. Please upload a valid document.`,
+            fr: { title: isApproved ? 'Carte étudiante vérifiée !' : 'Mise à jour de votre carte étudiante', message: isApproved ? 'Votre carte étudiante a été approuvée. Vous avez maintenant accès à la colocation et aux logements vérifiés pour étudiants.' : `Votre carte étudiante n'a pas été approuvée. Motif : ${rejectionReason}. Veuillez envoyer un document valide.` },
             metadata: { action: 'student_id_review_result', decision },
         });
     }

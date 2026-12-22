@@ -15,8 +15,12 @@ const notifications_controller_1 = require("./notifications.controller");
 const notifications_service_1 = require("./notifications.service");
 const notifications_gateway_1 = require("./notifications.gateway");
 const push_notifications_service_1 = require("./push-notifications.service");
+const listing_nudge_scheduler_1 = require("./listing-nudge.scheduler");
+const comeback_scheduler_1 = require("./comeback.scheduler");
 const notification_schema_1 = require("./schemas/notification.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
+const property_schema_1 = require("../properties/schemas/property.schema");
+const booking_schema_1 = require("../bookings/schema/booking.schema");
 const devices_module_1 = require("../devices/devices.module");
 const email_module_1 = require("../email/email.module");
 let NotificationsModule = class NotificationsModule {
@@ -28,6 +32,8 @@ exports.NotificationsModule = NotificationsModule = __decorate([
             mongoose_1.MongooseModule.forFeature([
                 { name: notification_schema_1.Notification.name, schema: notification_schema_1.NotificationSchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
+                { name: property_schema_1.Property.name, schema: property_schema_1.PropertySchema },
+                { name: booking_schema_1.Booking.name, schema: booking_schema_1.BookingSchema },
             ]),
             devices_module_1.DevicesModule,
             email_module_1.EmailModule,
@@ -64,6 +70,8 @@ exports.NotificationsModule = NotificationsModule = __decorate([
             notifications_service_1.NotificationsService,
             notifications_gateway_1.NotificationsGateway,
             push_notifications_service_1.PushNotificationsService,
+            listing_nudge_scheduler_1.ListingNudgeScheduler,
+            comeback_scheduler_1.ComebackScheduler,
         ],
         exports: [
             notifications_service_1.NotificationsService,

@@ -32,6 +32,8 @@ export declare class CreateRoomDto {
     bedType?: BedType;
     price?: number;
     cleaningFee?: number;
+    sizeSqm?: number;
+    breakfastPrice?: number;
     amenities?: RoomAmenitiesDto;
 }
 declare const UpdateRoomDto_base: import("@nestjs/common").Type<Partial<CreateRoomDto>>;

@@ -20,6 +20,8 @@ const mongoose_2 = require("mongoose");
 const config_1 = require("@nestjs/config");
 const camerpay_service_1 = require("./camerpay.service");
 const wallet_service_1 = require("./wallet.service");
+const host_payouts_service_1 = require("./host-payouts.service");
+const co_hosts_service_1 = require("../../co-hosts/co-hosts.service");
 const transaction_schema_1 = require("../schemas/transaction.schema");
 const booking_schema_1 = require("../../bookings/schema/booking.schema");
 const notifications_service_1 = require("../../notifications/notifications.service");
@@ -32,9 +34,11 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
     camerPayService;
     configService;
     walletService;
+    hostPayouts;
+    coHosts;
     logger = new common_1.Logger(PaymentsService_1.name);
     BOOKING_PLATFORM_FEE_RATE = 0.10;
-    constructor(transactionModel, bookingModel, userModel, notificationsService, camerPayService, configService, walletService) {
+    constructor(transactionModel, bookingModel, userModel, notificationsService, camerPayService, configService, walletService, hostPayouts, coHosts) {
         this.transactionModel = transactionModel;
         this.bookingModel = bookingModel;
         this.userModel = userModel;
@@ -42,6 +46,8 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
         this.camerPayService = camerPayService;
         this.configService = configService;
         this.walletService = walletService;
+        this.hostPayouts = hostPayouts;
+        this.coHosts = coHosts;
     }
     resolveCustomerName(user, override) {
         if (override)
@@ -460,7 +466,14 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
                 this.logger.log(`No post-payment action for type: ${transaction.type}`);
         }
     }
-    async processBookingRefund(bookingId, refundAmount, reason) {
+    async processBookingRefund(bookingId, refundAmount, reason, context = 'cancellation') {
+        const isStayIssue = context === 'stay_issue';
+        const isDateChange = context === 'date_change';
+        const markRefundFailed = async () => {
+            if (context !== 'cancellation')
+                return;
+            await this.bookingModel.findByIdAndUpdate(bookingId, { 'cancellation.refundStatus': 'failed' });
+        };
         this.logger.log(`processBookingRefund | bookingId: ${bookingId} | amount: ${refundAmount} XAF`);
         const booking = await this.bookingModel
             .findById(bookingId)
@@ -468,121 +481,173 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
             .exec();
         if (!booking) {
             this.logger.error(`processBookingRefund: Booking ${bookingId} not found`);
-            return;
+            return false;
         }
         if (booking.paymentStatus === booking_schema_1.PaymentStatus.REFUNDED) {
             this.logger.log(`Booking ${bookingId} already refunded — skipping`);
-            return;
+            return false;
         }
-        const originalTx = await this.transactionModel.findOne({
-            bookingId: booking._id,
-            status: transaction_schema_1.TransactionStatus.SUCCESS,
-            type: transaction_schema_1.TransactionType.BOOKING,
-        });
-        if (!originalTx) {
+        if (context === 'cancellation' && booking.cancellation?.refundStatus === 'processed') {
+            this.logger.log(`Booking ${bookingId} cancellation already refunded — skipping`);
+            return false;
+        }
+        const payments = await this.transactionModel
+            .find({ bookingId: booking._id, status: transaction_schema_1.TransactionStatus.SUCCESS, type: transaction_schema_1.TransactionType.BOOKING })
+            .sort({ createdAt: -1 });
+        if (!payments.length) {
             this.logger.error(`processBookingRefund: No SUCCESS transaction found for booking ${bookingId}`);
-            await this.bookingModel.findByIdAndUpdate(bookingId, {
-                'cancellation.refundStatus': 'failed',
-            });
+            await markRefundFailed();
             await this.alertRefundFailed(bookingId, refundAmount, 'no successful payment transaction on record (it may have been paid through the checkout flow — check CamerPay)');
-            return;
+            return false;
         }
-        const providerUuid = originalTx.flutterwaveTransactionId;
-        if (!providerUuid) {
-            this.logger.error(`processBookingRefund: No CamerPay UUID on transaction ${originalTx._id}`);
-            await this.bookingModel.findByIdAndUpdate(bookingId, {
-                'cancellation.refundStatus': 'failed',
-            });
-            await this.alertRefundFailed(bookingId, refundAmount, `no CamerPay reference on transaction ${originalTx._id}`);
-            return;
+        const leftOn = (tx) => Math.max(0, tx.amount - (tx.refundedAmount ?? 0));
+        const refundable = payments.reduce((sum, tx) => sum + leftOn(tx), 0);
+        if (refundAmount > refundable) {
+            this.logger.error(`processBookingRefund: refundAmount ${refundAmount} exceeds what is left to refund ` +
+                `(${refundable}) for booking ${bookingId}`);
+            await markRefundFailed();
+            await this.alertRefundFailed(bookingId, refundAmount, `only ${refundable} XAF is left to refund on this booking`);
+            return false;
         }
-        const maxRefundable = booking.priceBreakdown.totalAmount;
-        if (refundAmount > maxRefundable) {
-            this.logger.error(`processBookingRefund: refundAmount ${refundAmount} exceeds original payment ` +
-                `${maxRefundable} for booking ${bookingId}`);
-            await this.bookingModel.findByIdAndUpdate(bookingId, {
-                'cancellation.refundStatus': 'failed',
-            });
-            return;
+        const parts = [];
+        let toAllocate = refundAmount;
+        for (const tx of payments) {
+            const amount = Math.min(toAllocate, leftOn(tx));
+            if (amount > 0)
+                parts.push({ tx, amount });
+            toAllocate -= amount;
         }
-        const isFullRefund = refundAmount >= maxRefundable;
+        const missingReference = parts.find(({ tx }) => !tx.flutterwaveTransactionId);
+        if (missingReference) {
+            this.logger.error(`processBookingRefund: No CamerPay UUID on transaction ${missingReference.tx._id}`);
+            await markRefundFailed();
+            await this.alertRefundFailed(bookingId, refundAmount, `no CamerPay reference on transaction ${missingReference.tx._id}`);
+            return false;
+        }
         const currency = (booking.currency ?? 'XAF');
         const propertyTitle = booking.propertyId?.title ?? 'Property';
-        const refundReason = reason ?? 'Booking cancellation';
+        const refundReason = reason ?? (isStayIssue ? 'Problem during the stay' : isDateChange ? 'Date change' : 'Booking cancellation');
+        const what = isStayIssue ? 'stay problem' : isDateChange ? 'date change' : 'booking cancellation';
+        let sent = 0;
+        let failure = null;
+        for (const { tx, amount } of parts) {
+            const claim = await this.transactionModel.updateOne({
+                _id: tx._id,
+                status: transaction_schema_1.TransactionStatus.SUCCESS,
+                $expr: { $gte: [{ $subtract: ['$amount', { $ifNull: ['$refundedAmount', 0] }] }, amount] },
+            }, { $inc: { refundedAmount: amount } });
+            if (!claim.modifiedCount) {
+                failure = new Error('another refund on this booking was running at the same time');
+                break;
+            }
+            try {
+                await this.camerPayService.refundPayment(tx.flutterwaveTransactionId, amount, refundReason);
+            }
+            catch (err) {
+                await this.transactionModel.updateOne({ _id: tx._id }, { $inc: { refundedAmount: -amount } });
+                failure = err;
+                break;
+            }
+            sent += amount;
+            try {
+                const refundTx = await this.transactionModel.create({
+                    userId: booking.guestId,
+                    bookingId: booking._id,
+                    propertyId: booking.propertyId,
+                    amount,
+                    currency,
+                    type: transaction_schema_1.TransactionType.REFUND,
+                    status: transaction_schema_1.TransactionStatus.REFUNDED,
+                    paymentMethod: tx.paymentMethod,
+                    flutterwaveReference: tx.flutterwaveReference,
+                    refundedAt: new Date(),
+                    refundReason,
+                    refundTransactionId: tx._id,
+                    description: `Refund: ${propertyTitle} ${what}`,
+                    completedAt: new Date(),
+                    metadata: {
+                        originalTransactionId: tx._id.toString(),
+                        bookingId,
+                        propertyTitle,
+                        refundAmount: amount,
+                    },
+                });
+                const fullyRefunded = amount >= leftOn(tx);
+                await this.transactionModel.findByIdAndUpdate(tx._id, {
+                    refundedAt: new Date(),
+                    refundReason,
+                    refundTransactionId: refundTx._id,
+                    ...(fullyRefunded ? { status: transaction_schema_1.TransactionStatus.REFUNDED } : {}),
+                });
+            }
+            catch (err) {
+                this.logger.error(`processBookingRefund: refund of ${amount} sent but not recorded for booking ${bookingId}: ${err?.message}`);
+            }
+        }
+        if (failure && sent === 0) {
+            this.logger.error(`processBookingRefund: CamerPay refund FAILED for booking ${bookingId}: ${failure.message}`);
+            await markRefundFailed();
+            await this.alertRefundFailed(bookingId, refundAmount, `CamerPay refund call failed: ${failure?.message ?? failure}`);
+            throw failure;
+        }
+        const isFullRefund = sent >= refundable;
         try {
-            await this.camerPayService.refundPayment(providerUuid, refundAmount, refundReason);
+            await this.bookingModel.findByIdAndUpdate(bookingId, isDateChange
+                ? {}
+                : isStayIssue
+                    ? {
+                        ...(isFullRefund ? { paymentStatus: booking_schema_1.PaymentStatus.REFUNDED } : {}),
+                        $inc: { issueRefundAmount: sent },
+                    }
+                    : {
+                        paymentStatus: isFullRefund ? booking_schema_1.PaymentStatus.REFUNDED : booking_schema_1.PaymentStatus.PARTIAL,
+                        'cancellation.refundStatus': failure ? 'failed' : 'processed',
+                    });
         }
         catch (err) {
-            this.logger.error(`processBookingRefund: CamerPay refund FAILED for booking ${bookingId}: ${err.message}`);
-            await this.bookingModel.findByIdAndUpdate(bookingId, {
-                'cancellation.refundStatus': 'failed',
-            });
-            await this.alertRefundFailed(bookingId, refundAmount, `CamerPay refund call failed: ${err?.message ?? err}`);
-            throw err;
+            this.logger.error(`processBookingRefund: booking ${bookingId} not updated after refund: ${err?.message}`);
         }
-        const refundTx = new this.transactionModel({
-            userId: booking.guestId,
-            bookingId: booking._id,
-            propertyId: booking.propertyId,
-            amount: refundAmount,
-            currency,
-            type: transaction_schema_1.TransactionType.REFUND,
-            status: transaction_schema_1.TransactionStatus.REFUNDED,
-            paymentMethod: originalTx.paymentMethod,
-            flutterwaveReference: originalTx.flutterwaveReference,
-            refundedAt: new Date(),
-            refundReason,
-            refundTransactionId: originalTx._id,
-            description: `Refund: ${propertyTitle} booking cancellation`,
-            completedAt: new Date(),
-            metadata: {
-                originalTransactionId: originalTx._id.toString(),
-                bookingId,
-                propertyTitle,
-                isFullRefund,
-                originalAmount: maxRefundable,
-                refundAmount,
-            },
-        });
-        await refundTx.save();
-        await this.transactionModel.findByIdAndUpdate(originalTx._id, {
-            status: transaction_schema_1.TransactionStatus.REFUNDED,
-            refundedAt: new Date(),
-            refundReason,
-            refundTransactionId: refundTx._id,
-        });
-        await this.bookingModel.findByIdAndUpdate(bookingId, {
-            paymentStatus: isFullRefund ? booking_schema_1.PaymentStatus.REFUNDED : booking_schema_1.PaymentStatus.PARTIAL,
-            'cancellation.refundStatus': 'processed',
-        });
-        const hostPaidPortion = Math.round(refundAmount * (1 - this.BOOKING_PLATFORM_FEE_RATE));
+        const hostPaidPortion = Math.round(sent * (1 - this.BOOKING_PLATFORM_FEE_RATE));
         try {
-            await this.walletService.debitWallet(booking.hostId.toString(), hostPaidPortion, `Refund deducted: ${propertyTitle} booking cancellation`, originalTx.flutterwaveReference ?? undefined);
-            this.logger.log(`Host wallet debited: ${booking.hostId} — ${hostPaidPortion} XAF (refund recovery)`);
+            const takenFromHold = await this.hostPayouts.reduceHold(bookingId, hostPaidPortion, isFullRefund);
+            if (!takenFromHold) {
+                await this.walletService.debitWallet(booking.hostId.toString(), hostPaidPortion, `Refund deducted: ${propertyTitle} ${what}`, parts[0].tx.flutterwaveReference ?? undefined);
+                this.logger.log(`Host wallet debited: ${booking.hostId} — ${hostPaidPortion} XAF (refund recovery)`);
+            }
         }
         catch (walletErr) {
             this.logger.error(`processBookingRefund: Host wallet debit FAILED for booking ${bookingId} ` +
                 `(host: ${booking.hostId}, amount: ${hostPaidPortion} XAF). ` +
                 `Manual recovery required. Error: ${walletErr.message}`);
-            await this.notificationsService.notifyAdmins({
-                title: 'Host wallet not debited after a refund',
-                message: `The guest was refunded ${refundAmount} XAF for booking ${bookingId}, but ${hostPaidPortion} XAF couldn't be taken back from host ${booking.hostId}'s wallet (${walletErr.message}). Recover it manually.`,
-                metadata: { bookingId, hostId: String(booking.hostId), amount: hostPaidPortion },
-            });
+            try {
+                await this.notificationsService.notifyAdmins({
+                    title: 'Host wallet not debited after a refund',
+                    message: `The guest was refunded ${sent} XAF for booking ${bookingId}, but ${hostPaidPortion} XAF couldn't be taken from the host's wallet (${walletErr.message}). Recover it from the host.`,
+                    metadata: { bookingId, hostId: String(booking.hostId), amount: hostPaidPortion },
+                });
+            }
+            catch (alertErr) {
+                this.logger.error(`processBookingRefund: admin alert failed: ${alertErr?.message}`);
+            }
+        }
+        if (failure) {
+            await this.alertRefundFailed(bookingId, refundAmount - sent, `sent ${sent} of ${refundAmount} XAF, then: ${failure?.message ?? failure}`);
         }
         try {
             await this.notificationsService.notifyRefundProcessed(booking.guestId.toString(), {
                 bookingId,
                 propertyTitle,
-                amount: refundAmount,
                 currency,
+                amount: sent,
+                forStay: context !== 'cancellation',
             });
         }
         catch (notifErr) {
             this.logger.warn(`processBookingRefund: Notification failed for booking ${bookingId}: ${notifErr.message}`);
         }
-        this.logger.log(`processBookingRefund DONE | booking: ${bookingId} | refund: ${refundAmount} ${currency} | ` +
+        this.logger.log(`processBookingRefund DONE | booking: ${bookingId} | refund: ${sent} ${currency} | ` +
             `host debit: ${hostPaidPortion} ${currency}`);
+        return !failure;
     }
     async adminRefundBooking(bookingId, amount, reason) {
         const booking = await this.bookingModel.findById(bookingId).exec();
@@ -595,7 +660,10 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
         if (!refundAmount || refundAmount <= 0) {
             throw new common_1.BadRequestException('Refund amount must be greater than 0');
         }
-        await this.processBookingRefund(bookingId, refundAmount, reason ?? 'Admin initiated refund');
+        const refunded = await this.processBookingRefund(bookingId, refundAmount, reason ?? 'Admin initiated refund');
+        if (!refunded) {
+            throw new common_1.BadRequestException('The refund did not go through. It may already have been refunded.');
+        }
         return {
             success: true,
             message: `Refund of ${refundAmount} ${booking.currency ?? 'XAF'} processed successfully`,
@@ -607,7 +675,7 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
             return;
         const booking = await this.bookingModel
             .findById(transaction.bookingId)
-            .populate('propertyId', 'isInstantBookable title')
+            .populate('propertyId', 'isInstantBookable title shortTermAmenities.checkInTime')
             .exec();
         if (!booking) {
             this.logger.error(`Booking not found for tx: ${transaction._id}`);
@@ -646,7 +714,11 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
             update.isInstantBook = true;
             this.logger.log(`Auto-confirmed instant booking: ${booking._id}`);
         }
-        await this.bookingModel.findByIdAndUpdate(booking._id, { $set: update, $unset: { expiresAt: 1 } });
+        const marked = await this.bookingModel.findOneAndUpdate({ _id: booking._id, paymentStatus: { $ne: booking_schema_1.PaymentStatus.PAID } }, { $set: update, $unset: { expiresAt: 1 } });
+        if (!marked) {
+            this.logger.warn(`Booking ${booking._id} was paid by another payment meanwhile — tx ${transaction._id} not counted`);
+            return;
+        }
         const totalPaid = booking.priceBreakdown.totalAmount;
         const platformCut = Math.round(totalPaid * this.BOOKING_PLATFORM_FEE_RATE);
         const hostPayout = totalPaid - platformCut;
@@ -679,8 +751,14 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
             },
         });
         await commissionTx.save();
-        await this.walletService.creditWallet(hostIdStr, hostPayout, commissionDesc, transaction.flutterwaveReference ?? undefined, commissionTx._id);
-        this.logger.log(`Host payout | host: ${hostIdStr} | payout: ${hostPayout} ${currency} | platform fee: ${platformCut}`);
+        const availableOn = await this.hostPayouts.hold({
+            bookingId: String(booking._id),
+            hostId: hostIdStr,
+            amount: hostPayout,
+            checkIn: booking.checkIn,
+            checkInTime: (0, host_payouts_service_1.checkInTimeOf)(booking.propertyId),
+        });
+        this.logger.log(`Host payout held | host: ${hostIdStr} | payout: ${hostPayout} ${currency} | platform fee: ${platformCut} | until: ${availableOn?.toISOString()}`);
         const fmt = (d) => new Date(d).toISOString().split('T')[0];
         const [guest, host] = await Promise.all([
             this.userModel.findById(booking.guestId).select('name').lean(),
@@ -693,7 +771,17 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
                 guestName: guest?.name ?? 'A guest',
                 amount: hostPayout,
                 currency,
+                availableOn: availableOn ?? undefined,
             });
+            if (instantConfirmed) {
+                await this.coHosts.notifyCoHosts(booking.propertyId?._id ?? booking.propertyId, {
+                    title: 'New booking',
+                    message: `${guest?.name ?? 'A guest'} booked ${propertyTitle} from ${fmt(booking.checkIn)} to ${fmt(booking.checkOut)}.`,
+                    fr: { title: 'Nouvelle réservation', message: `${guest?.name ?? 'Un voyageur'} a réservé ${propertyTitle} du ${fmt(booking.checkIn)} au ${fmt(booking.checkOut)}.` },
+                    link: `/host/booking/${booking._id}`,
+                    metadata: { bookingId: booking._id.toString() },
+                });
+            }
             if (instantConfirmed) {
                 await this.notificationsService.notifyBookingConfirmed(booking.guestId.toString(), {
                     bookingId: booking._id.toString(),
@@ -708,6 +796,55 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
         catch (err) {
             this.logger.warn(`confirmBookingPayment: notification failed for booking ${booking._id}: ${err?.message}`);
         }
+    }
+    async refundableAmount(bookingId) {
+        const payments = await this.transactionModel
+            .find({ bookingId, status: transaction_schema_1.TransactionStatus.SUCCESS, type: transaction_schema_1.TransactionType.BOOKING })
+            .select('amount refundedAmount')
+            .lean();
+        return payments.reduce((sum, tx) => sum + Math.max(0, tx.amount - (tx.refundedAmount ?? 0)), 0);
+    }
+    hostShareOf(amount) {
+        return amount - Math.round(amount * this.BOOKING_PLATFORM_FEE_RATE);
+    }
+    async recordDateChangePayment(booking, payment) {
+        const paidAt = payment.paidAt ?? new Date();
+        await this.transactionModel.updateOne({ bookingId: booking._id, type: transaction_schema_1.TransactionType.BOOKING, 'metadata.checkoutPaymentId': payment.checkoutPaymentId }, {
+            $setOnInsert: {
+                userId: booking.guestId,
+                propertyId: booking.propertyId,
+                amount: payment.amount,
+                currency: transaction_schema_1.Currency.XAF,
+                status: transaction_schema_1.TransactionStatus.SUCCESS,
+                paymentMethod: payment.paymentMethod,
+                flutterwaveReference: payment.merchantInvoiceId,
+                flutterwaveTransactionId: payment.providerReference,
+                description: 'Date change: price difference',
+                platformFee: 0,
+                paymentProcessingFee: 0,
+                netAmount: payment.amount,
+                completedAt: paidAt,
+                metadata: { bookingId: String(booking._id), checkoutPaymentId: payment.checkoutPaymentId, source: 'date_change' },
+            },
+        }, { upsert: true });
+        const hostShare = this.hostShareOf(payment.amount);
+        await this.transactionModel.updateOne({ bookingId: booking._id, type: transaction_schema_1.TransactionType.COMMISSION, 'metadata.checkoutPaymentId': payment.checkoutPaymentId }, {
+            $setOnInsert: {
+                userId: booking.hostId,
+                propertyId: booking.propertyId,
+                amount: hostShare,
+                currency: transaction_schema_1.Currency.XAF,
+                status: transaction_schema_1.TransactionStatus.SUCCESS,
+                paymentMethod: payment.paymentMethod,
+                flutterwaveReference: `${payment.merchantInvoiceId}-HOST`,
+                description: `Booking income: date change (net after ${this.BOOKING_PLATFORM_FEE_RATE * 100}% platform fee)`,
+                platformFee: payment.amount - hostShare,
+                paymentProcessingFee: 0,
+                netAmount: hostShare,
+                completedAt: paidAt,
+                metadata: { bookingId: String(booking._id), checkoutPaymentId: payment.checkoutPaymentId, hostPayout: hostShare },
+            },
+        }, { upsert: true });
     }
     async alertRefundFailed(bookingId, amount, why) {
         await this.notificationsService.notifyAdmins({
@@ -771,6 +908,8 @@ exports.PaymentsService = PaymentsService = PaymentsService_1 = __decorate([
         notifications_service_1.NotificationsService,
         camerpay_service_1.CamerPayService,
         config_1.ConfigService,
-        wallet_service_1.WalletService])
+        wallet_service_1.WalletService,
+        host_payouts_service_1.HostPayoutsService,
+        co_hosts_service_1.CoHostsService])
 ], PaymentsService);
 //# sourceMappingURL=payments.service.js.map

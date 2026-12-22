@@ -16,6 +16,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.TrustService = exports.ID_MAX_BYTES = exports.ID_MIME_TYPES = exports.ID_DOCUMENT_TYPES = void 0;
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
+const schedule_1 = require("@nestjs/schedule");
 const mongoose_2 = require("mongoose");
 const cloudinary_1 = require("cloudinary");
 const user_schema_1 = require("../users/schemas/user.schema");
@@ -26,7 +27,9 @@ const notification_schema_1 = require("../notifications/schemas/notification.sch
 exports.ID_DOCUMENT_TYPES = ['national_id', 'passport', 'residence_permit', 'driving_licence'];
 exports.ID_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 exports.ID_MAX_BYTES = 10 * 1024 * 1024;
-let TrustService = TrustService_1 = class TrustService {
+const identity_util_1 = require("../common/identity.util");
+let TrustService = class TrustService {
+    static { TrustService_1 = this; }
     userModel;
     bookingModel;
     reviewModel;
@@ -39,7 +42,7 @@ let TrustService = TrustService_1 = class TrustService {
         this.notifications = notifications;
     }
     static isVerified(u) {
-        return u?.identityVerification?.status === 'verified' || u?.hostProfile?.verificationStatus === 'verified';
+        return (0, identity_util_1.isIdentityVerified)(u);
     }
     async getMyIdentity(userId) {
         const u = await this.userModel
@@ -128,6 +131,75 @@ let TrustService = TrustService_1 = class TrustService {
             }),
         };
     }
+    static ID_PHOTO_DAYS = 30;
+    async deleteOldIdPhotos(now = new Date()) {
+        const before = new Date(now.getTime() - TrustService_1.ID_PHOTO_DAYS * 86_400_000);
+        const destroy = async (publicId) => {
+            await cloudinary_1.v2.uploader.destroy(publicId, { type: 'authenticated', resource_type: 'image' }).catch(() => undefined);
+            await cloudinary_1.v2.uploader.destroy(publicId, { resource_type: 'image' }).catch(() => undefined);
+        };
+        let removed = 0;
+        const checked = await this.userModel
+            .find({
+            'identityVerification.documentPublicId': { $exists: true, $nin: [null, ''] },
+            'identityVerification.status': { $in: ['verified', 'rejected'] },
+            'identityVerification.reviewedAt': { $lt: before },
+        })
+            .select('identityVerification.documentPublicId')
+            .limit(500)
+            .lean()
+            .exec();
+        for (const u of checked) {
+            await destroy(u.identityVerification.documentPublicId);
+            await this.userModel.updateOne({ _id: u._id }, { $unset: { 'identityVerification.documentPublicId': 1 } }).exec();
+            removed++;
+        }
+        const hosts = await this.userModel
+            .find({
+            'hostProfile.governmentIdPublicId': { $exists: true, $nin: [null, ''] },
+            'hostProfile.verificationStatus': { $in: ['verified', 'rejected'] },
+            'hostProfile.verificationReviewedAt': { $lt: before },
+        })
+            .select('hostProfile.governmentIdPublicId')
+            .limit(500)
+            .lean()
+            .exec();
+        for (const u of hosts) {
+            await destroy(u.hostProfile.governmentIdPublicId);
+            await this.userModel
+                .updateOne({ _id: u._id }, { $unset: { 'hostProfile.governmentIdPublicId': 1, 'hostProfile.governmentIdUrl': 1 } })
+                .exec();
+            removed++;
+        }
+        let students = [];
+        try {
+            const profiles = this.userModel.db.model('StudentProfile');
+            students = await profiles
+                .find({
+                studentIdPublicId: { $exists: true, $nin: [null, ''] },
+                verificationStatus: { $in: ['verified', 'rejected'] },
+                verificationReviewedAt: { $lt: before },
+            })
+                .select('studentIdPublicId userId')
+                .limit(500)
+                .lean()
+                .exec();
+            for (const p of students) {
+                await destroy(p.studentIdPublicId);
+                await profiles.updateOne({ _id: p._id }, { $unset: { studentIdPublicId: 1, studentIdUrl: 1 } }).exec();
+                await this.userModel
+                    .updateOne({ _id: p.userId }, { $unset: { 'studentProfile.studentIdPublicId': 1, 'studentProfile.studentIdUrl': 1 } })
+                    .exec();
+                removed++;
+            }
+        }
+        catch (e) {
+            this.logger.warn(`Student cards not cleaned: ${e?.message}`);
+        }
+        if (removed)
+            this.logger.log(`ID photos deleted ${TrustService_1.ID_PHOTO_DAYS} days after the decision: ${removed}`);
+        return removed;
+    }
     async review(userId, approve, reason, admin) {
         if (admin.role !== user_schema_1.UserRole.ADMIN)
             throw new common_1.ForbiddenException('Admins only');
@@ -153,6 +225,7 @@ let TrustService = TrustService_1 = class TrustService {
             message: approve
                 ? 'Hosts now see a verified badge on your profile.'
                 : `Reason: ${reason.trim().slice(0, 200)}. You can upload a new photo.`,
+            fr: { title: approve ? 'Votre identité est vérifiée ✅' : "Nous n'avons pas pu vérifier votre pièce d'identité", message: approve ? 'Les hôtes voient maintenant un badge vérifié sur votre profil.' : `Motif : ${reason.trim().slice(0, 200)}. Vous pouvez envoyer une nouvelle photo.` },
             link: '/profile/verify-identity',
         })
             .catch((e) => this.logger.warn(`identity notification failed: ${e?.message}`));
@@ -226,6 +299,12 @@ let TrustService = TrustService_1 = class TrustService {
     }
 };
 exports.TrustService = TrustService;
+__decorate([
+    (0, schedule_1.Cron)('0 3 * * *', { timeZone: 'Africa/Douala' }),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], TrustService.prototype, "deleteOldIdPhotos", null);
 exports.TrustService = TrustService = TrustService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),

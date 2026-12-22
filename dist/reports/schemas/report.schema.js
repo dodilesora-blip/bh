@@ -17,6 +17,9 @@ const property_schema_1 = require("../../properties/schemas/property.schema");
 let Report = class Report {
     reporter;
     property;
+    reportedUser;
+    conversation;
+    evidence;
     reason;
     details;
     status;
@@ -28,9 +31,21 @@ __decorate([
     __metadata("design:type", user_schema_1.User)
 ], Report.prototype, "reporter", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ type: mongoose_2.Schema.Types.ObjectId, ref: 'Property', required: true }),
+    (0, mongoose_1.Prop)({ type: mongoose_2.Schema.Types.ObjectId, ref: 'Property', required: false }),
     __metadata("design:type", property_schema_1.Property)
 ], Report.prototype, "property", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Schema.Types.ObjectId, ref: 'User', required: false }),
+    __metadata("design:type", user_schema_1.User)
+], Report.prototype, "reportedUser", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Schema.Types.ObjectId, ref: 'Conversation', required: false }),
+    __metadata("design:type", Object)
+], Report.prototype, "conversation", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: [Object], default: undefined }),
+    __metadata("design:type", Array)
+], Report.prototype, "evidence", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true }),
     __metadata("design:type", String)
@@ -58,5 +73,6 @@ exports.ReportSchema = mongoose_1.SchemaFactory.createForClass(Report);
 exports.ReportSchema.index({ status: 1 });
 exports.ReportSchema.index({ property: 1 });
 exports.ReportSchema.index({ reporter: 1 });
+exports.ReportSchema.index({ reportedUser: 1 });
 exports.ReportSchema.index({ createdAt: -1 });
 //# sourceMappingURL=report.schema.js.map

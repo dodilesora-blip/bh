@@ -20,33 +20,89 @@ const mongoose_2 = require("mongoose");
 const notification_schema_1 = require("./schemas/notification.schema");
 const admin_send_notification_dto_1 = require("./dto/admin-send-notification.dto");
 const notifications_gateway_1 = require("./notifications.gateway");
+const push_copy_1 = require("./push-copy");
 const push_notifications_service_1 = require("./push-notifications.service");
 const email_service_1 = require("../email/email.service");
 const user_schema_1 = require("../users/schemas/user.schema");
+const property_schema_1 = require("../properties/schemas/property.schema");
+const push_image_1 = require("./push-image");
 let NotificationsService = class NotificationsService {
     static { NotificationsService_1 = this; }
     notificationModel;
     userModel;
+    propertyModel;
     notificationsGateway;
     pushNotificationsService;
     emailService;
     logger = new common_1.Logger(NotificationsService_1.name);
-    constructor(notificationModel, userModel, notificationsGateway, pushNotificationsService, emailService) {
+    constructor(notificationModel, userModel, propertyModel, notificationsGateway, pushNotificationsService, emailService) {
         this.notificationModel = notificationModel;
         this.userModel = userModel;
+        this.propertyModel = propertyModel;
         this.notificationsGateway = notificationsGateway;
         this.pushNotificationsService = pushNotificationsService;
         this.emailService = emailService;
     }
-    async create(createNotificationDto) {
+    async emailHost(kind, bookingId, extra = {}) {
+        try {
+            if (!mongoose_2.Types.ObjectId.isValid(bookingId))
+                return;
+            const Booking = this.userModel.db.model('Booking');
+            const b = await Booking.findById(bookingId).lean().exec();
+            if (!b)
+                return;
+            const [host, guest, property] = await Promise.all([
+                this.userModel.findById(b.hostId).select('email name').lean().exec(),
+                this.userModel.findById(b.guestId).select('name phoneNumber').lean().exec(),
+                this.propertyModel.findById(b.propertyId).select('title city images shortTermAmenities').lean().exec(),
+            ]);
+            if (!host?.email)
+                return;
+            const confirmed = ['confirmed', 'completed'].includes(String(b.status));
+            await this.emailService.sendHostEmail(host.email, host.name, kind, {
+                bookingId: String(b._id),
+                propertyTitle: property?.title,
+                propertyCity: property?.city,
+                propertyImage: (0, push_image_1.pushImageUrl)((0, push_image_1.listingCoverUrl)(property?.images)),
+                guestName: guest?.name,
+                guestPhone: confirmed && /^\+?\d{8,15}$/.test(guest?.phoneNumber ?? '') ? guest.phoneNumber : undefined,
+                checkIn: b.checkIn,
+                checkOut: b.checkOut,
+                nights: b.nights,
+                adults: b.guests?.adults ?? 1,
+                children: b.guests?.children ?? 0,
+                guestNote: b.guestNote,
+                currency: b.currency ?? 'XAF',
+                total: b.priceBreakdown?.totalAmount,
+                earnings: b.payout?.amount,
+                checkInTime: property?.shortTermAmenities?.checkInTime,
+                respondBy: b.expiresAt,
+                instant: !!b.isInstantBook,
+                ...extra,
+            });
+        }
+        catch (err) {
+            this.logger.warn(`Host email (${kind}) for booking ${bookingId} failed: ${err?.message}`);
+        }
+    }
+    async create(createNotificationDto, fr) {
         const rawUserId = createNotificationDto.userId;
         if (!rawUserId || rawUserId === 'undefined' || rawUserId === 'null') {
             this.logger.warn(`Skipping notification creation: invalid or missing userId '${rawUserId}'`);
             throw new common_1.BadRequestException(`Invalid or missing userId '${rawUserId}'`);
         }
+        const { fr: inlineFr, ...dtoWithoutFr } = createNotificationDto;
+        createNotificationDto = dtoWithoutFr;
+        fr = fr ?? inlineFr;
+        if (fr && (await this.languageOf(String(rawUserId))) === 'fr') {
+            createNotificationDto = { ...createNotificationDto, title: fr.title, message: fr.message };
+        }
         const userIdObj = mongoose_2.Types.ObjectId.isValid(rawUserId)
             ? new mongoose_2.Types.ObjectId(rawUserId)
             : rawUserId;
+        const [photo] = await this.photosFor([createNotificationDto.metadata]);
+        if (photo)
+            createNotificationDto = { ...createNotificationDto, metadata: { ...(createNotificationDto.metadata ?? {}), image: photo } };
         const notification = new this.notificationModel({
             ...createNotificationDto,
             userId: userIdObj,
@@ -63,9 +119,11 @@ let NotificationsService = class NotificationsService {
             return saved;
         }
         try {
+            const image = photo ?? (await this.pushImageFor(createNotificationDto.metadata));
             await this.pushNotificationsService.sendToUser(String(createNotificationDto.userId), {
                 title: createNotificationDto.title,
                 body: createNotificationDto.message,
+                image,
                 data: {
                     route: createNotificationDto.link,
                     notificationId: saved._id.toString(),
@@ -80,6 +138,66 @@ let NotificationsService = class NotificationsService {
         this.logger.log(`Notification created and sent: ${saved._id} for user ${createNotificationDto.userId}`);
         return saved;
     }
+    async languageOf(userId) {
+        if (!mongoose_2.Types.ObjectId.isValid(userId))
+            return undefined;
+        try {
+            const u = await this.userModel.findById(userId).select('appLanguage').lean().exec();
+            return u?.appLanguage === 'fr' ? 'fr' : u?.appLanguage === 'en' ? 'en' : undefined;
+        }
+        catch {
+            return undefined;
+        }
+    }
+    async pushImageFor(metadata) {
+        try {
+            const explicit = (0, push_image_1.pushImageUrl)(metadata?.image);
+            if (explicit)
+                return explicit;
+            const propertyId = metadata?.propertyId ? String(metadata.propertyId) : '';
+            if (!mongoose_2.Types.ObjectId.isValid(propertyId))
+                return undefined;
+            const p = await this.propertyModel.findById(propertyId).select('images').lean().exec();
+            return (0, push_image_1.listingCoverUrl)(p?.images);
+        }
+        catch {
+            return undefined;
+        }
+    }
+    async photosFor(metas) {
+        const out = metas.map((m) => (0, push_image_1.pushImageUrl)(m?.image));
+        try {
+            const idOf = (v) => (v && mongoose_2.Types.ObjectId.isValid(String(v)) ? String(v) : '');
+            const bookingIds = [...new Set(metas.map((m, i) => (out[i] || idOf(m?.propertyId) ? '' : idOf(m?.bookingId))).filter(Boolean))];
+            const bookingProp = new Map();
+            if (bookingIds.length) {
+                const Booking = this.userModel.db.model('Booking');
+                const rows = await Booking.find({ _id: { $in: bookingIds } }).select('propertyId').lean().exec();
+                rows.forEach((b) => b?.propertyId && bookingProp.set(String(b._id), String(b.propertyId)));
+            }
+            const propOf = (m) => idOf(m?.propertyId) || bookingProp.get(idOf(m?.bookingId)) || '';
+            const propIds = [...new Set(metas.map((m, i) => (out[i] ? '' : propOf(m))).filter(Boolean))];
+            const covers = new Map();
+            if (propIds.length) {
+                const rows = await this.propertyModel.find({ _id: { $in: propIds } }).select('images').lean().exec();
+                rows.forEach((p) => covers.set(String(p._id), (0, push_image_1.listingCoverUrl)(p?.images)));
+            }
+            metas.forEach((m, i) => { if (!out[i])
+                out[i] = covers.get(propOf(m)); });
+            const personOf = (m) => idOf(m?.senderId) || idOf(m?.fromUserId) || idOf(m?.actorId);
+            const people = [...new Set(metas.map((m, i) => (out[i] ? '' : personOf(m))).filter(Boolean))];
+            if (people.length) {
+                const rows = await this.userModel.find({ _id: { $in: people } }).select('profilePicture').lean().exec();
+                const pics = new Map(rows.map((u) => [String(u._id), (0, push_image_1.pushImageUrl)(u?.profilePicture)]));
+                metas.forEach((m, i) => { if (!out[i])
+                    out[i] = pics.get(personOf(m)); });
+            }
+        }
+        catch (e) {
+            this.logger.warn(`Notification photos skipped: ${e?.message}`);
+        }
+        return out;
+    }
     static PUSH_GROUPS = {
         [notification_schema_1.NotificationType.MESSAGE]: 'messages',
         [notification_schema_1.NotificationType.BOOKING_REQUEST]: 'bookings',
@@ -87,6 +205,7 @@ let NotificationsService = class NotificationsService {
         [notification_schema_1.NotificationType.BOOKING_CANCELLED]: 'bookings',
         [notification_schema_1.NotificationType.BOOKING_REJECTED]: 'bookings',
         [notification_schema_1.NotificationType.BOOKING_COMPLETED]: 'bookings',
+        [notification_schema_1.NotificationType.VIEWING]: 'bookings',
         [notification_schema_1.NotificationType.BOOKING_REMINDER]: 'reminders',
         [notification_schema_1.NotificationType.REVIEW_REQUEST]: 'reminders',
         [notification_schema_1.NotificationType.REVIEW_RECEIVED]: 'reviews',
@@ -150,6 +269,12 @@ let NotificationsService = class NotificationsService {
                 }),
             ]);
             this.logger.log(`[findByUser] Query results: ${notifications.length} notifications, ${total} total, ${unreadCount} unread`);
+            const missing = notifications.filter((n) => !n?.metadata?.image);
+            if (missing.length) {
+                const photos = await this.photosFor(missing.map((n) => n.metadata));
+                missing.forEach((n, i) => { if (photos[i])
+                    n.metadata = { ...(n.metadata ?? {}), image: photos[i] }; });
+            }
             return {
                 notifications: notifications,
                 unreadCount,
@@ -264,6 +389,7 @@ let NotificationsService = class NotificationsService {
             type: 'inquiry',
             title: 'New inquiry on your property',
             message: `${senderName} sent an inquiry about ${propertyTitle}`,
+            fr: { title: 'Nouvelle demande sur votre logement', message: `${senderName} a envoyé une demande au sujet de ${propertyTitle}` },
             link: `/dashboard/inquiry/${inquiryId}`,
             metadata: {
                 propertyId,
@@ -277,6 +403,7 @@ let NotificationsService = class NotificationsService {
             type: 'favorite',
             title: 'Someone favorited your property',
             message: `${userName} added ${propertyTitle} to their favorites`,
+            fr: { title: 'Votre logement a été ajouté aux favoris', message: `${userName} a ajouté ${propertyTitle} à ses favoris` },
             link: `/properties/${propertyId}`,
             metadata: {
                 propertyId,
@@ -289,6 +416,7 @@ let NotificationsService = class NotificationsService {
             type: 'property_update',
             title: 'Property status updated',
             message: `${propertyTitle} has been ${updateType}`,
+            fr: { title: 'Statut du logement mis à jour', message: `${propertyTitle} : ${updateType}` },
             link: `/properties/${propertyId}`,
             metadata: {
                 propertyId,
@@ -305,6 +433,7 @@ let NotificationsService = class NotificationsService {
             type: 'inquiry',
             title: 'Agent replied to your inquiry',
             message,
+            fr: { title: "L'agent a répondu à votre demande", message: responseSnippet ? `${agentName} a répondu : ${responseSnippet}` : `${agentName} a répondu à votre demande.` },
             link: `/dashboard/inquiry/${inquiryId}`,
             metadata: {
                 inquiryId,
@@ -318,9 +447,9 @@ let NotificationsService = class NotificationsService {
                 await this.create({
                     userId: hostId,
                     type: notification_schema_1.NotificationType.BOOKING_REQUEST,
-                    title: 'New booking request 📅',
-                    message: `${params.guestName} requested to book ${params.propertyTitle} ` +
-                        `from ${params.checkIn} to ${params.checkOut}`,
+                    title: `${params.guestName} wants to book ${params.propertyTitle}`,
+                    message: `${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'en')} · Reply in the app`,
+                    fr: { title: `${params.guestName} veut réserver ${params.propertyTitle}`, message: `${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'fr')} · Répondez dans l’app` },
                     link: `/hosting/bookings/${params.bookingId}`,
                     metadata: {
                         bookingId: params.bookingId,
@@ -335,14 +464,16 @@ let NotificationsService = class NotificationsService {
             catch (hostErr) {
                 this.logger.warn(`Failed to notify host ${hostId} for booking request: ${hostErr?.message}`);
             }
+            void this.emailHost('request', params.bookingId);
         }
         if (params.guestId && params.guestId !== 'undefined') {
             try {
                 await this.create({
                     userId: params.guestId,
                     type: notification_schema_1.NotificationType.BOOKING_REQUEST,
-                    title: 'Demande de réservation envoyée 📩',
-                    message: `Votre demande pour ${params.propertyTitle} (${params.checkIn} → ${params.checkOut}) a bien été transmise à l'hôte.`,
+                    title: `Request sent for ${params.propertyTitle}`,
+                    message: `${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'en')} · The host will reply soon`,
+                    fr: { title: `Demande envoyée pour ${params.propertyTitle}`, message: `${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'fr')} · L’hôte vous répond bientôt` },
                     link: `/bookings/${params.bookingId}`,
                     metadata: {
                         bookingId: params.bookingId,
@@ -362,9 +493,9 @@ let NotificationsService = class NotificationsService {
         await this.create({
             userId: guestId,
             type: notification_schema_1.NotificationType.BOOKING_CONFIRMED,
-            title: 'Booking confirmed! 🎉',
-            message: `Your stay at ${params.propertyTitle} has been confirmed ` +
-                `(${params.checkIn} → ${params.checkOut})`,
+            title: `Confirmed: ${params.propertyTitle}`,
+            message: `${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'en')} · Your host is expecting you`,
+            fr: { title: `C’est confirmé : ${params.propertyTitle}`, message: `${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'fr')} · Votre hôte vous attend` },
             link: `/bookings/${params.bookingId}`,
             metadata: {
                 bookingId: params.bookingId,
@@ -380,9 +511,9 @@ let NotificationsService = class NotificationsService {
         await this.create({
             userId: guestId,
             type: notification_schema_1.NotificationType.BOOKING_REJECTED,
-            title: 'Booking request declined',
-            message: `Unfortunately, ${params.hostName} could not accommodate your request ` +
-                `for ${params.propertyTitle} (${params.checkIn} → ${params.checkOut})`,
+            title: `Request declined: ${params.propertyTitle}`,
+            message: `${params.hostName} can't host you ${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'en')}. You weren't charged.`,
+            fr: { title: `Demande refusée : ${params.propertyTitle}`, message: `${params.hostName} ne peut pas vous accueillir du ${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'fr')}. Vous n’avez rien payé.` },
             link: `/bookings/${params.bookingId}`,
             metadata: {
                 bookingId: params.bookingId,
@@ -393,19 +524,64 @@ let NotificationsService = class NotificationsService {
             },
         });
     }
+    async notifyBookingExpired(params) {
+        const { propertyTitle: place, guestName, reason } = params;
+        const en = `${params.checkIn} → ${params.checkOut}`;
+        const metadata = {
+            bookingId: params.bookingId,
+            propertyId: params.propertyId,
+            propertyTitle: place,
+            checkIn: params.checkIn,
+            checkOut: params.checkOut,
+        };
+        const noAnswer = reason === 'host_did_not_respond';
+        await this.create({
+            userId: params.guestId,
+            type: notification_schema_1.NotificationType.BOOKING_CANCELLED,
+            title: noAnswer ? 'Request expired' : 'Booking expired',
+            message: noAnswer
+                ? `The host didn't reply in time to your request for ${place} (${en}). You weren't charged.`
+                : `Your booking for ${place} (${en}) wasn't paid in time, so the dates are free again.`,
+            fr: {
+                title: noAnswer ? 'Demande expirée' : 'Réservation expirée',
+                message: noAnswer
+                    ? `L’hôte n’a pas répondu à temps à votre demande pour ${place} (${en}). Vous n’avez rien payé.`
+                    : `Votre réservation pour ${place} (${en}) n’a pas été payée à temps : les dates sont de nouveau libres.`,
+            },
+            link: `/bookings/${params.bookingId}`,
+            metadata,
+        });
+        if (!params.hostId || reason === 'payment_timeout')
+            return;
+        await this.create({
+            userId: params.hostId,
+            type: notification_schema_1.NotificationType.BOOKING_CANCELLED,
+            title: noAnswer ? 'Request expired' : 'Booking expired',
+            message: noAnswer
+                ? `${guestName}'s request for ${place} (${en}) expired because it wasn't answered in time.`
+                : `${guestName} didn't pay in time for ${place} (${en}). The dates are free again.`,
+            fr: {
+                title: noAnswer ? 'Demande expirée' : 'Réservation expirée',
+                message: noAnswer
+                    ? `La demande de ${guestName} pour ${place} (${en}) a expiré, faute de réponse à temps.`
+                    : `${guestName} n’a pas payé à temps pour ${place} (${en}). Les dates sont de nouveau libres.`,
+            },
+            link: `/hosting/bookings/${params.bookingId}`,
+            metadata,
+        });
+    }
     async notifyBookingCancelled(params) {
         const cancellerName = params.cancelledByGuest ? params.guestName : params.hostName;
         const otherPartyId = params.cancelledByGuest ? params.hostId : params.guestId;
         const otherPartyMsg = params.cancelledByGuest
-            ? `${params.guestName} cancelled their booking for ${params.propertyTitle} ` +
-                `(${params.checkIn} → ${params.checkOut})`
-            : `${params.hostName} cancelled your booking for ${params.propertyTitle} ` +
-                `(${params.checkIn} → ${params.checkOut})`;
+            ? `${params.guestName} cancelled · ${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'en')}`
+            : `${params.hostName} cancelled · ${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'en')}`;
         await this.create({
             userId: otherPartyId,
             type: notification_schema_1.NotificationType.BOOKING_CANCELLED,
-            title: 'Booking cancelled',
+            title: `Cancelled: ${params.propertyTitle}`,
             message: otherPartyMsg,
+            fr: { title: `Annulée : ${params.propertyTitle}`, message: `${params.cancelledByGuest ? params.guestName : params.hostName} a annulé · ${(0, push_copy_1.pushDates)(params.checkIn, params.checkOut, 'fr')}` },
             link: `/bookings/${params.bookingId}`,
             metadata: {
                 bookingId: params.bookingId,
@@ -415,6 +591,9 @@ let NotificationsService = class NotificationsService {
                 checkOut: params.checkOut,
             },
         });
+        if (params.cancelledByGuest) {
+            void this.emailHost('cancelled', params.bookingId, { refundAmount: params.refundAmount });
+        }
         if (params.refundAmount && params.refundAmount > 0) {
             await this.notifyRefundProcessed(params.guestId, {
                 bookingId: params.bookingId,
@@ -430,6 +609,7 @@ let NotificationsService = class NotificationsService {
             type: notification_schema_1.NotificationType.BOOKING_COMPLETED,
             title: 'Your stay is complete',
             message: `We hope you enjoyed your stay at ${params.propertyTitle}!`,
+            fr: { title: 'Votre séjour est terminé', message: `Nous espérons que vous avez apprécié votre séjour à ${params.propertyTitle} !` },
             link: `/bookings/${params.bookingId}`,
             metadata: {
                 bookingId: params.bookingId,
@@ -442,6 +622,7 @@ let NotificationsService = class NotificationsService {
             type: notification_schema_1.NotificationType.BOOKING_COMPLETED,
             title: 'Stay completed',
             message: `${params.guestName}'s stay at ${params.propertyTitle} has ended.`,
+            fr: { title: 'Séjour terminé', message: `Le séjour de ${params.guestName} à ${params.propertyTitle} est terminé.` },
             link: `/hosting/bookings/${params.bookingId}`,
             metadata: {
                 bookingId: params.bookingId,
@@ -464,9 +645,9 @@ let NotificationsService = class NotificationsService {
         await this.create({
             userId: guestId,
             type: notification_schema_1.NotificationType.BOOKING_REMINDER,
-            title: 'Check-in tomorrow! 🏠',
-            message: `Your stay at ${params.propertyTitle} begins tomorrow${timeStr}. ` +
-                `Make sure you have the host's contact details ready.`,
+            title: `Tomorrow: ${params.propertyTitle}`,
+            message: `Check-in${timeStr || ' tomorrow'}. Your host's details are in the app.`,
+            fr: { title: `Demain : ${params.propertyTitle}`, message: `Arrivée${params.checkInTime ? ` à partir de ${params.checkInTime}` : ' demain'}. Les coordonnées de l’hôte sont dans l’app.` },
             link: `/bookings/${params.bookingId}`,
             metadata: {
                 bookingId: params.bookingId,
@@ -482,6 +663,7 @@ let NotificationsService = class NotificationsService {
             type: notification_schema_1.NotificationType.REVIEW_REQUEST,
             title: 'How was your stay?',
             message: `Share your experience at ${params.propertyTitle} — your review helps other travellers.`,
+            fr: { title: "Comment s'est passé votre séjour ?", message: `Racontez votre séjour à ${params.propertyTitle} : votre avis aide les autres voyageurs.` },
             link: `/bookings/${params.bookingId}/review`,
             metadata: {
                 bookingId: params.bookingId,
@@ -494,6 +676,7 @@ let NotificationsService = class NotificationsService {
             type: notification_schema_1.NotificationType.REVIEW_REQUEST,
             title: 'Review your guest',
             message: `How was ${params.guestName} as a guest? Leave a review to help other hosts.`,
+            fr: { title: 'Évaluez votre voyageur', message: `Comment s'est passé le séjour avec ${params.guestName} ? Laissez un avis pour aider les autres hôtes.` },
             link: `/hosting/bookings/${params.bookingId}/review`,
             metadata: {
                 bookingId: params.bookingId,
@@ -510,6 +693,7 @@ let NotificationsService = class NotificationsService {
             title: `New ${params.rating}★ review on ${params.propertyTitle}`,
             message: `${params.guestName} left a review for ${params.propertyTitle}. ` +
                 `It will be published once both sides have reviewed.`,
+            fr: { title: `Nouvel avis ${params.rating}★ sur ${params.propertyTitle}`, message: `${params.guestName} a laissé un avis sur ${params.propertyTitle}. Il sera publié quand vous aurez tous les deux laissé le vôtre.` },
             link: `/hosting/reviews/${params.reviewId}`,
             metadata: {
                 reviewId: params.reviewId,
@@ -532,6 +716,7 @@ let NotificationsService = class NotificationsService {
                 type: notification_schema_1.NotificationType.REVIEW_PUBLISHED,
                 title: 'Your review is now public',
                 message: `Reviews for your stay at ${params.propertyTitle} are now visible to everyone.`,
+                fr: { title: 'Votre avis est maintenant public', message: `Les avis sur votre séjour à ${params.propertyTitle} sont maintenant visibles par tous.` },
                 link: `/bookings/${params.bookingId}/review`,
                 metadata: sharedMeta,
             }),
@@ -540,6 +725,7 @@ let NotificationsService = class NotificationsService {
                 type: notification_schema_1.NotificationType.REVIEW_PUBLISHED,
                 title: 'Reviews published',
                 message: `Reviews for the stay at ${params.propertyTitle} are now visible.`,
+                fr: { title: 'Avis publiés', message: `Les avis sur le séjour à ${params.propertyTitle} sont maintenant visibles.` },
                 link: `/hosting/reviews`,
                 metadata: sharedMeta,
             }),
@@ -551,6 +737,7 @@ let NotificationsService = class NotificationsService {
             type: notification_schema_1.NotificationType.REVIEW_RESPONSE,
             title: `${params.hostName} responded to your review`,
             message: `The host of ${params.propertyTitle} has responded to your review.`,
+            fr: { title: `${params.hostName} a répondu à votre avis`, message: `L'hôte de ${params.propertyTitle} a répondu à votre avis.` },
             link: `/reviews/${params.reviewId}`,
             metadata: {
                 reviewId: params.reviewId,
@@ -560,12 +747,14 @@ let NotificationsService = class NotificationsService {
         });
     }
     async notifyPaymentReceived(hostId, params) {
+        const day = params.availableOn && new Date(params.availableOn.getTime() + 3_600_000).toISOString().split('T')[0];
+        const when = day ? ` You can withdraw it from ${day}, about a day after check-in.` : '';
+        const quand = day ? ` Vous pourrez le retirer à partir du ${day}, environ un jour après l'arrivée.` : '';
         await this.create({
             userId: hostId,
             type: notification_schema_1.NotificationType.PAYMENT_RECEIVED,
-            title: 'Payment received',
-            message: `Payment of ${params.amount} ${params.currency} received for ` +
-                `${params.guestName}'s booking at ${params.propertyTitle}.`,
+            title: `${Number(params.amount).toLocaleString('en-US')} ${params.currency} received`,
+            message: `${params.guestName} · ${params.propertyTitle}.${when}`,
             link: `/hosting/bookings/${params.bookingId}`,
             metadata: {
                 bookingId: params.bookingId,
@@ -574,15 +763,19 @@ let NotificationsService = class NotificationsService {
                 amount: params.amount,
                 currency: params.currency,
             },
+        }, {
+            title: `${Number(params.amount).toLocaleString('fr-FR')} ${params.currency} reçus`,
+            message: `${params.guestName} · ${params.propertyTitle}.${quand}`,
         });
+        void this.emailHost('booked', params.bookingId, { availableOn: params.availableOn, earnings: params.amount });
     }
     async notifyRefundProcessed(guestId, params) {
         await this.create({
             userId: guestId,
             type: notification_schema_1.NotificationType.REFUND_PROCESSED,
-            title: 'Refund processed',
-            message: `A refund of ${params.amount} ${params.currency} has been issued ` +
-                `for your cancelled booking at ${params.propertyTitle}.`,
+            title: `Refund of ${Number(params.amount).toLocaleString('en-US')} ${params.currency}`,
+            message: `For your ${params.forStay ? 'stay' : 'cancelled booking'} at ${params.propertyTitle}. It can take a few days to show.`,
+            fr: { title: `Remboursement de ${Number(params.amount).toLocaleString('fr-FR')} ${params.currency}`, message: `Pour votre ${params.forStay ? 'séjour' : 'réservation annulée'} à ${params.propertyTitle}. Il peut mettre quelques jours à apparaître.` },
             link: `/bookings/${params.bookingId}`,
             metadata: {
                 bookingId: params.bookingId,
@@ -641,9 +834,7 @@ let NotificationsService = class NotificationsService {
                 if (!email)
                     continue;
                 try {
-                    const displayName = user.firstName
-                        ? `${user.firstName}${user.lastName ? ' ' + user.lastName : ''}`
-                        : email;
+                    const displayName = user.name ?? '';
                     await this.emailService.sendAdminNotificationEmail(email, displayName, dto.title, dto.message, dto.link);
                     emailsSent++;
                 }
@@ -667,7 +858,7 @@ let NotificationsService = class NotificationsService {
         };
     }
     async resolveTargetUsers(dto) {
-        const projection = { _id: 1, email: 1, firstName: 1, lastName: 1 };
+        const projection = { _id: 1, email: 1, name: 1 };
         switch (dto.target) {
             case admin_send_notification_dto_1.AdminNotifTarget.ALL:
                 return this.userModel.find({}, projection).lean().exec();
@@ -729,7 +920,9 @@ exports.NotificationsService = NotificationsService = NotificationsService_1 = _
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(notification_schema_1.Notification.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
+    __param(2, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
+        mongoose_2.Model,
         mongoose_2.Model,
         notifications_gateway_1.NotificationsGateway,
         push_notifications_service_1.PushNotificationsService,

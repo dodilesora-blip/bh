@@ -25,6 +25,7 @@ const user_schema_1 = require("../users/schemas/user.schema");
 const notifications_service_1 = require("../notifications/notifications.service");
 const notification_schema_1 = require("../notifications/schemas/notification.schema");
 const chat_service_1 = require("../chat/chat.service");
+const regex_util_1 = require("../common/regex.util");
 let RoommateMatchingService = RoommateMatchingService_1 = class RoommateMatchingService {
     roommateProfileModel;
     roommateMatchModel;
@@ -205,7 +206,7 @@ let RoommateMatchingService = RoommateMatchingService_1 = class RoommateMatching
             userId: { $nin: Array.from(excludedIds).map((id) => new mongoose_2.Types.ObjectId(id)) },
         };
         if (dto.campusCity)
-            filter.campusCity = { $regex: dto.campusCity, $options: 'i' };
+            filter.campusCity = { $regex: (0, regex_util_1.escapeRegex)(dto.campusCity), $options: 'i' };
         if (dto.mode)
             filter.mode = dto.mode;
         if (dto.maxBudget)
@@ -303,6 +304,7 @@ let RoommateMatchingService = RoommateMatchingService_1 = class RoommateMatching
             type: notification_schema_1.NotificationType.MESSAGE,
             title: 'Someone is interested in rooming with you!',
             message: 'A student has expressed interest in matching with you. Check your roommate matches.',
+            fr: { title: 'Quelqu’un aimerait être votre colocataire !', message: 'Un étudiant souhaite être mis en relation avec vous. Consultez vos correspondances de colocation.' },
             metadata: { action: 'roommate_interest', matchId: match._id.toString() },
         }).catch((err) => this.logger.warn(`Notification failed: ${err.message}`));
         this.logger.log(`✅ Interest expressed: ${initiatorUserId} → ${receiverUserId}`);
@@ -448,6 +450,7 @@ let RoommateMatchingService = RoommateMatchingService_1 = class RoommateMatching
                 type: notification_schema_1.NotificationType.MESSAGE,
                 title: "It's a match! 🎉",
                 message: 'You and your potential roommate both expressed interest. Start chatting!',
+                fr: { title: "C'est un match ! 🎉", message: 'Vous et votre futur colocataire êtes tous les deux intéressés. Commencez à discuter !' },
                 metadata: {
                     action: 'roommate_matched',
                     matchId: match._id.toString(),
@@ -459,6 +462,7 @@ let RoommateMatchingService = RoommateMatchingService_1 = class RoommateMatching
                 type: notification_schema_1.NotificationType.MESSAGE,
                 title: "It's a match! 🎉",
                 message: 'You and your potential roommate both expressed interest. Start chatting!',
+                fr: { title: "C'est un match ! 🎉", message: 'Vous et votre futur colocataire êtes tous les deux intéressés. Commencez à discuter !' },
                 metadata: {
                     action: 'roommate_matched',
                     matchId: match._id.toString(),

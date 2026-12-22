@@ -9,84 +9,69 @@ var WatermarkService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WatermarkService = void 0;
 const common_1 = require("@nestjs/common");
-const fs = require("fs");
-const sharp = require("sharp");
+const horohouse_label_1 = require("./horohouse-label");
+const sharp = require('sharp');
+const MAX_UPLOAD_BYTES = 9.5 * 1024 * 1024;
+const MAX_EDGE = 2048;
+const TILE = 0.43;
+const STRENGTH = 0.16;
+const ANGLE = -24;
 let WatermarkService = WatermarkService_1 = class WatermarkService {
     logger = new common_1.Logger(WatermarkService_1.name);
-    fontBase64 = (() => {
-        try {
-            const fontPath = require.resolve('@fontsource/inter/files/inter-latin-700-normal.woff');
-            return fs.readFileSync(fontPath).toString('base64');
-        }
-        catch (err) {
-            console.error('WatermarkService: failed to load Inter font, watermark text will render without embedded font', err);
-            return '';
-        }
-    })();
-    generateWatermarkSvg(width, height) {
-        const cx = width / 2;
-        const cy = height / 2;
-        const halfDiag = Math.sqrt(cx * cx + cy * cy);
-        const radii = [halfDiag * 0.3, halfDiag * 0.65];
-        const fontSize = Math.max(9, Math.round(width * 0.022));
-        const opacity = 0.3;
-        const label = 'HoroHouse';
-        const circleTexts = radii.flatMap((r) => {
-            const circumference = 2 * Math.PI * r;
-            const labelWidth = label.length * fontSize * 0.65 + 20;
-            const count = Math.max(2, Math.floor(circumference / labelWidth));
-            return Array.from({ length: count }, (_, i) => {
-                const angle = (360 / count) * i;
-                const rad = (angle * Math.PI) / 180;
-                const x = cx + r * Math.cos(rad);
-                const y = cy + r * Math.sin(rad);
-                return `
-          <text
-            x="${x}"
-            y="${y}"
-            text-anchor="middle"
-            dominant-baseline="middle"
-            font-family="Inter, sans-serif"
-            font-size="${fontSize}"
-            font-weight="700"
-            letter-spacing="1"
-            fill="white"
-            fill-opacity="${opacity}"
-            transform="rotate(${angle + 90}, ${x}, ${y})"
-          >${label}</text>`;
-            });
-        });
-        const fontFace = this.fontBase64
-            ? `
-            @font-face {
-              font-family: 'Inter';
-              font-style: normal;
-              font-weight: 700;
-              src: url('data:font/woff;base64,${this.fontBase64}') format('woff');
-            }`
-            : '';
-        const svg = `
-      <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-        <defs>
-          <style>${fontFace}
-          </style>
-        </defs>
-        ${circleTexts.join('\n')}
-      </svg>`;
-        return Buffer.from(svg);
+    pattern(width, height) {
+        const short = Math.min(width, height);
+        const t = Math.max(1, Math.min(short, Math.round(short * TILE)));
+        const size = t * 0.086;
+        const cap = size * 0.42;
+        const gap = size * 0.3;
+        const scale = cap / horohouse_label_1.HOROHOUSE_LABEL.capHeight;
+        const total = size + gap + horohouse_label_1.HOROHOUSE_LABEL.width * scale;
+        const blur = size * 0.08;
+        const n = (x) => x.toFixed(3);
+        const { ring } = horohouse_label_1.HOROHOUSE_MARK;
+        const stamp = (cx, cy) => `
+    <g transform="rotate(${ANGLE} ${n(cx)} ${n(cy)}) translate(${n(cx - total / 2)} ${n(cy - size / 2)})">
+      <g transform="scale(${(size / horohouse_label_1.HOROHOUSE_MARK.size).toFixed(6)})">
+        <circle cx="${ring.centre}" cy="${ring.centre}" r="${ring.radius}" fill="none" stroke="#FFFFFF" stroke-width="${ring.stroke}"/>
+        <path fill="#FFFFFF" d="${horohouse_label_1.HOROHOUSE_MARK.d}"/>
+      </g>
+      <path fill="#FFFFFF" transform="translate(${n(size + gap)} ${n((size + cap) / 2)}) scale(${scale.toFixed(6)})" d="${horohouse_label_1.HOROHOUSE_LABEL.d}"/>
+    </g>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${t}" height="${t}">
+  <defs>
+    <filter id="edge" filterUnits="userSpaceOnUse" x="0" y="0" width="${t}" height="${t}">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="${n(blur)}"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.6"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g opacity="${STRENGTH}" filter="url(#edge)">${stamp(t * 0.25, t * 0.25)}${stamp(t * 0.75, t * 0.75)}
+  </g>
+</svg>`;
+        return { input: Buffer.from(svg), tile: true };
     }
     async applyWatermark(imageBuffer) {
-        const image = sharp(imageBuffer);
-        const { width = 800, height = 600 } = await image.metadata();
-        return image
-            .composite([
-            {
-                input: this.generateWatermarkSvg(width, height),
-                top: 0,
-                left: 0,
-            },
-        ])
-            .toBuffer();
+        const { width = 800, height = 600, orientation = 1, format, } = await sharp(imageBuffer).metadata();
+        const [upW, upH] = orientation >= 5 ? [height, width] : [width, height];
+        const fit = Math.min(1, MAX_EDGE / Math.max(upW, upH));
+        const w = Math.max(1, Math.round(upW * fit));
+        const h = Math.max(1, Math.round(upH * fit));
+        const overlay = this.pattern(w, h);
+        const save = (quality) => {
+            const stamped = sharp(imageBuffer)
+                .rotate()
+                .resize(w, h, { fit: 'fill', kernel: 'lanczos3' })
+                .composite([overlay]);
+            if (format === 'jpeg') {
+                stamped.jpeg({ quality, mozjpeg: true, chromaSubsampling: '4:4:4' });
+            }
+            else if (format === 'webp') {
+                stamped.webp({ quality, smartSubsample: true });
+            }
+            return stamped.toBuffer();
+        };
+        const out = await save(90);
+        return out.length > MAX_UPLOAD_BYTES ? save(82) : out;
     }
 };
 exports.WatermarkService = WatermarkService;

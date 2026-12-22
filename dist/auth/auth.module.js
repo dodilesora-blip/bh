@@ -15,6 +15,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const auth_service_1 = require("./auth.service");
 const auth_controller_1 = require("./auth.controller");
 const sms_service_1 = require("./sms.service");
+const apple_auth_1 = require("./apple-auth");
 const jwt_strategy_1 = require("./strategies/jwt.strategy");
 const google_strategy_1 = require("./strategies/google.strategy");
 const roles_guard_1 = require("./guards/roles.guard");
@@ -65,13 +66,14 @@ exports.AuthModule = AuthModule = __decorate([
         providers: [
             auth_service_1.AuthService,
             sms_service_1.SmsService,
+            apple_auth_1.AppleAuth,
             jwt_strategy_1.JwtStrategy,
             google_strategy_1.GoogleStrategy,
             roles_guard_1.RolesGuard,
             jwt_auth_guard_1.JwtAuthGuard,
             onboarding_guard_1.OnboardingGuard,
         ],
-        exports: [auth_service_1.AuthService, sms_service_1.SmsService, jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard, onboarding_guard_1.OnboardingGuard],
+        exports: [auth_service_1.AuthService, apple_auth_1.AppleAuth, sms_service_1.SmsService, jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard, onboarding_guard_1.OnboardingGuard],
     })
 ], AuthModule);
 //# sourceMappingURL=auth.module.js.map

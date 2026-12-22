@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.BookingSchema = exports.Booking = exports.CancelledBy = exports.CancellationPolicy = exports.PaymentStatus = exports.BookingStatus = void 0;
+exports.BookingSchema = exports.Booking = exports.CancelledBy = exports.CancellationPolicy = exports.PayoutStatus = exports.PaymentStatus = exports.BookingStatus = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 var BookingStatus;
@@ -28,6 +28,13 @@ var PaymentStatus;
     PaymentStatus["REFUNDED"] = "refunded";
     PaymentStatus["PARTIAL"] = "partial";
 })(PaymentStatus || (exports.PaymentStatus = PaymentStatus = {}));
+var PayoutStatus;
+(function (PayoutStatus) {
+    PayoutStatus["HELD"] = "held";
+    PayoutStatus["FROZEN"] = "frozen";
+    PayoutStatus["RELEASED"] = "released";
+    PayoutStatus["REVERSED"] = "reversed";
+})(PayoutStatus || (exports.PayoutStatus = PayoutStatus = {}));
 var CancellationPolicy;
 (function (CancellationPolicy) {
     CancellationPolicy["FLEXIBLE"] = "flexible";
@@ -54,6 +61,7 @@ let Booking = class Booking {
     nights;
     guests;
     priceBreakdown;
+    withBreakfast;
     currency;
     status;
     paymentStatus;
@@ -65,7 +73,11 @@ let Booking = class Booking {
     isInstantBook;
     confirmedAt;
     expiresAt;
+    holdReleasedAt;
+    requestedAfterPaymentFailedAt;
     cancellation;
+    payout;
+    issueRefundAmount;
     actualCheckIn;
     actualCheckOut;
     guestReviewLeft;
@@ -129,11 +141,21 @@ __decorate([
             taxAmount: { type: Number, default: 0 },
             discountAmount: { type: Number, default: 0 },
             totalAmount: { type: Number, required: true },
+            extraGuests: { type: Number, default: 0 },
+            extraGuestFee: { type: Number, default: 0 },
+            breakfastFee: { type: Number, default: 0 },
+            promoCode: { type: String },
+            promoPercent: { type: Number },
+            promoDiscount: { type: Number, default: 0 },
         },
         required: true,
     }),
     __metadata("design:type", Object)
 ], Booking.prototype, "priceBreakdown", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: false }),
+    __metadata("design:type", Boolean)
+], Booking.prototype, "withBreakfast", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: 'XAF' }),
     __metadata("design:type", String)
@@ -188,6 +210,14 @@ __decorate([
     __metadata("design:type", Date)
 ], Booking.prototype, "expiresAt", void 0);
 __decorate([
+    (0, mongoose_1.Prop)(),
+    __metadata("design:type", Date)
+], Booking.prototype, "holdReleasedAt", void 0);
+__decorate([
+    (0, mongoose_1.Prop)(),
+    __metadata("design:type", Date)
+], Booking.prototype, "requestedAfterPaymentFailedAt", void 0);
+__decorate([
     (0, mongoose_1.Prop)({
         type: {
             cancelledBy: { type: String, enum: Object.values(CancelledBy) },
@@ -200,6 +230,22 @@ __decorate([
     }),
     __metadata("design:type", Object)
 ], Booking.prototype, "cancellation", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({
+        type: {
+            status: { type: String, enum: Object.values(PayoutStatus) },
+            amount: { type: Number },
+            releaseAt: { type: Date },
+            releasedAt: { type: Date },
+        },
+        default: undefined,
+    }),
+    __metadata("design:type", Object)
+], Booking.prototype, "payout", void 0);
+__decorate([
+    (0, mongoose_1.Prop)(),
+    __metadata("design:type", Number)
+], Booking.prototype, "issueRefundAmount", void 0);
 __decorate([
     (0, mongoose_1.Prop)(),
     __metadata("design:type", Date)
@@ -225,5 +271,7 @@ exports.BookingSchema.index({ roomId: 1, status: 1, checkIn: 1, checkOut: 1 });
 exports.BookingSchema.index({ guestId: 1, status: 1, createdAt: -1 });
 exports.BookingSchema.index({ hostId: 1, status: 1, createdAt: -1 });
 exports.BookingSchema.index({ status: 1, paymentStatus: 1, createdAt: 1 });
+exports.BookingSchema.index({ 'payout.status': 1, 'payout.releaseAt': 1 });
+exports.BookingSchema.index({ hostId: 1, 'payout.status': 1 });
 exports.BookingSchema.index({ status: 1, expiresAt: 1 });
 //# sourceMappingURL=booking.schema.js.map

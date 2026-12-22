@@ -20,6 +20,7 @@ const student_property_dto_1 = require("./dto/student-property.dto");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
+const team_areas_1 = require("../auth/team-areas");
 let StudentPropertiesController = class StudentPropertiesController {
     studentPropertiesService;
     constructor(studentPropertiesService) {
@@ -114,6 +115,7 @@ __decorate([
     (0, common_1.Patch)('admin/:propertyId/approve'),
     (0, swagger_1.ApiBearerAuth)('JWT-auth'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('students'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: grant Student-Approved badge to a property' }),
     (0, swagger_1.ApiParam)({ name: 'propertyId', description: 'Property ID' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Badge granted — property now ranks first in student search' }),
@@ -128,6 +130,7 @@ __decorate([
     (0, common_1.Patch)('admin/:propertyId/revoke'),
     (0, swagger_1.ApiBearerAuth)('JWT-auth'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('students'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: revoke Student-Approved badge' }),
     (0, swagger_1.ApiParam)({ name: 'propertyId', description: 'Property ID' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Badge revoked' }),

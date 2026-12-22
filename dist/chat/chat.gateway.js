@@ -24,7 +24,13 @@ const call_service_1 = require("./call.service");
 const chat_service_1 = require("./chat.service");
 const user_schema_1 = require("../users/schemas/user.schema");
 const push_notifications_service_1 = require("../notifications/push-notifications.service");
+const socket_sessions_util_1 = require("../common/socket-sessions.util");
 const call_dto_1 = require("./dto/call.dto");
+function cookieToken(socket) {
+    const raw = String(socket?.handshake?.headers?.cookie ?? '');
+    const m = raw.match(/(?:^|;\s*)access_token=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : undefined;
+}
 let ChatGateway = ChatGateway_1 = class ChatGateway {
     chatService;
     callService;
@@ -34,6 +40,11 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
     server;
     logger = new common_1.Logger(ChatGateway_1.name);
     userSockets = new Map();
+    sessionSweep;
+    onModuleDestroy() {
+        if (this.sessionSweep)
+            clearInterval(this.sessionSweep);
+    }
     constructor(chatService, callService, jwtService, pushNotificationsService, userModel) {
         this.chatService = chatService;
         this.callService = callService;
@@ -47,7 +58,7 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
         this.logger.log(`🌍 CORS origin: ${process.env.FRONTEND_URL || 'http://localhost:3000'}`);
         server.use(async (socket, next) => {
             try {
-                const token = socket.handshake?.auth?.token;
+                const token = cookieToken(socket) || socket.handshake?.auth?.token;
                 this.logger.log(`🔐 Connection attempt - Socket ID: ${socket.id}, Token present: ${!!token}`);
                 if (!token) {
                     this.logger.warn('❌ Connection rejected: No token provided');
@@ -61,7 +72,10 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
                         ...payload,
                         userId: payload.sub || payload.userId,
                     };
-                    this.logger.log(`✅ Token verified - User ID: ${payload.sub || payload.userId}, Email: ${payload.email}`);
+                    if (!(await (0, socket_sessions_util_1.sessionIsLive)(this.userModel, String(payload.sub || payload.userId), payload.sessionId))) {
+                        return next(new Error('Authentication error: session ended'));
+                    }
+                    this.logger.log(`✅ Token verified - User ID: ${payload.sub || payload.userId}`);
                     next();
                 }
                 catch (error) {
@@ -75,6 +89,12 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
             }
         });
         this.logger.log('✅ Authentication middleware registered');
+        this.sessionSweep = (0, socket_sessions_util_1.startSessionSweep)({
+            getServer: () => this.server,
+            userModel: this.userModel,
+            sessionOf: (s) => ({ userId: s.data?.user?.userId, sessionId: s.data?.user?.sessionId }),
+            logger: this.logger,
+        });
     }
     async handleConnection(client) {
         try {
@@ -128,6 +148,7 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
     async handleJoinConversation(client, data) {
         try {
             const userId = client.data.user.userId || client.data.user.sub;
+            await this.chatService.getConversation(String(data?.conversationId ?? ''), String(userId));
             client.join(`conversation:${data.conversationId}`);
             this.logger.log(`✅ User ${userId} joined conversation: ${data.conversationId}`);
             return { success: true };
@@ -136,6 +157,10 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
             this.logger.error('❌ Error joining conversation:', error);
             return { success: false, error: error.message };
         }
+    }
+    handleLeaveConversation(client, data) {
+        client.leave(`conversation:${String(data?.conversationId ?? '')}`);
+        return { success: true };
     }
     async handleSendMessage(client, data) {
         try {
@@ -146,45 +171,18 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
                 content: data.content,
                 type: data.type || 'text',
             });
-            this.server.to(`conversation:${data.conversationId}`).emit('message:new', {
-                message,
-            });
             client.emit('message:sent', {
                 message: {
                     ...message,
                     tempId: data.tempId,
                 },
             });
-            const recipientId = message.recipientId?.toString?.();
-            if (recipientId && !this.userSockets.has(recipientId)) {
-                const sender = await this.userModel
-                    .findById(userId)
-                    .select('name')
-                    .lean()
-                    .catch(() => null);
-                const senderName = sender?.name ?? 'Someone';
-                const messageContent = data.type === 'image'
-                    ? `${senderName} sent you a photo`
-                    : data.type === 'audio'
-                        ? `${senderName} sent you a voice message`
-                        : `${senderName}: ${String(data.content ?? '').slice(0, 100)}`;
-                this.pushNotificationsService
-                    .sendToUser(recipientId, {
-                    title: '💬 New message',
-                    body: messageContent,
-                    data: {
-                        type: 'new_message',
-                        conversationId: data.conversationId,
-                        route: `/messages/${data.conversationId}`,
-                    },
-                })
-                    .catch((err) => this.logger.warn(`⚠️ Push notification failed for user ${recipientId}: ${err?.message}`));
-            }
+            await this.announce(String(data.conversationId), message, String(userId));
             return { success: true, message };
         }
         catch (error) {
             this.logger.error('❌ Error sending message:', error);
-            return { success: false, error: error.message };
+            return { success: false, error: error.message, code: error?.getResponse?.()?.code };
         }
     }
     async handleMarkAsRead(client, data) {
@@ -203,6 +201,8 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
     }
     handleTypingStart(client, data) {
         const userId = client.data.user.userId || client.data.user.sub;
+        if (!client.rooms.has(`conversation:${data?.conversationId}`))
+            return;
         client.to(`conversation:${data.conversationId}`).emit('typing:start', {
             conversationId: data.conversationId,
             userId,
@@ -210,6 +210,8 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
     }
     handleTypingStop(client, data) {
         const userId = client.data.user.userId || client.data.user.sub;
+        if (!client.rooms.has(`conversation:${data?.conversationId}`))
+            return;
         client.to(`conversation:${data.conversationId}`).emit('typing:stop', {
             conversationId: data.conversationId,
             userId,
@@ -223,12 +225,13 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
                 this.logger.error('❌ No SDP offer provided in call initiation');
                 return { success: false, error: 'SDP offer is required to initiate a call' };
             }
-            const call = await this.callService.initiateCall(userId, dto);
             const conversation = await this.chatService.getConversation(dto.conversationId, userId);
             const recipientParticipant = conversation.participants.find(p => p.userId._id.toString() !== userId);
             if (!recipientParticipant)
                 throw new Error('Recipient not found');
             const recipientId = recipientParticipant.userId._id.toString();
+            await this.chatService.assertCanContact(userId, recipientId);
+            const call = await this.callService.initiateCall(userId, dto);
             const initiatorUser = await this.userModel
                 .findById(userId)
                 .select('name profilePicture email')
@@ -242,7 +245,6 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
                     _id: userId,
                     name: initiatorUser.name,
                     profilePicture: initiatorUser.profilePicture,
-                    email: initiatorUser.email,
                 },
             };
             this.emitToUser(recipientId, 'call:incoming', incomingCallData);
@@ -274,7 +276,6 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
                     _id: userId,
                     name: answererUser.name,
                     profilePicture: answererUser.profilePicture,
-                    email: answererUser.email,
                 } : null,
             };
             const initiatorIdString = call.initiatorId.toString();
@@ -322,6 +323,12 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
     }
     async handleCallConnected(client, data) {
         try {
+            const userId = String(client.data.user.userId || client.data.user.sub);
+            const existing = await this.callService.getCall(data.callId);
+            const idOf = (v) => String(v?._id ?? v ?? '');
+            if (![idOf(existing.initiatorId), idOf(existing.recipientId)].includes(userId)) {
+                return { success: false, error: 'Not your call' };
+            }
             this.logger.log(`✅ Call ${data.callId} marked as connected`);
             const call = await this.callService.setCallConnected(data.callId);
             const initiatorIdString = call.initiatorId.toString();
@@ -343,6 +350,9 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
             const recipient = call.recipientId;
             const initiatorId = initiator._id ? initiator._id.toString() : initiator.toString();
             const recipientId = recipient._id ? recipient._id.toString() : recipient.toString();
+            if (userId !== initiatorId && userId !== recipientId) {
+                return { success: false, error: 'Not your call' };
+            }
             const targetUserId = userId === initiatorId ? recipientId : initiatorId;
             this.emitToUser(targetUserId, 'call:ice-candidate', {
                 callId: dto.callId,
@@ -358,6 +368,12 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
     }
     async handleCallMissed(client, data) {
         try {
+            const userId = String(client.data.user.userId || client.data.user.sub);
+            const existing = await this.callService.getCall(data.callId);
+            const idOf = (v) => String(v?._id ?? v ?? '');
+            if (![idOf(existing.initiatorId), idOf(existing.recipientId)].includes(userId)) {
+                return { success: false, error: 'Not your call' };
+            }
             this.logger.log(`⏰ Call ${data.callId} marked as missed`);
             const call = await this.callService.markCallAsMissed(data.callId);
             const initiatorIdString = call.initiatorId.toString();
@@ -381,8 +397,53 @@ let ChatGateway = ChatGateway_1 = class ChatGateway {
             this.logger.warn(`⚠️ User ${userId} not connected, cannot emit ${event}`);
         }
     }
-    broadcastNewMessage(conversationId, message) {
-        this.server.to(`conversation:${conversationId}`).emit('message:new', { message });
+    conversationDeleted(userId, conversationId) {
+        this.emitToUser(String(userId), 'conversation:deleted', { conversationId });
+    }
+    async broadcastMessageChange(conversationId, event, data) {
+        this.server.to(`conversation:${conversationId}`).emit(event, data);
+        try {
+            for (const uid of await this.chatService.participantIds(conversationId))
+                this.emitToUser(uid, event, data);
+        }
+        catch (err) {
+            this.logger.warn(`Could not tell participants about ${event}: ${err?.message}`);
+        }
+    }
+    async announce(conversationId, message, senderId, { push = true } = {}) {
+        const room = `conversation:${conversationId}`;
+        this.server.to(room).emit('message:new', { message });
+        try {
+            const others = (await this.chatService.participantIds(conversationId)).filter((id) => id !== senderId);
+            const looking = new Set((await this.server.in(room).fetchSockets()).map((s) => String(s.data?.user?.userId ?? s.data?.user?.sub ?? '')));
+            const away = others.filter((id) => !looking.has(id));
+            for (const id of others)
+                this.emitToUser(id, 'inbox:message', { conversationId, message });
+            if (!away.length || !push)
+                return;
+            const sender = await this.userModel.findById(senderId).select('name').lean().catch(() => null);
+            for (const id of away) {
+                const to = await this.userModel.findById(id).select('appLanguage').lean().catch(() => null);
+                const fr = to?.appLanguage === 'fr';
+                const name = sender?.name ?? (fr ? 'Quelqu’un' : 'Someone');
+                const type = String(message?.type ?? 'text');
+                const body = type === 'image' ? (fr ? 'Photo' : 'Photo')
+                    : type === 'audio' ? (fr ? 'Message vocal' : 'Voice message')
+                        : type === 'video' ? (fr ? 'Vidéo' : 'Video')
+                            : type === 'document' ? (fr ? 'Fichier' : 'File')
+                                : null;
+                this.pushNotificationsService
+                    .sendToUser(id, {
+                    title: name,
+                    body: body ?? String(message?.content ?? ''),
+                    data: { type: 'new_message', conversationId, route: `/messages/${conversationId}` },
+                })
+                    .catch((err) => this.logger.warn(`⚠️ Push notification failed for user ${id}: ${err?.message}`));
+            }
+        }
+        catch (err) {
+            this.logger.warn(`announce: ${conversationId}: ${err?.message}`);
+        }
     }
 };
 exports.ChatGateway = ChatGateway;
@@ -398,6 +459,14 @@ __decorate([
     __metadata("design:paramtypes", [socket_io_1.Socket, Object]),
     __metadata("design:returntype", Promise)
 ], ChatGateway.prototype, "handleJoinConversation", null);
+__decorate([
+    (0, websockets_1.SubscribeMessage)('conversation:leave'),
+    __param(0, (0, websockets_1.ConnectedSocket)()),
+    __param(1, (0, websockets_1.MessageBody)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [socket_io_1.Socket, Object]),
+    __metadata("design:returntype", void 0)
+], ChatGateway.prototype, "handleLeaveConversation", null);
 __decorate([
     (0, websockets_1.SubscribeMessage)('message:send'),
     __param(0, (0, websockets_1.ConnectedSocket)()),

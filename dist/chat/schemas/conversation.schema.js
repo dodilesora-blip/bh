@@ -27,6 +27,7 @@ let Conversation = class Conversation {
     blockedBy;
     blockedAt;
     metadata;
+    isSupport;
     createdAt;
     updatedAt;
 };
@@ -39,6 +40,7 @@ __decorate([
                 lastReadAt: { type: Date },
                 mutedUntil: { type: Date },
                 joinedAt: { type: Date, default: Date.now },
+                clearedAt: { type: Date },
             }],
         required: true,
     }),
@@ -92,6 +94,10 @@ __decorate([
     (0, mongoose_1.Prop)({ type: Object }),
     __metadata("design:type", Object)
 ], Conversation.prototype, "metadata", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: false }),
+    __metadata("design:type", Boolean)
+], Conversation.prototype, "isSupport", void 0);
 exports.Conversation = Conversation = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true })
 ], Conversation);
@@ -100,6 +106,7 @@ exports.ConversationSchema.index({ 'participants.userId': 1 });
 exports.ConversationSchema.index({ propertyId: 1 });
 exports.ConversationSchema.index({ 'lastMessage.createdAt': -1 });
 exports.ConversationSchema.index({ isArchived: 1, 'lastMessage.createdAt': -1 });
+exports.ConversationSchema.index({ 'participants.userId': 1, isSupport: 1 });
 exports.ConversationSchema.index({
     'participants.userId': 1,
     propertyId: 1

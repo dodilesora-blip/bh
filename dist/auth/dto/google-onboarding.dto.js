@@ -17,6 +17,7 @@ const ONBOARDING_ROLES = [
     user_schema_1.UserRole.HOST,
     user_schema_1.UserRole.LANDLORD,
     user_schema_1.UserRole.AGENT,
+    user_schema_1.UserRole.STUDENT,
 ];
 exports.ONBOARDING_ROLES = ONBOARDING_ROLES;
 class SelectRoleDto {

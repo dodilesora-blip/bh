@@ -23,10 +23,24 @@ export declare class SplitPaymentsService {
     };
     createCycle(landlordUserId: string, dto: CreateSplitPaymentDto): Promise<SplitPayment>;
     findById(cycleId: string): Promise<SplitPayment>;
-    findByLease(leaseId: string): Promise<SplitPayment[]>;
+    findByIdFor(cycleId: string, userId: string, isAdmin: boolean): Promise<SplitPayment>;
+    findByLease(leaseId: string, landlordUserId?: string): Promise<SplitPayment[]>;
     findMyPayments(tenantUserId: string): Promise<SplitPayment[]>;
     findByLandlord(landlordUserId: string, status?: SplitPaymentStatus): Promise<SplitPayment[]>;
     recordPayment(cycleId: string, dto: RecordTenantPaymentDto, requestingUserId: string): Promise<SplitPayment>;
+    payableShare(cycleId: string, tenantUserId: string): Promise<{
+        amount: number;
+        label: string;
+        leaseId: string;
+    }>;
+    markSharePaidFromCheckout(cycleId: string, tenantUserId: string, info: {
+        amount: number;
+        checkoutPaymentId: string;
+        method?: string;
+        providerReference?: string;
+        paidAt?: Date;
+    }): Promise<'activated' | 'already_done' | 'not_possible'>;
+    private notifyIfComplete;
     initiateCharge(cycleId: string, dto: InitiateTenantChargeDto, requestingUserId: string): Promise<{
         message: string;
         reference: string;

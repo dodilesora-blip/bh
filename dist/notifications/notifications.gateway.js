@@ -17,23 +17,48 @@ exports.NotificationsGateway = void 0;
 const websockets_1 = require("@nestjs/websockets");
 const socket_io_1 = require("socket.io");
 const common_1 = require("@nestjs/common");
+const mongoose_1 = require("@nestjs/mongoose");
+const mongoose_2 = require("mongoose");
+const user_schema_1 = require("../users/schemas/user.schema");
+const socket_sessions_util_1 = require("../common/socket-sessions.util");
 const config_1 = require("@nestjs/config");
 const jwt_1 = require("@nestjs/jwt");
+function cookieToken(socket) {
+    const raw = String(socket?.handshake?.headers?.cookie ?? '');
+    const m = raw.match(/(?:^|;\s*)access_token=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : undefined;
+}
 let NotificationsGateway = NotificationsGateway_1 = class NotificationsGateway {
     jwtService;
     configService;
+    userModel;
     server;
     logger = new common_1.Logger(NotificationsGateway_1.name);
     userSockets = new Map();
     socketToUser = new Map();
-    constructor(jwtService, configService) {
+    sessionSweep;
+    constructor(jwtService, configService, userModel) {
         this.jwtService = jwtService;
         this.configService = configService;
+        this.userModel = userModel;
+    }
+    afterInit() {
+        this.sessionSweep = (0, socket_sessions_util_1.startSessionSweep)({
+            getServer: () => this.server,
+            userModel: this.userModel,
+            sessionOf: (s) => ({ userId: s.data?.userId, sessionId: s.data?.sessionId }),
+            logger: this.logger,
+        });
+    }
+    onModuleDestroy() {
+        if (this.sessionSweep)
+            clearInterval(this.sessionSweep);
     }
     async handleConnection(client) {
         try {
             this.logger.log(`Client attempting connection: ${client.id}`);
-            const token = client.handshake.auth?.token ||
+            const token = cookieToken(client) ||
+                client.handshake.auth?.token ||
                 client.handshake.headers?.authorization?.replace('Bearer ', '') ||
                 client.handshake.query?.token;
             if (!token) {
@@ -60,6 +85,11 @@ let NotificationsGateway = NotificationsGateway_1 = class NotificationsGateway {
             if (!userId) {
                 this.logger.warn(`No userId (sub) in token for client ${client.id}`);
                 client.emit('error', { message: 'Invalid token payload' });
+                client.disconnect();
+                return;
+            }
+            if (!(await (0, socket_sessions_util_1.sessionIsLive)(this.userModel, String(userId), sessionId))) {
+                client.emit('error', { message: 'Session ended' });
                 client.disconnect();
                 return;
             }
@@ -273,7 +303,9 @@ exports.NotificationsGateway = NotificationsGateway = NotificationsGateway_1 = _
         namespace: 'notifications',
         transports: ['websocket', 'polling'],
     }),
+    __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __metadata("design:paramtypes", [jwt_1.JwtService,
-        config_1.ConfigService])
+        config_1.ConfigService,
+        mongoose_2.Model])
 ], NotificationsGateway);
 //# sourceMappingURL=notifications.gateway.js.map

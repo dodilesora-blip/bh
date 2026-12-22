@@ -21,6 +21,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
+const apple_auth_1 = require("./apple-auth");
 const sms_service_1 = require("./sms.service");
 const email_service_1 = require("../email/email.service");
 const user_schema_1 = require("../users/schemas/user.schema");
@@ -45,6 +46,7 @@ let AuthService = class AuthService {
     emailService;
     jwtService;
     configService;
+    appleAuth;
     logger = new common_1.Logger(AuthService_1.name);
     static DUMMY_HASH = bcrypt.hashSync('horohouse-timing-placeholder', 12);
     static SELF_ASSIGNABLE_ROLES = [
@@ -60,15 +62,24 @@ let AuthService = class AuthService {
         }
         return user_schema_1.UserRole.REGISTERED_USER;
     }
-    constructor(userModel, smsService, emailService, jwtService, configService) {
+    constructor(userModel, smsService, emailService, jwtService, configService, appleAuth) {
         this.userModel = userModel;
         this.smsService = smsService;
         this.emailService = emailService;
         this.jwtService = jwtService;
         this.configService = configService;
+        this.appleAuth = appleAuth;
+    }
+    smsUnavailable() {
+        return new common_1.ServiceUnavailableException({
+            code: 'SMS_UNAVAILABLE',
+            message: 'Text message codes aren’t available yet. Sign in with email, Google or Apple.',
+        });
     }
     async sendPhoneVerificationCode(dto) {
         try {
+            if (!this.smsService.isAvailable())
+                throw this.smsUnavailable();
             const { phoneNumber } = dto;
             if (!this.smsService.isValidPhoneNumber(phoneNumber)) {
                 throw new common_1.BadRequestException('Invalid phone number format');
@@ -181,7 +192,7 @@ let AuthService = class AuthService {
                 onboardingCompleted: true,
                 onboardingStatus: user_schema_1.OnboardingStatus.COMPLETED,
             });
-            this.logger.log(`New user registered with email: ${normalizedEmail}`);
+            this.logger.log(`New user registered with email (user ${String(user?._id ?? '')})`);
             const verificationToken = crypto.randomBytes(32).toString('hex');
             const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
             await this.userModel.findByIdAndUpdate(user._id, {
@@ -203,6 +214,8 @@ let AuthService = class AuthService {
     }
     async loginWithPhone(dto, req) {
         try {
+            if (!this.smsService.isAvailable())
+                throw this.smsUnavailable();
             const { phoneNumber, verificationCode } = dto;
             const formattedPhone = this.smsService.formatPhoneNumber(phoneNumber);
             const user = await this.userModel
@@ -239,6 +252,7 @@ let AuthService = class AuthService {
                 throw new common_1.UnauthorizedException({
                     message: 'Incorrect email or password',
                     ...(user && !user.password && user.googleId ? { code: 'USE_GOOGLE' } : {}),
+                    ...(user && !user.password && !user.googleId && user.appleId ? { code: 'USE_APPLE' } : {}),
                 });
             }
             const isPasswordValid = await bcrypt.compare(password, user.password);
@@ -248,7 +262,7 @@ let AuthService = class AuthService {
             if (!user.isActive) {
                 throw new common_1.UnauthorizedException({ message: 'This account is deactivated', code: 'ACCOUNT_DEACTIVATED' });
             }
-            this.logger.log(`User logged in with email: ${normalizedEmail}`);
+            this.logger.log(`User ${String(user?._id ?? '')} logged in with email`);
             const tokens = await this.generateTokens(user, req);
             return {
                 ...tokens,
@@ -306,6 +320,13 @@ let AuthService = class AuthService {
         if (!user.profilePicture && picture)
             user.profilePicture = picture;
         user.emailVerified = true;
+        if (this.settleOnboarding(user))
+            isNewUser = true;
+        await user.save();
+        this.logger.log(`Existing user signed in via Google: ${user._id}, onboardingStatus: ${user.onboardingStatus}`);
+        return { user, isNewUser };
+    }
+    settleOnboarding(user) {
         const explicitlyCompleted = (user.onboardingStatus === user_schema_1.OnboardingStatus.COMPLETED || user.onboardingCompleted === true) &&
             !(user.phoneNumber || '').startsWith('google_');
         const implicitlyCompleted = !isPlaceholderPhone(user.phoneNumber) &&
@@ -322,11 +343,78 @@ let AuthService = class AuthService {
                 user.onboardingStatus = user_schema_1.OnboardingStatus.NOT_STARTED;
             }
             user.onboardingCompleted = false;
-            isNewUser = true;
+            return true;
         }
-        await user.save();
-        this.logger.log(`Existing user signed in via Google: ${user._id}, onboardingStatus: ${user.onboardingStatus}`);
-        return { user, isNewUser };
+        return false;
+    }
+    async appleSignIn(dto, req) {
+        const apple = await this.appleAuth.verify(dto.identityToken, dto.nonce);
+        const email = apple.emailVerified ? apple.email : undefined;
+        let user = (await this.userModel.findOne({ appleId: apple.appleId }).select('+password').exec());
+        if (!user && email)
+            user = (await this.userModel.findOne({ email: emailQuery(email) }).select('+password').exec());
+        if (user && !user.isActive) {
+            throw new common_1.UnauthorizedException({ message: 'This account is deactivated', code: 'ACCOUNT_DEACTIVATED' });
+        }
+        let isNewUser = false;
+        if (!user) {
+            isNewUser = true;
+            user = (await this.userModel.create({
+                appleId: apple.appleId,
+                name: (dto.name || '').trim() || 'HoroHouse user',
+                ...(email ? { email } : {}),
+                phoneNumber: `google_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+                role: user_schema_1.UserRole.REGISTERED_USER,
+                emailVerified: !!email,
+                phoneVerified: false,
+                onboardingCompleted: false,
+                onboardingStatus: user_schema_1.OnboardingStatus.NOT_STARTED,
+            }));
+            this.logger.log(`New user created via Apple: ${user._id}`);
+            if (email)
+                void this.emailService.sendWelcomeEmail(email, user.name).catch(() => undefined);
+        }
+        else {
+            if (!user.appleId) {
+                if (!user.emailVerified && user.password) {
+                    this.logger.warn(`Apple sign-in for unverified email account ${user._id}: removing unverified password and sessions`);
+                    user.password = undefined;
+                    user.sessions = [];
+                }
+                user.appleId = apple.appleId;
+                user.emailVerified = true;
+            }
+            if (this.settleOnboarding(user))
+                isNewUser = true;
+            await user.save();
+        }
+        const refresh = await this.appleAuth.refreshTokenFor(dto.authorizationCode);
+        if (refresh)
+            await this.userModel.updateOne({ _id: user._id }, { $set: { appleRefreshToken: refresh } });
+        const tokens = await this.generateTokens(user, req);
+        return { ...tokens, user: user.toJSON(), isNewUser, onboardingStatus: user.onboardingStatus };
+    }
+    async linkApple(userId, dto) {
+        const apple = await this.appleAuth.verify(dto.identityToken, dto.nonce);
+        const owner = await this.userModel.findOne({ appleId: apple.appleId }).select('_id').lean().exec();
+        if (owner && String(owner._id) !== String(userId)) {
+            throw new common_1.ConflictException({ message: 'This Apple account is already used by another HoroHouse account', code: 'APPLE_IN_USE' });
+        }
+        const refresh = await this.appleAuth.refreshTokenFor(dto.authorizationCode);
+        await this.userModel.updateOne({ _id: userId }, { $set: { appleId: apple.appleId, ...(refresh ? { appleRefreshToken: refresh } : {}) } });
+        return { message: 'Apple connected' };
+    }
+    async disconnectApple(userId) {
+        const user = await this.userModel.findById(userId).select('+password +appleRefreshToken');
+        if (!user)
+            throw new common_1.NotFoundException('User not found');
+        if (!user.password) {
+            throw new common_1.BadRequestException('Set a password before disconnecting Apple, so you can still sign in.');
+        }
+        if (user.appleRefreshToken)
+            await this.appleAuth.revoke(user.appleRefreshToken);
+        await this.userModel.updateOne({ _id: userId }, { $unset: { appleId: 1, appleRefreshToken: 1 } });
+        return { message: 'Apple disconnected' };
     }
     async googleAuth(dto, req) {
         const { user, isNewUser } = await this.googleSignIn(dto);
@@ -343,6 +431,13 @@ let AuthService = class AuthService {
         const fallback = { kind: 'web', url: `${webBase}/auth/callback` };
         if (!state)
             return fallback;
+        if (state.startsWith('web:')) {
+            const challenge = state.slice(4);
+            if (!/^[A-Za-z0-9_-]{43,128}$/.test(challenge)) {
+                return { kind: 'rejected', url: '', reason: 'The sign-in challenge is missing or invalid.' };
+            }
+            return { ...fallback, challenge };
+        }
         let parsed;
         try {
             parsed = new URL(state);
@@ -457,10 +552,13 @@ let AuthService = class AuthService {
             exists: !!user,
             hasPassword: !!user?.password,
             hasGoogle: !!user?.googleId,
+            hasApple: !!user?.appleId,
         };
     }
     async verifyPhone(dto) {
         try {
+            if (!this.smsService.isAvailable())
+                throw this.smsUnavailable();
             const { phoneNumber, verificationCode } = dto;
             const formattedPhone = this.smsService.formatPhoneNumber(phoneNumber);
             const user = await this.userModel
@@ -596,19 +694,8 @@ let AuthService = class AuthService {
         this.logger.log(`Password changed for user: ${user._id}`);
         return { message: 'Password changed successfully' };
     }
-    async enable2FA(user) {
-        try {
-            const userId = user._id ? user._id.toString() : user.id || user.sub;
-            await this.userModel.findByIdAndUpdate(userId, {
-                twoFactorEnabled: true
-            });
-            this.logger.log(`2FA enabled for user: ${userId}`);
-            return { message: 'Two-factor authentication enabled successfully' };
-        }
-        catch (error) {
-            this.logger.error('2FA enable failed:', error);
-            throw error;
-        }
+    async enable2FA(_user) {
+        throw new common_1.BadRequestException('Two-step verification is not available yet');
     }
     async disable2FA(user) {
         try {
@@ -728,6 +815,8 @@ let AuthService = class AuthService {
     }
     async resendPhoneVerification(user) {
         try {
+            if (!this.smsService.isAvailable())
+                throw this.smsUnavailable();
             if (user.phoneVerified) {
                 throw new common_1.BadRequestException('Phone number is already verified');
             }
@@ -986,7 +1075,7 @@ let AuthService = class AuthService {
     static geoCache = new Map();
     async getLocationFromIp(ipAddress) {
         const ip = String(ipAddress ?? '').replace(/^::ffff:/, '');
-        if (!ip || ip === 'Unknown' || this.configService.get('SESSION_GEOIP') === 'off')
+        if (!ip || ip === 'Unknown' || this.configService.get('SESSION_GEOIP') !== 'on')
             return '';
         if (/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.)/.test(ip) || ip === '::1' || /^f[cd]/i.test(ip))
             return '';
@@ -1088,6 +1177,7 @@ let AuthService = class AuthService {
         user_schema_1.UserRole.HOST,
         user_schema_1.UserRole.LANDLORD,
         user_schema_1.UserRole.AGENT,
+        user_schema_1.UserRole.STUDENT,
     ];
     async getGoogleOnboardingStatus(userId) {
         const user = await this.userModel.findById(userId);
@@ -1151,7 +1241,7 @@ let AuthService = class AuthService {
         user.phoneVerified = false;
         user.onboardingStatus = user_schema_1.OnboardingStatus.PHONE_PROVIDED;
         await user.save();
-        this.logger.log(`Onboarding phone set for user ${userId}: ${formattedPhone}`);
+        this.logger.log(`Onboarding phone set for user ${userId}`);
         return {
             onboardingStatus: user.onboardingStatus,
             phoneNumber: formattedPhone,
@@ -1194,6 +1284,7 @@ exports.AuthService = AuthService = AuthService_1 = __decorate([
         sms_service_1.SmsService,
         email_service_1.EmailService,
         jwt_1.JwtService,
-        config_1.ConfigService])
+        config_1.ConfigService,
+        apple_auth_1.AppleAuth])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

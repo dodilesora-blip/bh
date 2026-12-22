@@ -57,7 +57,9 @@ class CreateBookingDto {
     guests;
     currency;
     guestNote;
+    promoCode;
     roomId;
+    withBreakfast;
 }
 exports.CreateBookingDto = CreateBookingDto;
 __decorate([
@@ -104,6 +106,13 @@ __decorate([
     __metadata("design:type", String)
 ], CreateBookingDto.prototype, "guestNote", void 0);
 __decorate([
+    (0, swagger_1.ApiPropertyOptional)({ example: 'WELCOME10', description: 'A promo code from the host' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(2, 20),
+    __metadata("design:type", String)
+], CreateBookingDto.prototype, "promoCode", void 0);
+__decorate([
     (0, swagger_1.ApiPropertyOptional)({
         example: '507f1f77bcf86cd799439022',
         description: 'Specific room ID — required for hotels, hostels, motels with multiple rooms',
@@ -113,6 +122,12 @@ __decorate([
     (0, class_validator_1.Length)(24, 24, { message: 'roomId must be a valid 24-character ObjectId' }),
     __metadata("design:type", String)
 ], CreateBookingDto.prototype, "roomId", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ description: 'Hotels: the rate that includes breakfast (the room must offer it)' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], CreateBookingDto.prototype, "withBreakfast", void 0);
 class CancelBookingDto {
     reason;
 }

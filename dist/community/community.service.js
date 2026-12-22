@@ -18,6 +18,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const community_post_schema_1 = require("./schemas/community-post.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
+const regex_util_1 = require("../common/regex.util");
 function buildAuthorSnapshot(user) {
     const name = user.name;
     const parts = name.trim().split(' ');
@@ -105,9 +106,9 @@ let CommunityService = class CommunityService {
             query.tags = filters.tag;
         if (filters.search) {
             query.$or = [
-                { title: { $regex: filters.search, $options: 'i' } },
-                { excerpt: { $regex: filters.search, $options: 'i' } },
-                { tags: { $regex: filters.search, $options: 'i' } },
+                { title: { $regex: (0, regex_util_1.escapeRegex)(filters.search), $options: 'i' } },
+                { excerpt: { $regex: (0, regex_util_1.escapeRegex)(filters.search), $options: 'i' } },
+                { tags: { $regex: (0, regex_util_1.escapeRegex)(filters.search), $options: 'i' } },
             ];
         }
         const skip = (options.page - 1) * options.limit;

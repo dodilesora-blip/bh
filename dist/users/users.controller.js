@@ -14,6 +14,32 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UsersController = void 0;
 const class_validator_1 = require("class-validator");
+class AddPaymentNumberDto {
+    phone;
+    provider;
+    label;
+    makeDefault;
+}
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(9, 20),
+    __metadata("design:type", String)
+], AddPaymentNumberDto.prototype, "phone", void 0);
+__decorate([
+    (0, class_validator_1.IsIn)(['MTN', 'ORANGE']),
+    __metadata("design:type", String)
+], AddPaymentNumberDto.prototype, "provider", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(0, 40),
+    __metadata("design:type", String)
+], AddPaymentNumberDto.prototype, "label", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], AddPaymentNumberDto.prototype, "makeDefault", void 0);
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const users_service_1 = require("./users.service");
@@ -22,12 +48,15 @@ const user_schema_1 = require("./schemas/user.schema");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const roles_guard_2 = require("../auth/guards/roles.guard");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
+const team_areas_1 = require("../auth/team-areas");
 let NotificationPrefsDto = class NotificationPrefsDto {
     push;
     messages;
     bookings;
     reminders;
     reviews;
+    offers;
+    language;
 };
 __decorate([
     (0, class_validator_1.IsOptional)(),
@@ -54,6 +83,16 @@ __decorate([
     (0, class_validator_1.IsBoolean)(),
     __metadata("design:type", Boolean)
 ], NotificationPrefsDto.prototype, "reviews", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], NotificationPrefsDto.prototype, "offers", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['en', 'fr']),
+    __metadata("design:type", String)
+], NotificationPrefsDto.prototype, "language", void 0);
 NotificationPrefsDto = __decorate([
     (0, swagger_1.ApiTags)('Users'),
     (0, swagger_1.ApiBearerAuth)('JWT-auth')
@@ -87,6 +126,18 @@ let UsersController = class UsersController {
     async removeFromFavorites(req, propertyId) {
         return this.usersService.removeFromFavorites(req.user.id, propertyId);
     }
+    listPaymentNumbers(req) {
+        return this.usersService.listPaymentNumbers(req.user.id);
+    }
+    addPaymentNumber(req, dto) {
+        return this.usersService.addPaymentNumber(req.user.id, dto);
+    }
+    setDefaultPaymentNumber(req, numberId) {
+        return this.usersService.setDefaultPaymentNumber(req.user.id, numberId);
+    }
+    removePaymentNumber(req, numberId) {
+        return this.usersService.removePaymentNumber(req.user.id, numberId);
+    }
     async recordRecentlyViewed(req, propertyId) {
         await this.usersService.addToRecentlyViewed(req.user.id, propertyId);
         return { ok: true };
@@ -104,11 +155,21 @@ let UsersController = class UsersController {
         return this.usersService.updatePreferences(req.user.id, preferences);
     }
     async uploadProfilePicture(req) {
-        const data = await req.file();
+        const data = await req.file({ limits: { fileSize: 10 * 1024 * 1024 } });
         if (!data) {
             throw new common_1.BadRequestException('No file uploaded');
         }
-        const buffer = await data.toBuffer();
+        if (!/^image\//.test(String(data.mimetype || '').toLowerCase())) {
+            data.file.resume();
+            throw new common_1.BadRequestException('Upload a photo (JPG, PNG, WEBP or HEIC)');
+        }
+        let buffer;
+        try {
+            buffer = await data.toBuffer();
+        }
+        catch {
+            throw new common_1.BadRequestException('The photo can be up to 10 MB');
+        }
         const file = {
             buffer,
             mimetype: data.mimetype,
@@ -137,7 +198,7 @@ let UsersController = class UsersController {
         return this.usersService.getMyHostVerification(req.user.id);
     }
     async uploadGovernmentId(req) {
-        const data = await req.file();
+        const data = await req.file({ limits: { fileSize: 15 * 1024 * 1024 } });
         if (!data)
             throw new common_1.BadRequestException('No file uploaded');
         if (!users_service_1.GOVERNMENT_ID_MIME_TYPES.includes(String(data.mimetype).toLowerCase())) {
@@ -333,6 +394,41 @@ __decorate([
     __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", Promise)
 ], UsersController.prototype, "removeFromFavorites", null);
+__decorate([
+    (0, common_1.Get)('me/payment-numbers'),
+    (0, swagger_1.ApiOperation)({ summary: 'My saved Mobile Money numbers' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], UsersController.prototype, "listPaymentNumbers", null);
+__decorate([
+    (0, common_1.Post)('me/payment-numbers'),
+    (0, swagger_1.ApiOperation)({ summary: 'Save a Mobile Money number to pay with (up to 5)' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, AddPaymentNumberDto]),
+    __metadata("design:returntype", void 0)
+], UsersController.prototype, "addPaymentNumber", null);
+__decorate([
+    (0, common_1.Patch)('me/payment-numbers/:numberId/default'),
+    (0, swagger_1.ApiOperation)({ summary: 'Make a saved number the default' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('numberId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], UsersController.prototype, "setDefaultPaymentNumber", null);
+__decorate([
+    (0, common_1.Delete)('me/payment-numbers/:numberId'),
+    (0, swagger_1.ApiOperation)({ summary: 'Remove a saved number' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('numberId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:returntype", void 0)
+], UsersController.prototype, "removePaymentNumber", null);
 __decorate([
     (0, common_1.Post)('me/recently-viewed/:propertyId'),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
@@ -537,6 +633,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)(),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('users'),
     (0, swagger_1.ApiOperation)({ summary: 'Get all users with pagination (Admin only)' }),
     (0, swagger_1.ApiQuery)({ name: 'page', required: false, type: Number, description: 'Page number' }),
     (0, swagger_1.ApiQuery)({ name: 'limit', required: false, type: Number, description: 'Items per page' }),
@@ -556,6 +653,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('stats'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('users'),
     (0, swagger_1.ApiOperation)({ summary: 'Get user statistics (Admin only)' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'User statistics' }),
     __metadata("design:type", Function),
@@ -679,6 +777,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('hosts/verifications/pending'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('verification'),
     (0, swagger_1.ApiOperation)({ summary: 'Hosts waiting for an ID review, oldest first (Admin only)' }),
     (0, swagger_1.ApiQuery)({ name: 'page', required: false, type: Number }),
     (0, swagger_1.ApiQuery)({ name: 'limit', required: false, type: Number }),
@@ -736,6 +835,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('hosts/:id/government-id'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('verification'),
     (0, swagger_1.ApiOperation)({ summary: 'Signed link to view a host ID document (Admin only)' }),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -745,6 +845,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('hosts/:id/verify'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('verification'),
     (0, swagger_1.ApiOperation)({ summary: 'Approve or reject a host identity verification (Admin only)' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Verification decision applied' }),
     __param(0, (0, common_1.Param)('id')),
@@ -788,6 +889,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)(':id/full'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('users'),
     (0, swagger_1.ApiOperation)({ summary: 'Get full user profile by ID (Admin only)' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Full user profile' }),
     __param(0, (0, common_1.Param)('id')),

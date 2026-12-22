@@ -25,7 +25,9 @@ const user_schema_1 = require("../users/schemas/user.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const notifications_service_1 = require("../notifications/notifications.service");
 const notification_schema_1 = require("../notifications/schemas/notification.schema");
+const ambassador_referrals_service_1 = require("../student-profiles/ambassador-referrals.service");
 const split_payments_service_1 = require("../split-payments/split-payments.service");
+const private_files_1 = require("../common/private-files");
 let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
     leaseModel;
     userModel;
@@ -33,6 +35,7 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
     configService;
     notificationsService;
     splitPaymentsService;
+    ambassadorReferrals;
     logger = new common_1.Logger(DigitalLeaseService_1.name);
     STANDARD_CLAUSES = [
         {
@@ -60,13 +63,14 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
             body: 'Any disputes arising from this lease shall first be submitted to HoroHouse mediation before escalation to legal proceedings.',
         },
     ];
-    constructor(leaseModel, userModel, propertyModel, configService, notificationsService, splitPaymentsService) {
+    constructor(leaseModel, userModel, propertyModel, configService, notificationsService, splitPaymentsService, ambassadorReferrals) {
         this.leaseModel = leaseModel;
         this.userModel = userModel;
         this.propertyModel = propertyModel;
         this.configService = configService;
         this.notificationsService = notificationsService;
         this.splitPaymentsService = splitPaymentsService;
+        this.ambassadorReferrals = ambassadorReferrals;
         cloudinary_1.v2.config({
             cloud_name: this.configService.get('CLOUDINARY_CLOUD_NAME'),
             api_key: this.configService.get('CLOUDINARY_API_KEY'),
@@ -117,6 +121,15 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
         });
         await lease.save();
         this.logger.log(`✅ Lease draft created: ${lease._id} for property ${dto.propertyId}`);
+        return lease;
+    }
+    async findByIdFor(leaseId, userId, role) {
+        const lease = await this.findById(leaseId);
+        const idOf = (v) => String(v?._id ?? v ?? '');
+        const onIt = idOf(lease.landlordUserId) === userId
+            || (lease.tenants ?? []).some((t) => idOf(t.tenantUserId) === userId);
+        if (!onIt && role !== user_schema_1.UserRole.ADMIN)
+            throw new common_1.NotFoundException('Lease not found');
         return lease;
     }
     async findById(leaseId) {
@@ -247,7 +260,7 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
         const uploadedUrls = await Promise.all(files.map((file, idx) => new Promise((resolve, reject) => {
             const stream = cloudinary_1.v2.uploader.upload_stream({
                 folder: `horohouse/leases/${leaseId}/condition`,
-                resource_type: 'image',
+                ...private_files_1.PRIVATE_IMAGE,
                 transformation: [{ quality: 75, fetch_format: 'auto' }],
             }, (error, result) => {
                 if (error)
@@ -290,6 +303,7 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
             type: notification_schema_1.NotificationType.SYSTEM,
             title: 'Lease terminated',
             message: `The lease for your property has been terminated. Reason: ${dto.reason}`,
+            fr: { title: 'Bail résilié', message: `Le bail de votre logement a été résilié. Motif : ${dto.reason}` },
             metadata: { leaseId },
         })));
         this.logger.log(`Lease ${leaseId} terminated by ${requestingUserId}. Reason: ${dto.reason}`);
@@ -307,6 +321,9 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
         }
     }
     async onLeaseActivated(lease) {
+        await this.ambassadorReferrals
+            ?.rewardTenants(String(lease._id), lease.tenants.map((t) => t.tenantUserId.toString()))
+            .catch((err) => this.logger.error(`Ambassador rewards for lease ${lease._id} failed: ${err?.message}`));
         const allPartyIds = [
             lease.landlordUserId.toString(),
             ...lease.tenants.map((t) => t.tenantUserId.toString()),
@@ -316,6 +333,7 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
             type: notification_schema_1.NotificationType.SYSTEM,
             title: 'Lease activated!',
             message: 'All parties have signed. Your lease is now active.',
+            fr: { title: 'Bail activé !', message: 'Toutes les parties ont signé. Votre bail est maintenant actif.' },
             metadata: { leaseId: lease._id.toString() },
         })));
         const cycleStart = lease.leaseStart;
@@ -351,7 +369,7 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
         return new Promise((resolve, reject) => {
             const stream = cloudinary_1.v2.uploader.upload_stream({
                 folder: `horohouse/leases/${leaseId}/signatures`,
-                resource_type: 'image',
+                ...private_files_1.PRIVATE_IMAGE,
                 public_id: `sig_${userId}_${Date.now()}`,
                 transformation: [{ quality: 90 }],
             }, (error, result) => {
@@ -369,6 +387,7 @@ let DigitalLeaseService = DigitalLeaseService_1 = class DigitalLeaseService {
             type: notification_schema_1.NotificationType.SYSTEM,
             title: 'Lease ready for your signature',
             message: 'Your landlord has signed the lease. Please review and sign to activate it.',
+            fr: { title: 'Bail prêt à signer', message: 'Votre propriétaire a signé le bail. Relisez-le et signez-le pour l’activer.' },
             metadata: {
                 leaseId: lease._id.toString(),
                 action: 'sign_lease',
@@ -400,11 +419,13 @@ exports.DigitalLeaseService = DigitalLeaseService = DigitalLeaseService_1 = __de
     __param(0, (0, mongoose_1.InjectModel)(digital_lease_schema_1.DigitalLease.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(2, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
+    __param(6, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         config_1.ConfigService,
         notifications_service_1.NotificationsService,
-        split_payments_service_1.SplitPaymentsService])
+        split_payments_service_1.SplitPaymentsService,
+        ambassador_referrals_service_1.AmbassadorReferralsService])
 ], DigitalLeaseService);
 //# sourceMappingURL=digital-lease.service.js.map

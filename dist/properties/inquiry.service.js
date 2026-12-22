@@ -59,6 +59,17 @@ let InquiryService = InquiryService_1 = class InquiryService {
                 return String(rawAgent);
             }
         })();
+        if (agentId && agentId === String(user._id)) {
+            throw new common_1.BadRequestException('This is your own listing.');
+        }
+        const open = await this.inquiryModel.findOne({
+            userId: user._id,
+            propertyId: new mongoose_2.Types.ObjectId(createInquiryDto.propertyId),
+            status: inquiry_schema_1.InquiryStatus.PENDING,
+            createdAt: { $gte: new Date(Date.now() - 7 * 86_400_000) },
+        });
+        if (open)
+            return open.populate('propertyId userId agentId');
         const inquiry = new this.inquiryModel({
             ...createInquiryDto,
             propertyId: new mongoose_2.Types.ObjectId(createInquiryDto.propertyId),
@@ -87,24 +98,25 @@ let InquiryService = InquiryService_1 = class InquiryService {
         }
         return savedInquiry.populate('propertyId userId agentId');
     }
+    scopeFor(user, filters) {
+        const me = new mongoose_2.Types.ObjectId(String(user._id));
+        if (user.role === user_schema_1.UserRole.ADMIN) {
+            return {
+                ...(filters.agentId ? { agentId: new mongoose_2.Types.ObjectId(filters.agentId) } : {}),
+                ...(filters.userId ? { userId: new mongoose_2.Types.ObjectId(filters.userId) } : {}),
+            };
+        }
+        if (filters.userId && String(filters.userId) === String(me))
+            return { userId: me };
+        const receives = [user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.HOST].includes(user.role);
+        return receives ? { agentId: me } : { userId: me };
+    }
     async findAll(filters = {}, options = {}, user) {
         const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc' } = options;
         const skip = (page - 1) * limit;
-        let query = {};
-        if (user.role === user_schema_1.UserRole.AGENT || user.role === user_schema_1.UserRole.LANDLORD) {
-            query.agentId = user._id;
-        }
-        else if (user.role === user_schema_1.UserRole.REGISTERED_USER) {
-            query.userId = user._id;
-        }
+        const query = this.scopeFor(user, filters);
         if (filters.propertyId) {
             query.propertyId = new mongoose_2.Types.ObjectId(filters.propertyId);
-        }
-        if (filters.agentId) {
-            query.agentId = new mongoose_2.Types.ObjectId(filters.agentId);
-        }
-        if (filters.userId) {
-            query.userId = new mongoose_2.Types.ObjectId(filters.userId);
         }
         if (filters.status) {
             query.status = filters.status;
@@ -249,13 +261,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
             .exec();
     }
     async getInquiryStats(user) {
-        let matchQuery = {};
-        if (user.role === user_schema_1.UserRole.AGENT || user.role === user_schema_1.UserRole.LANDLORD) {
-            matchQuery.agentId = user._id;
-        }
-        else if (user.role === user_schema_1.UserRole.REGISTERED_USER) {
-            matchQuery.userId = user._id;
-        }
+        const matchQuery = this.scopeFor(user, {});
         const stats = await this.inquiryModel.aggregate([
             { $match: matchQuery },
             {

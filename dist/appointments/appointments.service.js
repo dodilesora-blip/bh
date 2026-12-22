@@ -19,6 +19,7 @@ const mongoose_2 = require("mongoose");
 const appointment_schema_1 = require("./schemas/appointment.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
+const regex_util_1 = require("../common/regex.util");
 let AppointmentsService = class AppointmentsService {
     appointmentModel;
     propertyModel;
@@ -52,48 +53,6 @@ let AppointmentsService = class AppointmentsService {
             agentId: agent._id,
             propertyId: dto.propertyId ? new mongoose_2.Types.ObjectId(dto.propertyId) : undefined,
             clientId: dto.clientId ? new mongoose_2.Types.ObjectId(dto.clientId) : undefined,
-        });
-        return created.save();
-    }
-    async scheduleTour(dto, user) {
-        const [hours, minutes] = dto.viewingTime.split(':').map(Number);
-        const startDate = new Date(dto.viewingDate);
-        startDate.setHours(hours, minutes, 0, 0);
-        const duration = 60;
-        const endDate = new Date(startDate.getTime() + duration * 60_000);
-        if (dto.agentId) {
-            const conflict = await this.appointmentModel.findOne({
-                agentId: new mongoose_2.Types.ObjectId(dto.agentId),
-                status: { $in: [appointment_schema_1.AppointmentStatus.SCHEDULED, appointment_schema_1.AppointmentStatus.RESCHEDULED] },
-                $and: [
-                    { date: { $lt: endDate } },
-                    {
-                        $expr: {
-                            $gt: [
-                                { $add: ['$date', { $multiply: [{ $ifNull: ['$duration', 60] }, 60_000] }] },
-                                startDate,
-                            ],
-                        },
-                    },
-                ],
-            });
-            if (conflict) {
-                throw new common_1.BadRequestException('The selected time slot is no longer available. Please choose another time.');
-            }
-        }
-        const created = new this.appointmentModel({
-            title: `Property Tour: ${dto.name}`,
-            propertyId: new mongoose_2.Types.ObjectId(dto.propertyId),
-            agentId: dto.agentId ? new mongoose_2.Types.ObjectId(dto.agentId) : user._id,
-            clientId: user._id,
-            clientName: dto.name,
-            clientEmail: dto.email,
-            clientPhone: dto.phone,
-            type: dto.tourType,
-            description: dto.message || undefined,
-            date: startDate,
-            duration,
-            status: appointment_schema_1.AppointmentStatus.SCHEDULED,
         });
         return created.save();
     }
@@ -139,10 +98,10 @@ let AppointmentsService = class AppointmentsService {
         if (search) {
             conditions.push({
                 $or: [
-                    { title: { $regex: search, $options: 'i' } },
-                    { clientName: { $regex: search, $options: 'i' } },
-                    { property: { $regex: search, $options: 'i' } },
-                    { clientEmail: { $regex: search, $options: 'i' } },
+                    { title: { $regex: (0, regex_util_1.escapeRegex)(search), $options: 'i' } },
+                    { clientName: { $regex: (0, regex_util_1.escapeRegex)(search), $options: 'i' } },
+                    { property: { $regex: (0, regex_util_1.escapeRegex)(search), $options: 'i' } },
+                    { clientEmail: { $regex: (0, regex_util_1.escapeRegex)(search), $options: 'i' } },
                 ]
             });
         }

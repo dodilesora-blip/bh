@@ -48,6 +48,7 @@ let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(pas
                 phoneNumber: user.phoneNumber,
                 name: user.name,
                 role: user.role,
+                staffPermissions: Array.isArray(user.staffPermissions) ? user.staffPermissions : [],
                 emailVerified: user.emailVerified,
                 phoneVerified: user.phoneVerified,
                 profilePicture: user.profilePicture,
@@ -59,6 +60,7 @@ let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(pas
                 licenseNumber: user.licenseNumber,
                 agency: user.agency,
                 googleId: user.googleId,
+                appleId: user.appleId,
                 hasPassword: !!user.password,
             };
         }

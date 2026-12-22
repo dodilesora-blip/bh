@@ -21,6 +21,7 @@ const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
 const admin_review_service_1 = require("./admin-review.service");
+const team_areas_1 = require("../auth/team-areas");
 class RefundDto {
     amount;
     note;
@@ -72,6 +73,7 @@ let AdminReviewController = class AdminReviewController {
         return this.review.list(state === 'resolved' ? 'resolved' : 'open', Number(limit) || 50);
     }
     refund(source, id, dto, req) {
+        (0, team_areas_1.assertCanRefund)(req.user, dto.amount);
         return this.review.refund(source, id, req.user, dto.amount, dto.note);
     }
     resolve(source, id, dto, req) {
@@ -97,6 +99,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], AdminReviewController.prototype, "payments", null);
 __decorate([
+    (0, team_areas_1.Area)('finance_view', 'finance_refunds'),
     (0, common_1.Post)('payments/:source/:id/refund'),
     (0, swagger_1.ApiOperation)({ summary: 'Refund the guest through CamerPay (once only) (Admin)' }),
     __param(0, (0, common_1.Param)('source')),
@@ -108,6 +111,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], AdminReviewController.prototype, "refund", null);
 __decorate([
+    (0, team_areas_1.Area)('finance_view', 'finance_refunds'),
     (0, common_1.Post)('payments/:source/:id/resolve'),
     (0, swagger_1.ApiOperation)({ summary: 'Close by hand: refunded outside the app, or no refund needed (Admin)' }),
     __param(0, (0, common_1.Param)('source')),
@@ -124,6 +128,7 @@ exports.AdminReviewController = AdminReviewController = __decorate([
     (0, common_1.Controller)('admin/review'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     __metadata("design:paramtypes", [admin_review_service_1.AdminReviewService])
 ], AdminReviewController);
 //# sourceMappingURL=admin-review.controller.js.map

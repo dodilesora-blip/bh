@@ -1,5 +1,8 @@
-import { OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets';
+import { OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { OnModuleDestroy } from '@nestjs/common';
+import { Model } from 'mongoose';
+import { UserDocument } from '../users/schemas/user.schema';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Notification } from './schemas/notification.schema';
@@ -10,14 +13,18 @@ interface AuthenticatedSocket extends Socket {
         role?: string;
     };
 }
-export declare class NotificationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export declare class NotificationsGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy {
     private jwtService;
     private configService;
+    private userModel;
     server: Server;
     private readonly logger;
     private userSockets;
     private socketToUser;
-    constructor(jwtService: JwtService, configService: ConfigService);
+    private sessionSweep?;
+    constructor(jwtService: JwtService, configService: ConfigService, userModel: Model<UserDocument>);
+    afterInit(): void;
+    onModuleDestroy(): void;
     handleConnection(client: AuthenticatedSocket): Promise<void>;
     handleDisconnect(client: AuthenticatedSocket): void;
     sendNotificationToUser(userId: any, notification: Notification | any): void;

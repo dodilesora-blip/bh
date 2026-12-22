@@ -18,6 +18,7 @@ var PropertyType;
     PropertyType["HOUSE"] = "house";
     PropertyType["VILLA"] = "villa";
     PropertyType["STUDIO"] = "studio";
+    PropertyType["ROOM"] = "room";
     PropertyType["DUPLEX"] = "duplex";
     PropertyType["BUNGALOW"] = "bungalow";
     PropertyType["PENTHOUSE"] = "penthouse";
@@ -33,6 +34,7 @@ var PropertyType;
     PropertyType["HOSTEL"] = "hostel";
     PropertyType["RESORT"] = "resort";
     PropertyType["SERVICED_APARTMENT"] = "serviced_apartment";
+    PropertyType["EVENT_HALL"] = "event_hall";
 })(PropertyType || (exports.PropertyType = PropertyType = {}));
 var PropertyStatus;
 (function (PropertyStatus) {
@@ -53,12 +55,14 @@ var ListingType;
     ListingType["SALE"] = "sale";
     ListingType["RENT"] = "rent";
     ListingType["SHORT_TERM"] = "short_term";
+    ListingType["EVENT_HALL"] = "event_hall";
 })(ListingType || (exports.ListingType = ListingType = {}));
 var PricingUnit;
 (function (PricingUnit) {
     PricingUnit["NIGHTLY"] = "nightly";
     PricingUnit["WEEKLY"] = "weekly";
     PricingUnit["MONTHLY"] = "monthly";
+    PricingUnit["DAILY"] = "daily";
 })(PricingUnit || (exports.PricingUnit = PricingUnit = {}));
 var CancellationPolicy;
 (function (CancellationPolicy) {
@@ -159,6 +163,7 @@ let Property = class Property {
     bookingWindowDays;
     isStudentFriendly;
     studentDetails;
+    eventHall;
     ownerId;
     agentId;
     area;
@@ -182,9 +187,13 @@ let Property = class Property {
     availability;
     approvalStatus;
     rejectionReason;
+    publishedBy;
+    awaitingHostConfirmation;
+    hostConfirmedAt;
     isVerified;
     isFeatured;
     isActive;
+    nearbyPlaces;
     averageRating;
     reviewCount;
     stayRatingBreakdown;
@@ -452,6 +461,10 @@ __decorate([
     __metadata("design:type", Object)
 ], Property.prototype, "studentDetails", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: Object, default: null }),
+    __metadata("design:type", Object)
+], Property.prototype, "eventHall", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true }),
     __metadata("design:type", mongoose_2.Types.ObjectId)
 ], Property.prototype, "ownerId", void 0);
@@ -544,6 +557,18 @@ __decorate([
     __metadata("design:type", String)
 ], Property.prototype, "rejectionReason", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', default: null }),
+    __metadata("design:type", Object)
+], Property.prototype, "publishedBy", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: false }),
+    __metadata("design:type", Boolean)
+], Property.prototype, "awaitingHostConfirmation", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date, default: null }),
+    __metadata("design:type", Object)
+], Property.prototype, "hostConfirmedAt", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: false }),
     __metadata("design:type", Boolean)
 ], Property.prototype, "isVerified", void 0);
@@ -555,6 +580,10 @@ __decorate([
     (0, mongoose_1.Prop)({ default: false }),
     __metadata("design:type", Boolean)
 ], Property.prototype, "isActive", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Object, select: false }),
+    __metadata("design:type", Object)
+], Property.prototype, "nearbyPlaces", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: 0 }),
     __metadata("design:type", Number)

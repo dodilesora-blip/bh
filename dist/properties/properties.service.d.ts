@@ -1,11 +1,16 @@
 import { OnModuleInit } from '@nestjs/common';
+import { HostPlansService } from '../host-plans/host-plans.service';
+import { HostInsightsService } from '../host-plans/host-insights.service';
 import { Model, Types } from 'mongoose';
 import { WatermarkService } from '../watermark/watermark.service';
+import { CoHostsService } from '../co-hosts/co-hosts.service';
 import { Property, PropertyDocument, PropertyType, ApprovalStatus, ListingType, PricingUnit, CancellationPolicy } from './schemas/property.schema';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { HistoryService } from '../history/history.service';
 import { UserInteractionsService } from '../user-interactions/user-interactions.service';
 import { BlockDatesDto, UnblockDatesDto, CreatePropertyDto, UpdatePropertyDto, UpdateCalendarSettingsDto, SetCalendarPricesDto, AddExternalCalendarDto } from './dto/property.dto';
+import { NearbyService, NearbyPlace } from '../geocoding/nearby.service';
+import { NotificationsService } from '../notifications/notifications.service';
 export interface PropertySearchFilters {
     minPrice?: number;
     maxPrice?: number;
@@ -34,6 +39,7 @@ export interface PropertySearchFilters {
     pricingUnit?: PricingUnit;
     checkIn?: Date;
     checkOut?: Date;
+    flexDays?: number;
     minArea?: number;
     maxArea?: number;
     furnished?: boolean;
@@ -48,19 +54,36 @@ export interface PropertySearchOptions {
     sortOrder?: 'asc' | 'desc';
     includeInactive?: boolean;
 }
+export interface ListingKindFilter {
+    listingType?: string;
+    propertyType?: string;
+    isStudentFriendly?: boolean;
+}
+export declare function listingKindQuery(kind: ListingKindFilter): Record<string, unknown>;
 export declare class PropertiesService implements OnModuleInit {
     private propertyModel;
     private userModel;
     private historyService;
     private userInteractionsService;
     private watermarkService;
+    private coHosts;
+    private readonly hostPlans?;
+    private readonly hostInsights?;
+    private readonly nearby?;
+    private readonly notifications?;
     private readonly logger;
     private readonly cache;
     private readonly CACHE_TTL_MS;
     private readonly POPULAR_CITIES_TTL_MS;
     private readonly FEATURED_TTL_MS;
-    constructor(propertyModel: Model<PropertyDocument>, userModel: Model<UserDocument>, historyService: HistoryService, userInteractionsService: UserInteractionsService, watermarkService: WatermarkService);
+    constructor(propertyModel: Model<PropertyDocument>, userModel: Model<UserDocument>, historyService: HistoryService, userInteractionsService: UserInteractionsService, watermarkService: WatermarkService, coHosts: CoHostsService, hostPlans?: HostPlansService | undefined, hostInsights?: HostInsightsService | undefined, nearby?: NearbyService | undefined, notifications?: NotificationsService | undefined);
+    private notifyReviewDecision;
+    getNearby(id: string): Promise<{
+        radius: number;
+        places: NearbyPlace[];
+    }>;
     onModuleInit(): Promise<void>;
+    private hideSaleListings;
     private ensureIndexes;
     private cacheGet;
     private cacheSet;
@@ -72,7 +95,8 @@ export declare class PropertiesService implements OnModuleInit {
         page: number;
         totalPages: number;
     }>;
-    findNearby(latitude: number, longitude: number, radiusKm?: number, limit?: number, user?: User): Promise<Property[]>;
+    findNearby(latitude: number, longitude: number, radiusKm?: number, limit?: number, user?: User, kind?: ListingKindFilter): Promise<Property[]>;
+    findBySlug(slug: string, user?: User): Promise<Property>;
     findOne(id: string, user?: User): Promise<Property>;
     update(id: string, updatePropertyDto: UpdatePropertyDto, user: User): Promise<Property>;
     getAllPropertiesAdmin(filters?: {
@@ -101,7 +125,7 @@ export declare class PropertiesService implements OnModuleInit {
         filename?: string;
     }[], user: User): Promise<Property>;
     deleteVideo(propertyId: string, videoPublicId: string, user: User): Promise<Property>;
-    getMostViewed(limit?: number): Promise<Property[]>;
+    getMostViewed(limit?: number, kind?: ListingKindFilter): Promise<Property[]>;
     getRecent(limit?: number): Promise<Property[]>;
     getFeatured(limit?: number): Promise<Property[]>;
     getPopularCities(limit?: number, listingType?: ListingType): Promise<Array<{
@@ -114,6 +138,10 @@ export declare class PropertiesService implements OnModuleInit {
         total: number;
         page: number;
         totalPages: number;
+    }>;
+    setAutoApproveForHost(userId: string, enabled: boolean): Promise<{
+        enabled: boolean;
+        updated: number;
     }>;
     getMyProperties(filters: PropertySearchFilters | undefined, options: PropertySearchOptions | undefined, userId: string): Promise<{
         properties: Property[];
@@ -146,6 +174,7 @@ export declare class PropertiesService implements OnModuleInit {
         pricingUnit?: PricingUnit;
         checkIn?: Date;
         checkOut?: Date;
+        flexDays?: number;
         latitude?: number;
         longitude?: number;
         radius?: number;
@@ -160,6 +189,8 @@ export declare class PropertiesService implements OnModuleInit {
         page: number;
         totalPages: number;
     }>;
+    private applyDateFilter;
+    private attachDateQuotes;
     private attachStayQuotes;
     blockDates(propertyId: string, dto: BlockDatesDto, user: User): Promise<Property>;
     unblockDates(propertyId: string, dto: UnblockDatesDto, user: User): Promise<Property>;
@@ -236,6 +267,7 @@ export declare class PropertiesService implements OnModuleInit {
     private fireAnalytics;
     private updateRecentlyViewed;
     private getBookedPropertyIds;
+    private getBookingsAcross;
     private notHostBlockedFilter;
     private assertListingLocation;
     private toMergeSet;
@@ -244,5 +276,7 @@ export declare class PropertiesService implements OnModuleInit {
     private generateSlug;
     private generateKeywords;
     validateShortTermFields(dto: any): void;
+    private assertCanManageCalendar;
+    assertCanManageById(propertyId: string, user: User): Promise<void>;
     private assertCanManage;
 }

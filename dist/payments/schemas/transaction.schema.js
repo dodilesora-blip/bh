@@ -39,6 +39,8 @@ var PaymentMethod;
     PaymentMethod["CARD"] = "card";
     PaymentMethod["BANK_TRANSFER"] = "bank_transfer";
     PaymentMethod["WALLET"] = "wallet";
+    PaymentMethod["APP_STORE"] = "app_store";
+    PaymentMethod["GOOGLE_PLAY"] = "google_play";
 })(PaymentMethod || (exports.PaymentMethod = PaymentMethod = {}));
 var Currency;
 (function (Currency) {
@@ -77,6 +79,7 @@ let Transaction = class Transaction {
     customerEmail;
     customerPhone;
     refundedAt;
+    refundedAmount;
     refundReason;
     refundTransactionId;
     failureReason;
@@ -180,6 +183,10 @@ __decorate([
     __metadata("design:type", Date)
 ], Transaction.prototype, "refundedAt", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ default: 0 }),
+    __metadata("design:type", Number)
+], Transaction.prototype, "refundedAmount", void 0);
+__decorate([
     (0, mongoose_1.Prop)(),
     __metadata("design:type", String)
 ], Transaction.prototype, "refundReason", void 0);
@@ -209,7 +216,6 @@ exports.Transaction = Transaction = __decorate([
 exports.TransactionSchema = mongoose_1.SchemaFactory.createForClass(Transaction);
 exports.TransactionSchema.index({ userId: 1, createdAt: -1 });
 exports.TransactionSchema.index({ status: 1, createdAt: -1 });
-exports.TransactionSchema.index({ flutterwaveTransactionId: 1 });
 exports.TransactionSchema.index({ flutterwaveReference: 1 });
 exports.TransactionSchema.index({ type: 1, status: 1 });
 exports.TransactionSchema.index({ createdAt: -1 });

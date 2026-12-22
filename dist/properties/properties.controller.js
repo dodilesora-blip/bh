@@ -15,6 +15,8 @@ var PropertiesController_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PropertiesController = void 0;
 const common_1 = require("@nestjs/common");
+const host_plans_service_1 = require("../host-plans/host-plans.service");
+const upload_util_1 = require("../common/upload.util");
 const swagger_1 = require("@nestjs/swagger");
 const properties_service_1 = require("./properties.service");
 const users_service_1 = require("../users/users.service");
@@ -23,6 +25,8 @@ const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
 const property_schema_1 = require("./schemas/property.schema");
+const flexible_dates_util_1 = require("./flexible-dates.util");
+const team_areas_1 = require("../auth/team-areas");
 class CreatePropertyRequestDto {
     title;
     price;
@@ -54,16 +58,20 @@ class UpdatePropertyRequestDto extends CreatePropertyRequestDto {
 let PropertiesController = PropertiesController_1 = class PropertiesController {
     propertiesService;
     usersService;
+    hostPlans;
     logger = new common_1.Logger(PropertiesController_1.name);
-    constructor(propertiesService, usersService) {
+    constructor(propertiesService, usersService, hostPlans) {
         this.propertiesService = propertiesService;
         this.usersService = usersService;
+        this.hostPlans = hostPlans;
     }
     userIdOf(user) {
         return String(user?._id ?? user?.id ?? '');
     }
     async create(createPropertyDto, req) {
         await this.usersService.assertHostCanPublish(this.userIdOf(req.user));
+        if (req.user?.role === user_schema_1.UserRole.HOST)
+            await this.hostPlans.assertCanAddListing(this.userIdOf(req.user));
         return this.propertiesService.create(createPropertyDto, req.user);
     }
     async findAll(query, req) {
@@ -87,6 +95,7 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
             pricingUnit: query.pricingUnit,
             checkIn: query.checkIn ? new Date(query.checkIn) : undefined,
             checkOut: query.checkOut ? new Date(query.checkOut) : undefined,
+            flexDays: (0, flexible_dates_util_1.parseFlexDays)(query.flexDays),
             minArea: query.minArea ? parseFloat(query.minArea) : undefined,
             maxArea: query.maxArea ? parseFloat(query.maxArea) : undefined,
             furnished: query.furnished !== undefined ? query.furnished === 'true' : undefined,
@@ -110,7 +119,7 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         };
         return this.propertiesService.findAll(filters, options, req.user);
     }
-    async findNearby(latitude, longitude, req, radius, limit) {
+    async findNearby(latitude, longitude, req, radius, limit, listingType, propertyType, isStudentFriendly) {
         const lat = parseFloat(latitude);
         const lng = parseFloat(longitude);
         const radiusKm = radius ? parseFloat(radius) : 5;
@@ -118,7 +127,9 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         if (isNaN(lat) || isNaN(lng)) {
             throw new common_1.BadRequestException('Valid latitude and longitude are required');
         }
-        return this.propertiesService.findNearby(lat, lng, radiusKm, maxResults, req?.user);
+        return this.propertiesService.findNearby(lat, lng, radiusKm, maxResults, req?.user, {
+            listingType, propertyType, isStudentFriendly: isStudentFriendly === 'true',
+        });
     }
     async searchByText(query, req) {
         if (!query.q) {
@@ -136,9 +147,11 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         };
         return this.propertiesService.searchByText(query.q, filters, options, req.user);
     }
-    async getMostViewed(limit) {
+    async getMostViewed(limit, listingType, propertyType, isStudentFriendly) {
         const maxResults = limit ? parseInt(limit) : 10;
-        return this.propertiesService.getMostViewed(maxResults);
+        return this.propertiesService.getMostViewed(maxResults, {
+            listingType, propertyType, isStudentFriendly: isStudentFriendly === 'true',
+        });
     }
     async getRecent(limit) {
         const maxResults = limit ? parseInt(limit) : 10;
@@ -192,6 +205,7 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
             radius: query.radius ? parseFloat(query.radius) : undefined,
             checkIn: query.checkIn ? new Date(query.checkIn) : undefined,
             checkOut: query.checkOut ? new Date(query.checkOut) : undefined,
+            flexDays: (0, flexible_dates_util_1.parseFlexDays)(query.flexDays),
         };
         const options = {
             page: query.page ? parseInt(query.page) : 1,
@@ -203,6 +217,9 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
     }
     async getShortTermById(id) {
         return this.propertiesService.getShortTermById(id);
+    }
+    async getNearby(id) {
+        return this.propertiesService.getNearby(id);
     }
     async getBlockedDates(id) {
         return this.propertiesService.getBlockedDates(id);
@@ -241,6 +258,9 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         if (body?.propertyId) {
             this.propertiesService.trackTourView(body.propertyId).catch(() => { });
         }
+    }
+    async findBySlug(slug, req) {
+        return this.propertiesService.findBySlug(slug, req.user);
     }
     async findOne(id, req) {
         return this.propertiesService.findOne(id, req.user);
@@ -284,6 +304,11 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         this.logger.debug(`Fetching properties for user ${userId}`);
         return this.propertiesService.getMyProperties(filters, options, userId);
     }
+    async setMyAutoApprove(body, req) {
+        if (typeof body?.enabled !== 'boolean')
+            throw new common_1.BadRequestException('enabled must be true or false');
+        return this.propertiesService.setAutoApproveForHost(this.userIdOf(req.user), body.enabled);
+    }
     async toggleFeatured(id, body, req) {
         return this.propertiesService.update(id, { isFeatured: body.isFeatured }, req.user);
     }
@@ -314,17 +339,8 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         return this.propertiesService.getSimilarProperties(id, maxResults);
     }
     async uploadImages(id, req) {
-        const files = [];
-        const parts = req.parts();
-        for await (const part of parts) {
-            if (part.type === 'file') {
-                const chunks = [];
-                for await (const chunk of part.file) {
-                    chunks.push(Buffer.from(chunk));
-                }
-                files.push({ buffer: Buffer.concat(chunks) });
-            }
-        }
+        await this.propertiesService.assertCanManageById(id, req.user);
+        const files = await (0, upload_util_1.readUploads)(req, { kind: 'image', maxFiles: 20, maxFileMb: 15 });
         const property = await this.propertiesService.uploadImages(id, files, req.user);
         return { message: 'Images uploaded successfully', property };
     }
@@ -333,17 +349,8 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         return { message: 'Image deleted successfully', property };
     }
     async uploadVideos(id, req) {
-        const files = [];
-        const parts = req.parts();
-        for await (const part of parts) {
-            if (part.type === 'file') {
-                const chunks = [];
-                for await (const chunk of part.file) {
-                    chunks.push(Buffer.from(chunk));
-                }
-                files.push({ buffer: Buffer.concat(chunks) });
-            }
-        }
+        await this.propertiesService.assertCanManageById(id, req.user);
+        const files = await (0, upload_util_1.readUploads)(req, { kind: 'video', maxFiles: 3, maxFileMb: 100 });
         const property = await this.propertiesService.uploadVideos(id, files, req.user);
         return { message: 'Videos uploaded successfully', property };
     }
@@ -392,6 +399,7 @@ __decorate([
     (0, swagger_1.ApiQuery)({ name: 'pricingUnit', required: false, enum: property_schema_1.PricingUnit }),
     (0, swagger_1.ApiQuery)({ name: 'checkIn', required: false, type: String, description: 'ISO date — filters available properties' }),
     (0, swagger_1.ApiQuery)({ name: 'checkOut', required: false, type: String, description: 'ISO date — filters available properties' }),
+    (0, swagger_1.ApiQuery)({ name: 'flexDays', required: false, enum: [1, 2, 3, 7], description: 'Also match the same stay moved this many days either way' }),
     (0, swagger_1.ApiQuery)({ name: 'minArea', required: false, type: Number, description: 'Minimum area in m² (rent/sale)' }),
     (0, swagger_1.ApiQuery)({ name: 'maxArea', required: false, type: Number, description: 'Maximum area in m² (rent/sale)' }),
     (0, swagger_1.ApiQuery)({ name: 'furnished', required: false, type: Boolean, description: 'Filter furnished properties' }),
@@ -417,8 +425,11 @@ __decorate([
     __param(2, (0, common_1.Req)()),
     __param(3, (0, common_1.Query)('radius')),
     __param(4, (0, common_1.Query)('limit')),
+    __param(5, (0, common_1.Query)('listingType')),
+    __param(6, (0, common_1.Query)('propertyType')),
+    __param(7, (0, common_1.Query)('isStudentFriendly')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, Object, String, String]),
+    __metadata("design:paramtypes", [String, String, Object, String, String, String, String, String]),
     __metadata("design:returntype", Promise)
 ], PropertiesController.prototype, "findNearby", null);
 __decorate([
@@ -447,8 +458,11 @@ __decorate([
     (0, swagger_1.ApiQuery)({ name: 'limit', required: false, type: Number, description: 'Maximum results (default: 10)' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Most viewed properties' }),
     __param(0, (0, common_1.Query)('limit')),
+    __param(1, (0, common_1.Query)('listingType')),
+    __param(2, (0, common_1.Query)('propertyType')),
+    __param(3, (0, common_1.Query)('isStudentFriendly')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, String, String, String]),
     __metadata("design:returntype", Promise)
 ], PropertiesController.prototype, "getMostViewed", null);
 __decorate([
@@ -489,6 +503,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('admin/all'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('listings'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: Get all properties with any approval status' }),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiQuery)({ name: 'approvalStatus', required: false, enum: property_schema_1.ApprovalStatus }),
@@ -510,6 +525,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)(':id/approve'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('listings'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: Approve a property listing' }),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'Property ID' }),
@@ -523,6 +539,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)(':id/reject'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('listings'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: Reject a property listing' }),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'Property ID' }),
@@ -573,6 +590,16 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], PropertiesController.prototype, "getShortTermById", null);
+__decorate([
+    (0, common_1.Get)(':id/nearby'),
+    (0, roles_guard_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Churches, hospitals, restaurants, schools… near a listing (from OpenStreetMap)' }),
+    (0, swagger_1.ApiParam)({ name: 'id', description: 'Property ID' }),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], PropertiesController.prototype, "getNearby", null);
 __decorate([
     (0, common_1.Get)(':id/blocked-dates'),
     (0, roles_guard_1.Public)(),
@@ -721,6 +748,17 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], PropertiesController.prototype, "trackTourView", null);
 __decorate([
+    (0, common_1.Get)('slug/:slug'),
+    (0, roles_guard_1.Public)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Get property by its URL slug' }),
+    (0, swagger_1.ApiParam)({ name: 'slug', description: 'Property slug' }),
+    __param(0, (0, common_1.Param)('slug')),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], PropertiesController.prototype, "findBySlug", null);
+__decorate([
     (0, common_1.Get)(':id'),
     (0, roles_guard_1.Public)(),
     (0, swagger_1.ApiOperation)({ summary: 'Get property by ID' }),
@@ -785,8 +823,21 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], PropertiesController.prototype, "getMyProperties", null);
 __decorate([
+    (0, common_1.Patch)('my/auto-approve'),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, swagger_1.ApiOperation)({ summary: 'Turn auto-approve (Instant Book) on or off for all my short-stay listings' }),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, swagger_1.ApiResponse)({ status: 200, description: '{ enabled, updated }' }),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], PropertiesController.prototype, "setMyAutoApprove", null);
+__decorate([
     (0, common_1.Patch)(':id/feature'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('listings'),
     (0, swagger_1.ApiOperation)({ summary: 'Toggle property featured status (Admin only)' }),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'Property ID' }),
@@ -801,6 +852,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)(':id/verify'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('listings'),
     (0, swagger_1.ApiOperation)({ summary: 'Toggle property verification status (Admin only)' }),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'Property ID' }),
@@ -828,7 +880,7 @@ __decorate([
 ], PropertiesController.prototype, "toggleActive", null);
 __decorate([
     (0, common_1.Get)('my/favorites'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.STUDENT, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({ summary: 'Get current user\'s favorite properties' }),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiQuery)({ name: 'page', required: false, type: Number }),
@@ -908,6 +960,7 @@ exports.PropertiesController = PropertiesController = PropertiesController_1 = _
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     __param(1, (0, common_1.Inject)((0, common_1.forwardRef)(() => users_service_1.UsersService))),
     __metadata("design:paramtypes", [properties_service_1.PropertiesService,
-        users_service_1.UsersService])
+        users_service_1.UsersService,
+        host_plans_service_1.HostPlansService])
 ], PropertiesController);
 //# sourceMappingURL=properties.controller.js.map

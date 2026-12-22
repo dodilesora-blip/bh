@@ -31,6 +31,11 @@ var NotificationType;
     NotificationType["REVIEW_RESPONSE"] = "review_response";
     NotificationType["PAYMENT_RECEIVED"] = "payment_received";
     NotificationType["REFUND_PROCESSED"] = "refund_processed";
+    NotificationType["PAYOUT_RELEASED"] = "payout_released";
+    NotificationType["BOOKING_ISSUE"] = "booking_issue";
+    NotificationType["BOOKING_DATE_CHANGE"] = "booking_date_change";
+    NotificationType["ESSENTIALS"] = "essentials";
+    NotificationType["VIEWING"] = "viewing";
 })(NotificationType || (exports.NotificationType = NotificationType = {}));
 let Notification = class Notification {
     userId;

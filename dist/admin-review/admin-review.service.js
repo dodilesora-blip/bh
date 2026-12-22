@@ -17,6 +17,7 @@ exports.AdminReviewService = void 0;
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const core_1 = require("@nestjs/core");
+const schedule_1 = require("@nestjs/schedule");
 const mongoose_2 = require("mongoose");
 const checkout_payment_schema_1 = require("../checkout/schemas/checkout-payment.schema");
 const transaction_schema_1 = require("../payments/schemas/transaction.schema");
@@ -61,6 +62,41 @@ let AdminReviewService = AdminReviewService_1 = class AdminReviewService {
         catch {
             return null;
         }
+    }
+    async weeklyReminder() {
+        const [flagged, flaggedOld, waiting] = await Promise.all([
+            this.checkouts.find({ needsReview: true }).select('amount').lean().exec(),
+            this.transactions.find({ 'metadata.needsReview': true }).select('amount').lean().exec(),
+            this.transactions
+                .find({ type: transaction_schema_1.TransactionType.WALLET_WITHDRAWAL, status: 'pending' })
+                .select('amount createdAt')
+                .lean()
+                .exec(),
+        ]);
+        const flaggedCount = flagged.length + flaggedOld.length;
+        const flaggedTotal = [...flagged, ...flaggedOld].reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+        const waitingTotal = waiting.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
+        if (!flaggedCount && !waiting.length)
+            return { flagged: 0, withdrawals: 0 };
+        const fcfa = (n) => `${Math.round(n).toLocaleString('fr-FR')} XAF`;
+        const parts = [];
+        if (flaggedCount)
+            parts.push(`${flaggedCount} flagged payment${flaggedCount > 1 ? 's' : ''} (${fcfa(flaggedTotal)}) to check and refund in CamerPay`);
+        if (waiting.length)
+            parts.push(`${waiting.length} withdrawal${waiting.length > 1 ? 's' : ''} (${fcfa(waitingTotal)}) to send by hand`);
+        try {
+            await this.notifications()?.notifyAdmins({
+                title: 'Weekly money check',
+                message: `Still open: ${parts.join(', and ')}. Admin → Finances (payments to review) and Admin → Withdrawals to send.`,
+                link: flaggedCount ? '/admin/finances' : '/admin/withdrawals',
+                metadata: { kind: 'weekly_money_check', flagged: flaggedCount, flaggedTotal, withdrawals: waiting.length, withdrawalsTotal: waitingTotal },
+            });
+        }
+        catch (e) {
+            this.logger.error(`Weekly money check not sent: ${e?.message}`);
+        }
+        this.logger.log(`Weekly money check: ${flaggedCount} flagged, ${waiting.length} withdrawals waiting`);
+        return { flagged: flaggedCount, withdrawals: waiting.length };
     }
     async list(state = 'open', limit = 50) {
         const max = Math.min(Math.max(1, limit), 200);
@@ -312,6 +348,12 @@ let AdminReviewService = AdminReviewService_1 = class AdminReviewService {
     }
 };
 exports.AdminReviewService = AdminReviewService;
+__decorate([
+    (0, schedule_1.Cron)('0 9 * * 1', { timeZone: 'Africa/Douala' }),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], AdminReviewService.prototype, "weeklyReminder", null);
 exports.AdminReviewService = AdminReviewService = AdminReviewService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(checkout_payment_schema_1.CheckoutPayment.name)),

@@ -13,6 +13,8 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.StudentProfilesController = void 0;
+const ambassador_referrals_service_1 = require("./ambassador-referrals.service");
+const throttler_1 = require("@nestjs/throttler");
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const student_profiles_service_1 = require("./student-profiles.service");
@@ -21,22 +23,26 @@ const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const is_verified_student_guard_1 = require("./guards/is-verified-student.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
+const team_areas_1 = require("../auth/team-areas");
+const private_files_1 = require("../common/private-files");
 let StudentProfilesController = class StudentProfilesController {
     studentProfilesService;
-    constructor(studentProfilesService) {
+    referrals;
+    constructor(studentProfilesService, referrals) {
         this.studentProfilesService = studentProfilesService;
+        this.referrals = referrals;
     }
     async create(req, dto) {
         return this.studentProfilesService.create(req.user._id.toString(), dto);
     }
     async getMyProfile(req) {
-        return this.studentProfilesService.findMyProfile(req.user._id.toString());
+        return (0, private_files_1.signPrivateLinks)(await this.studentProfilesService.findMyProfile(req.user._id.toString()), ['studentIdUrl']);
     }
     async updateMyProfile(req, dto) {
         return this.studentProfilesService.update(req.user._id.toString(), dto);
     }
     async uploadStudentId(req) {
-        const data = await req.file();
+        const data = await req.file({ limits: { fileSize: 15 * 1024 * 1024 } });
         if (!data) {
             throw new common_1.BadRequestException('No file uploaded');
         }
@@ -67,7 +73,15 @@ let StudentProfilesController = class StudentProfilesController {
             ambassadorEarnings: profile.ambassadorEarnings,
             referralCount: profile.referralCount,
             landlordReferralCount: profile.landlordReferralCount,
+            referrals: profile.isAmbassador ? await this.referrals.referralsOf(req.user._id.toString()) : [],
+            rewardPerLease: this.referrals.rewardAmount,
         };
+    }
+    async useReferral(code, req) {
+        return this.referrals.useCode(req.user._id.toString(), code);
+    }
+    async myReferral(req) {
+        return (await this.referrals.myReferrer(req.user._id.toString())) ?? { code: null };
     }
     verifiedCheck() {
         return { verified: true, message: 'You have full student access.' };
@@ -80,13 +94,13 @@ let StudentProfilesController = class StudentProfilesController {
         return { valid: true, message: 'Referral code accepted.' };
     }
     async adminFindAll(query) {
-        return this.studentProfilesService.findAll(query);
+        return (0, private_files_1.signPrivateLinks)(await this.studentProfilesService.findAll(query), ['studentIdUrl']);
     }
     async adminGetStats() {
         return this.studentProfilesService.getStats();
     }
     async adminFindOne(id) {
-        return this.studentProfilesService.findById(id);
+        return (0, private_files_1.signPrivateLinks)(await this.studentProfilesService.findById(id), ['studentIdUrl']);
     }
     async reviewStudentId(id, req, dto) {
         return this.studentProfilesService.reviewStudentId(id, req.user._id.toString(), dto);
@@ -157,6 +171,24 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], StudentProfilesController.prototype, "getAmbassadorStats", null);
 __decorate([
+    (0, common_1.Post)('referral'),
+    (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60_000 } }),
+    (0, swagger_1.ApiOperation)({ summary: "Enter a campus ambassador's code (once)" }),
+    __param(0, (0, common_1.Body)('code')),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], StudentProfilesController.prototype, "useReferral", null);
+__decorate([
+    (0, common_1.Get)('referral/me'),
+    (0, swagger_1.ApiOperation)({ summary: 'The ambassador code I used, if any' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], StudentProfilesController.prototype, "myReferral", null);
+__decorate([
     (0, common_1.Get)('verified-check'),
     (0, common_1.UseGuards)(is_verified_student_guard_1.IsVerifiedStudentGuard),
     (0, swagger_1.ApiOperation)({ summary: 'Check if the current user passes student verification' }),
@@ -181,6 +213,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('admin/all'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('students'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: list all student profiles with filters' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Paginated list of student profiles' }),
     __param(0, (0, common_1.Query)()),
@@ -191,6 +224,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('admin/stats'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('students'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: student profile stats for the dashboard' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Stats returned' }),
     __metadata("design:type", Function),
@@ -200,6 +234,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('admin/:id'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('students'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: get a student profile by ID' }),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'StudentProfile document ID' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Profile returned' }),
@@ -212,6 +247,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('admin/:id/review'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('students'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: approve or reject a student ID' }),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'StudentProfile document ID' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Review decision saved and student notified' }),
@@ -226,6 +262,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('admin/:id/ambassador'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('students'),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: grant campus ambassador status' }),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'StudentProfile document ID' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Ambassador status granted' }),
@@ -242,6 +279,7 @@ exports.StudentProfilesController = StudentProfilesController = __decorate([
     (0, swagger_1.ApiBearerAuth)('JWT-auth'),
     (0, common_1.Controller)('student-profiles'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
-    __metadata("design:paramtypes", [student_profiles_service_1.StudentProfilesService])
+    __metadata("design:paramtypes", [student_profiles_service_1.StudentProfilesService,
+        ambassador_referrals_service_1.AmbassadorReferralsService])
 ], StudentProfilesController);
 //# sourceMappingURL=student-profiles.controller.js.map

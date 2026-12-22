@@ -9,10 +9,15 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CheckoutQuoteQueryDto = exports.CreateCheckoutPaymentDto = void 0;
+exports.StorePurchaseDto = exports.CheckoutQuoteQueryDto = exports.CreateCheckoutPaymentDto = void 0;
 const class_validator_1 = require("class-validator");
 class CreateCheckoutPaymentDto {
     purpose;
+    hallBookingId;
+    hallPart;
+    cycleId;
+    orderId;
+    changeId;
     bookingId;
     planName;
     billingCycle;
@@ -27,9 +32,34 @@ class CreateCheckoutPaymentDto {
 exports.CreateCheckoutPaymentDto = CreateCheckoutPaymentDto;
 __decorate([
     (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsIn)(['booking', 'subscription', 'boost']),
+    (0, class_validator_1.IsIn)(['booking', 'subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall']),
     __metadata("design:type", String)
 ], CreateCheckoutPaymentDto.prototype, "purpose", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'hall'),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CreateCheckoutPaymentDto.prototype, "hallBookingId", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'hall'),
+    (0, class_validator_1.IsIn)(['deposit', 'balance', 'caution']),
+    __metadata("design:type", String)
+], CreateCheckoutPaymentDto.prototype, "hallPart", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'rent'),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CreateCheckoutPaymentDto.prototype, "cycleId", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'essentials'),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CreateCheckoutPaymentDto.prototype, "orderId", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'date_change'),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CreateCheckoutPaymentDto.prototype, "changeId", void 0);
 __decorate([
     (0, class_validator_1.ValidateIf)((o) => !o.purpose || o.purpose === 'booking'),
     (0, class_validator_1.IsMongoId)(),
@@ -86,6 +116,11 @@ __decorate([
 ], CreateCheckoutPaymentDto.prototype, "returnUrl", void 0);
 class CheckoutQuoteQueryDto {
     purpose;
+    hallBookingId;
+    hallPart;
+    cycleId;
+    orderId;
+    changeId;
     planName;
     billingCycle;
     propertyId;
@@ -94,9 +129,34 @@ class CheckoutQuoteQueryDto {
 }
 exports.CheckoutQuoteQueryDto = CheckoutQuoteQueryDto;
 __decorate([
-    (0, class_validator_1.IsIn)(['subscription', 'boost']),
+    (0, class_validator_1.IsIn)(['subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall']),
     __metadata("design:type", String)
 ], CheckoutQuoteQueryDto.prototype, "purpose", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'hall'),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CheckoutQuoteQueryDto.prototype, "hallBookingId", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'hall'),
+    (0, class_validator_1.IsIn)(['deposit', 'balance', 'caution']),
+    __metadata("design:type", String)
+], CheckoutQuoteQueryDto.prototype, "hallPart", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'rent'),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CheckoutQuoteQueryDto.prototype, "cycleId", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'essentials'),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CheckoutQuoteQueryDto.prototype, "orderId", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.purpose === 'date_change'),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CheckoutQuoteQueryDto.prototype, "changeId", void 0);
 __decorate([
     (0, class_validator_1.ValidateIf)((o) => o.purpose === 'subscription'),
     (0, class_validator_1.IsString)(),
@@ -125,4 +185,38 @@ __decorate([
     (0, class_validator_1.IsIn)([24, 168, 720]),
     __metadata("design:type", Number)
 ], CheckoutQuoteQueryDto.prototype, "duration", void 0);
+class StorePurchaseDto {
+    platform;
+    productId;
+    transactionId;
+    purchaseToken;
+    propertyId;
+}
+exports.StorePurchaseDto = StorePurchaseDto;
+__decorate([
+    (0, class_validator_1.IsIn)(['ios', 'android']),
+    __metadata("design:type", String)
+], StorePurchaseDto.prototype, "platform", void 0);
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(120),
+    __metadata("design:type", String)
+], StorePurchaseDto.prototype, "productId", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.platform === 'ios'),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(40),
+    __metadata("design:type", String)
+], StorePurchaseDto.prototype, "transactionId", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)((o) => o.platform === 'android'),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(4096),
+    __metadata("design:type", String)
+], StorePurchaseDto.prototype, "purchaseToken", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], StorePurchaseDto.prototype, "propertyId", void 0);
 //# sourceMappingURL=create-checkout-payment.dto.js.map

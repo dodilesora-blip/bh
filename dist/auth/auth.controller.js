@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var AuthController_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthController = void 0;
+const identity_util_1 = require("../common/identity.util");
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const throttler_1 = require("@nestjs/throttler");
@@ -23,6 +24,7 @@ const roles_guard_1 = require("./guards/roles.guard");
 const jwt_auth_guard_1 = require("./guards/jwt.auth.guard");
 const google_oauth_guard_1 = require("./guards/google-oauth.guard");
 const onboarding_guard_1 = require("./guards/onboarding.guard");
+const cookie_auth_interceptor_1 = require("./cookie-auth.interceptor");
 const password_reset_dto_1 = require("./dto/password-reset.dto");
 const google_onboarding_dto_1 = require("./dto/google-onboarding.dto");
 let AuthController = AuthController_1 = class AuthController {
@@ -110,8 +112,21 @@ let AuthController = AuthController_1 = class AuthController {
         const u = req.user;
         return this.authService.createGoogleLinkIntent(String(u.userId ?? u._id ?? u.sub));
     }
-    async googleExchange(dto, req) {
-        return this.authService.exchangeOAuthCode(dto.code, dto.codeVerifier, req);
+    async googleExchange(dto, req, res) {
+        const tokens = await this.authService.exchangeOAuthCode(dto.code, dto.codeVerifier, req);
+        this.setAuthCookies(res, tokens);
+        return tokens;
+    }
+    async appleSignIn(dto, req, res) {
+        const tokens = await this.authService.appleSignIn(dto, req);
+        this.setAuthCookies(res, tokens);
+        return tokens;
+    }
+    async linkApple(dto, req) {
+        return this.authService.linkApple(String(req.user.userId), dto);
+    }
+    async disconnectApple(req) {
+        return this.authService.disconnectApple(String(req.user.userId));
     }
     async googleAuth() {
     }
@@ -159,6 +174,12 @@ let AuthController = AuthController_1 = class AuthController {
                     ...(isNewUser ? { isNewUser: 'true' } : {}),
                     ...(user.onboardingStatus ? { onboardingStatus: user.onboardingStatus } : {}),
                 }), 302);
+                return res;
+            }
+            if (target.challenge) {
+                const { user, isNewUser } = await this.authService.googleSignIn(dto);
+                const code = await this.authService.issueOAuthCode(user, target.challenge, isNewUser);
+                res.redirect(withParams(target.url, { code }), 302);
                 return res;
             }
             const authResult = await this.authService.googleAuth(dto, req);
@@ -224,13 +245,17 @@ let AuthController = AuthController_1 = class AuthController {
                     email: req.user.email || '',
                     phoneNumber: req.user.phoneNumber || '',
                     role: req.user.role || 'guest',
+                    staffPermissions: Array.isArray(req.user.staffPermissions) ? req.user.staffPermissions : [],
                     profilePicture: req.user.profilePicture,
                     emailVerified: req.user.emailVerified || false,
                     phoneVerified: req.user.phoneVerified || false,
                     googleId: req.user.googleId,
+                    appleId: req.user.appleId,
                     hasPassword: !!req.user.hasPassword,
                     onboardingCompleted: req.user.onboardingCompleted ?? false,
                     onboardingStatus: req.user.onboardingStatus || 'completed',
+                    identityVerification: { status: (0, identity_util_1.isIdentityVerified)(req.user) ? 'verified' : (req.user.identityVerification?.status ?? 'unverified') },
+                    createdAt: req.user.createdAt,
                 },
             };
         }
@@ -493,10 +518,49 @@ __decorate([
     (0, swagger_1.ApiOperation)({ summary: 'App: swap the one-time Google sign-in code (+ PKCE verifier) for tokens' }),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, common_1.Req)()),
+    __param(2, (0, common_1.Res)({ passthrough: true })),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [auth_dto_1.OAuthExchangeDto, Object]),
+    __metadata("design:paramtypes", [auth_dto_1.OAuthExchangeDto, Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "googleExchange", null);
+__decorate([
+    (0, roles_guard_1.Public)(),
+    (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60000 } }),
+    (0, common_1.Post)('apple'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    (0, swagger_1.ApiOperation)({ summary: 'iPhone: Sign in with Apple' }),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Req)()),
+    __param(2, (0, common_1.Res)({ passthrough: true })),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [auth_dto_1.AppleSignInDto, Object, Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "appleSignIn", null);
+__decorate([
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, onboarding_guard_1.AllowIncompleteOnboarding)(),
+    (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60000 } }),
+    (0, common_1.Post)('apple/link'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Connect Apple to the signed-in account' }),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [auth_dto_1.AppleSignInDto, Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "linkApple", null);
+__decorate([
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.Post)('disconnect/apple'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Disconnect Apple (needs a password)' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "disconnectApple", null);
 __decorate([
     (0, roles_guard_1.Public)(),
     (0, common_1.Get)('google'),
@@ -532,6 +596,7 @@ __decorate([
 ], AuthController.prototype, "logout", null);
 __decorate([
     (0, common_1.Get)('profile'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, onboarding_guard_1.AllowIncompleteOnboarding)(),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Get current user profile' }),
@@ -570,6 +635,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('enable-2fa'),
     (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     (0, swagger_1.ApiOperation)({ summary: 'Enable two-factor authentication' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: '2FA enabled successfully' }),
@@ -581,6 +647,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('disable-2fa'),
     (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     (0, swagger_1.ApiOperation)({ summary: 'Disable two-factor authentication' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: '2FA disabled successfully' }),
@@ -638,6 +705,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('resend-phone-verification'),
     (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     (0, swagger_1.ApiOperation)({ summary: 'Resend phone verification' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Verification SMS sent' }),
@@ -736,6 +804,7 @@ __decorate([
 exports.AuthController = AuthController = AuthController_1 = __decorate([
     (0, swagger_1.ApiTags)('Authentication'),
     (0, common_1.Controller)('auth'),
+    (0, common_1.UseInterceptors)(cookie_auth_interceptor_1.CookieAuthInterceptor),
     __metadata("design:paramtypes", [auth_service_1.AuthService])
 ], AuthController);
 //# sourceMappingURL=auth.controller.js.map

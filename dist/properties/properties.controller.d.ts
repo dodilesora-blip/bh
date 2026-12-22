@@ -1,3 +1,4 @@
+import { HostPlansService } from '../host-plans/host-plans.service';
 import { FastifyRequest } from 'fastify';
 import { PropertiesService } from './properties.service';
 import { UsersService } from '../users/users.service';
@@ -7,8 +8,9 @@ import { ListingType } from './schemas/property.schema';
 export declare class PropertiesController {
     private readonly propertiesService;
     private readonly usersService;
+    private readonly hostPlans;
     private readonly logger;
-    constructor(propertiesService: PropertiesService, usersService: UsersService);
+    constructor(propertiesService: PropertiesService, usersService: UsersService, hostPlans: HostPlansService);
     private userIdOf;
     create(createPropertyDto: CreatePropertyDto, req: FastifyRequest & {
         user: User;
@@ -23,7 +25,7 @@ export declare class PropertiesController {
     }>;
     findNearby(latitude: string, longitude: string, req: FastifyRequest & {
         user?: User;
-    }, radius?: string, limit?: string): Promise<import("./schemas/property.schema").Property[]>;
+    }, radius?: string, limit?: string, listingType?: string, propertyType?: string, isStudentFriendly?: string): Promise<import("./schemas/property.schema").Property[]>;
     searchByText(query: any, req: FastifyRequest & {
         user?: User;
     }): Promise<{
@@ -36,7 +38,7 @@ export declare class PropertiesController {
         page: number;
         totalPages: number;
     }>;
-    getMostViewed(limit?: string): Promise<import("./schemas/property.schema").Property[]>;
+    getMostViewed(limit?: string, listingType?: string, propertyType?: string, isStudentFriendly?: string): Promise<import("./schemas/property.schema").Property[]>;
     getRecent(limit?: string): Promise<import("./schemas/property.schema").Property[]>;
     getFeatured(limit?: string): Promise<import("./schemas/property.schema").Property[]>;
     getPopularCities(limit?: string, listingType?: ListingType): Promise<{
@@ -66,6 +68,10 @@ export declare class PropertiesController {
         totalPages: number;
     }>;
     getShortTermById(id: string): Promise<any>;
+    getNearby(id: string): Promise<{
+        radius: number;
+        places: import("../geocoding/nearby.service").NearbyPlace[];
+    }>;
     getBlockedDates(id: string): Promise<{
         unavailableDates: any[];
     }>;
@@ -146,6 +152,9 @@ export declare class PropertiesController {
     trackTourView(body: {
         propertyId: string;
     }): Promise<void>;
+    findBySlug(slug: string, req: FastifyRequest & {
+        user?: User;
+    }): Promise<import("./schemas/property.schema").Property>;
     findOne(id: string, req: FastifyRequest & {
         user?: User;
     }): Promise<import("./schemas/property.schema").Property>;
@@ -164,6 +173,14 @@ export declare class PropertiesController {
         total: number;
         page: number;
         totalPages: number;
+    }>;
+    setMyAutoApprove(body: {
+        enabled: boolean;
+    }, req: FastifyRequest & {
+        user: User;
+    }): Promise<{
+        enabled: boolean;
+        updated: number;
     }>;
     toggleFeatured(id: string, body: {
         isFeatured: boolean;

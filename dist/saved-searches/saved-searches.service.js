@@ -22,6 +22,7 @@ const saved_search_schema_1 = require("./schemas/saved-search.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const email_service_1 = require("../email/email.service");
+const regex_util_1 = require("../common/regex.util");
 let SavedSearchesService = SavedSearchesService_1 = class SavedSearchesService {
     savedSearchModel;
     userModel;
@@ -176,8 +177,8 @@ let SavedSearchesService = SavedSearchesService_1 = class SavedSearchesService {
             const [properties, total] = await Promise.all([
                 this.propertyModel
                     .find(query)
-                    .populate('ownerId', 'name email phoneNumber profilePicture')
-                    .populate('agentId', 'name email phoneNumber profilePicture agency')
+                    .populate('ownerId', 'name profilePicture')
+                    .populate('agentId', 'name profilePicture agency')
                     .sort({ createdAt: -1 })
                     .skip(skip)
                     .limit(limit)
@@ -336,10 +337,10 @@ let SavedSearchesService = SavedSearchesService_1 = class SavedSearchesService {
             query.listingType = criteria.listingType;
         }
         if (criteria.city) {
-            query.city = { $regex: criteria.city, $options: 'i' };
+            query.city = { $regex: (0, regex_util_1.escapeRegex)(criteria.city), $options: 'i' };
         }
         if (criteria.state) {
-            query.state = { $regex: criteria.state, $options: 'i' };
+            query.state = { $regex: (0, regex_util_1.escapeRegex)(criteria.state), $options: 'i' };
         }
         if (criteria.bedrooms) {
             query['amenities.bedrooms'] = { $gte: criteria.bedrooms };

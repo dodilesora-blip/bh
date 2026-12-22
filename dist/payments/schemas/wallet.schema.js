@@ -33,6 +33,8 @@ let Wallet = class Wallet {
     bankCode;
     mobileMoneyNumber;
     mobileMoneyProvider;
+    payoutMethodChangedAt;
+    autoWithdrawalNeedsMethodAt;
     autoWithdrawal;
     autoWithdrawalThreshold;
     withdrawalDetails;
@@ -102,6 +104,14 @@ __decorate([
     __metadata("design:type", String)
 ], Wallet.prototype, "mobileMoneyProvider", void 0);
 __decorate([
+    (0, mongoose_1.Prop)(),
+    __metadata("design:type", Date)
+], Wallet.prototype, "payoutMethodChangedAt", void 0);
+__decorate([
+    (0, mongoose_1.Prop)(),
+    __metadata("design:type", Date)
+], Wallet.prototype, "autoWithdrawalNeedsMethodAt", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: false }),
     __metadata("design:type", Boolean)
 ], Wallet.prototype, "autoWithdrawal", void 0);
@@ -121,6 +131,5 @@ exports.Wallet = Wallet = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true })
 ], Wallet);
 exports.WalletSchema = mongoose_1.SchemaFactory.createForClass(Wallet);
-exports.WalletSchema.index({ userId: 1 });
 exports.WalletSchema.index({ balance: -1 });
 //# sourceMappingURL=wallet.schema.js.map

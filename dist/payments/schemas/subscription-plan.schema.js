@@ -102,7 +102,6 @@ exports.SubscriptionPlanModel = SubscriptionPlanModel = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true })
 ], SubscriptionPlanModel);
 exports.SubscriptionPlanSchema = mongoose_1.SchemaFactory.createForClass(SubscriptionPlanModel);
-exports.SubscriptionPlanSchema.index({ name: 1 });
 exports.SubscriptionPlanSchema.index({ isActive: 1, isPublic: 1 });
 exports.SubscriptionPlanSchema.index({ displayOrder: 1 });
 //# sourceMappingURL=subscription-plan.schema.js.map

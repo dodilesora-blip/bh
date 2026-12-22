@@ -20,6 +20,7 @@ const roles_guard_2 = require("../auth/guards/roles.guard");
 const insights_admin_service_1 = require("./(JWT-guarded)/insights-admin.service");
 const user_schema_1 = require("../users/schemas/user.schema");
 const insights_dto_1 = require("./dto/insights.dto");
+const team_areas_1 = require("../auth/team-areas");
 let InsightsAdminController = class InsightsAdminController {
     adminService;
     constructor(adminService) {
@@ -204,6 +205,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('backfill-slugs'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('content'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
@@ -218,6 +220,7 @@ __decorate([
 __decorate([
     (0, common_1.Post)('categories'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('content'),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [insights_dto_1.CreateCategoryDto]),
@@ -226,6 +229,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('categories/:id'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('content'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -235,6 +239,7 @@ __decorate([
 __decorate([
     (0, common_1.Delete)('categories/:id'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('content'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
@@ -257,6 +262,7 @@ __decorate([
 __decorate([
     (0, common_1.Delete)('tags/:id'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('content'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
@@ -288,6 +294,7 @@ exports.InsightsAdminController = InsightsAdminController = __decorate([
     (0, common_1.Controller)('insights/admin'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('content'),
     __metadata("design:paramtypes", [insights_admin_service_1.InsightsAdminService])
 ], InsightsAdminController);
 //# sourceMappingURL=insights-admin.controller.js.map

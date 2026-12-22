@@ -37,6 +37,8 @@ export declare class TrustService {
     documentUrl(userId: string): Promise<{
         url: string;
     }>;
+    static readonly ID_PHOTO_DAYS = 30;
+    deleteOldIdPhotos(now?: Date): Promise<number>;
     review(userId: string, approve: boolean, reason: string | undefined, admin: User): Promise<IdentityStatus>;
     guestProfile(guestId: string, requester: User): Promise<{
         id: string;

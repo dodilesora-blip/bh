@@ -14,6 +14,8 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ReportsController = void 0;
 const common_1 = require("@nestjs/common");
+const throttler_1 = require("@nestjs/throttler");
+const class_validator_1 = require("class-validator");
 const reports_service_1 = require("./reports.service");
 const create_report_dto_1 = require("./dto/create-report.dto");
 const update_report_status_dto_1 = require("./dto/update-report-status.dto");
@@ -22,6 +24,15 @@ const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const swagger_1 = require("@nestjs/swagger");
 const user_schema_1 = require("../users/schemas/user.schema");
+const team_areas_1 = require("../auth/team-areas");
+class HideListingDto {
+    reason;
+}
+__decorate([
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(3, 500),
+    __metadata("design:type", String)
+], HideListingDto.prototype, "reason", void 0);
 let ReportsController = class ReportsController {
     reportsService;
     constructor(reportsService) {
@@ -29,6 +40,9 @@ let ReportsController = class ReportsController {
     }
     create(propertyId, createReportDto, req) {
         return this.reportsService.create(createReportDto, req.user._id, propertyId);
+    }
+    createForUser(userId, dto, req) {
+        return this.reportsService.createForUser(dto, String(req.user.userId), userId);
     }
     findAll(query) {
         return this.reportsService.findAll(query);
@@ -48,6 +62,12 @@ let ReportsController = class ReportsController {
     deleteReportedProperty(id, req) {
         return this.reportsService.deleteReportedProperty(id, req.user);
     }
+    hideListing(id, dto, req) {
+        return this.reportsService.hideListing(id, dto.reason, req.user);
+    }
+    suspendUser(id, dto, req) {
+        return this.reportsService.suspendUser(id, dto.reason, req.user);
+    }
     warnOwner(id, sendWarningDto, req) {
         return this.reportsService.warnOwner(id, sendWarningDto, req.user);
     }
@@ -55,6 +75,7 @@ let ReportsController = class ReportsController {
 exports.ReportsController = ReportsController;
 __decorate([
     (0, common_1.Post)('property/:propertyId'),
+    (0, throttler_1.Throttle)({ default: { limit: 5, ttl: 60_000 } }),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Create a new report for a property' }),
@@ -66,9 +87,23 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], ReportsController.prototype, "create", null);
 __decorate([
+    (0, common_1.Post)('user/:userId'),
+    (0, throttler_1.Throttle)({ default: { limit: 5, ttl: 60_000 } }),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Report a person (from a chat or their profile)' }),
+    __param(0, (0, common_1.Param)('userId')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, create_report_dto_1.CreateUserReportDto, Object]),
+    __metadata("design:returntype", void 0)
+], ReportsController.prototype, "createForUser", null);
+__decorate([
     (0, common_1.Get)(),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Get all reports (Admin only)' }),
     __param(0, (0, common_1.Query)()),
@@ -80,6 +115,7 @@ __decorate([
     (0, common_1.Get)('stats'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Get report statistics (Admin only)' }),
     __metadata("design:type", Function),
@@ -90,6 +126,7 @@ __decorate([
     (0, common_1.Get)(':id'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Get a specific report by ID (Admin only)' }),
     __param(0, (0, common_1.Param)('id')),
@@ -101,6 +138,7 @@ __decorate([
     (0, common_1.Patch)(':id/status'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Update report status (Admin only)' }),
     __param(0, (0, common_1.Param)('id')),
@@ -113,6 +151,7 @@ __decorate([
     (0, common_1.Delete)(':id'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Delete a report record (Admin only)' }),
     __param(0, (0, common_1.Param)('id')),
@@ -124,6 +163,7 @@ __decorate([
     (0, common_1.Delete)(':id/property'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({
         summary: 'Delete the property associated with a report (Admin only)',
@@ -137,9 +177,38 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], ReportsController.prototype, "deleteReportedProperty", null);
 __decorate([
+    (0, common_1.Post)(':id/hide-listing'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Take the reported listing off the platform and close its open reports (Admin only)' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, HideListingDto, Object]),
+    __metadata("design:returntype", void 0)
+], ReportsController.prototype, "hideListing", null);
+__decorate([
+    (0, common_1.Post)(':id/suspend-user'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, swagger_1.ApiOperation)({ summary: 'Suspend the reported person: signed out, listings hidden (Admin only)' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, HideListingDto, Object]),
+    __metadata("design:returntype", void 0)
+], ReportsController.prototype, "suspendUser", null);
+__decorate([
     (0, common_1.Post)(':id/warn-owner'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({
         summary: 'Send a warning email/notification to the property owner (Admin only)',

@@ -42,6 +42,10 @@ export declare class Appointment {
     duration?: number;
     status: AppointmentStatus;
     reminderSent: boolean;
+    hourReminderSent?: boolean;
+    confirmedAt?: Date;
+    cancelledBy?: 'client' | 'agent';
+    cancelReason?: string;
     rescheduleHistory: {
         from: Date;
         to: Date;

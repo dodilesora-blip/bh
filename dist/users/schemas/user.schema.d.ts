@@ -58,6 +58,7 @@ export interface HostProfile {
     verificationReviewedAt?: Date;
     verificationRejectionReason?: string;
     isSuperhost: boolean;
+    planBadge?: 'pro' | 'elite';
     superhostSince?: Date;
     instantBookEnabled: boolean;
     minNightsDefault: number;
@@ -181,6 +182,11 @@ export declare class User {
     email?: string;
     phoneNumber: string;
     role: UserRole;
+    staffPermissions: string[];
+    staffAccessMeta?: {
+        updatedAt: Date;
+        updatedBy: string;
+    };
     profilePicture?: string;
     favorites: Types.ObjectId[];
     preferences: UserPreferences;
@@ -204,6 +210,10 @@ export declare class User {
         rejectionReason?: string;
     };
     googleId?: string;
+    appleId?: string;
+    appleRefreshToken?: string;
+    blockedUsers?: Types.ObjectId[];
+    deletedAt?: Date;
     password?: string;
     averageRating?: number;
     reviewCount?: number;
@@ -235,6 +245,9 @@ export declare class User {
     occupancyRate?: number;
     hostProfile?: HostProfile;
     studentProfile?: StudentProfile;
+    referredByAmbassador?: Types.ObjectId;
+    referredAt?: Date;
+    referralRewardedAt?: Date;
     emailNotifications: boolean;
     smsNotifications: boolean;
     pushNotifications: boolean;
@@ -243,7 +256,11 @@ export declare class User {
         bookings?: boolean;
         reminders?: boolean;
         reviews?: boolean;
+        offers?: boolean;
     };
+    appLanguage?: string;
+    lastListingNudgeAt?: Date;
+    lastComebackPushAt?: Date;
     pushTokens: PushToken[];
     location?: {
         type: 'Point';
@@ -255,6 +272,14 @@ export declare class User {
     onboardingCompleted?: boolean;
     onboardingStatus: OnboardingStatus;
     agentPreferences?: AgentPreferences;
+    paymentNumbers?: Array<{
+        _id?: Types.ObjectId;
+        phone: string;
+        provider: 'MTN' | 'ORANGE';
+        label?: string;
+        isDefault: boolean;
+        addedAt?: Date;
+    }>;
     createdAt: Date;
     updatedAt: Date;
     _id: Types.ObjectId;

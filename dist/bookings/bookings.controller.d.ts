@@ -23,6 +23,11 @@ export declare class BookingsController {
     cancelBooking(id: string, dto: CancelBookingDto, req: FastifyRequest & {
         user: User;
     }): Promise<import("./schema/booking.schema").Booking>;
+    requestInstead(id: string, body: {
+        note?: string;
+    }, req: FastifyRequest & {
+        user: User;
+    }): Promise<import("./schema/booking.schema").Booking>;
     getHostBookings(req: FastifyRequest & {
         user: User;
     }, query: BookingQueryDto): Promise<import("./bookings.service").PaginatedBookings>;

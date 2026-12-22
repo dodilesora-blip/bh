@@ -12,4 +12,5 @@ export declare class CreateLeadDto {
     priority?: LeadPriority;
     assignedAgent?: string;
     tags?: string[];
+    lastContactedAt?: string;
 }

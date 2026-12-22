@@ -20,4 +20,8 @@ export declare class CreateNotificationDto {
         currency?: string;
         [key: string]: any;
     };
+    fr?: {
+        title: string;
+        message: string;
+    };
 }

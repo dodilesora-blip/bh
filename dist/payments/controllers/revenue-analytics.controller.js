@@ -20,6 +20,7 @@ const jwt_auth_guard_1 = require("../../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../../auth/guards/roles.guard");
 const roles_guard_2 = require("../../auth/guards/roles.guard");
 const user_schema_1 = require("../../users/schemas/user.schema");
+const team_areas_1 = require("../../auth/team-areas");
 let RevenueAnalyticsController = class RevenueAnalyticsController {
     revenueAnalyticsService;
     constructor(revenueAnalyticsService) {
@@ -93,6 +94,7 @@ exports.RevenueAnalyticsController = RevenueAnalyticsController;
 __decorate([
     (0, common_1.Get)('overview'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiOperation)({
         summary: 'Get comprehensive revenue analytics overview',
         description: 'Returns detailed revenue metrics including MRR, ARR, ARPU, conversion rates, and revenue breakdown by type and payment method. Admin only.',
@@ -185,6 +187,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('subscriptions'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiOperation)({
         summary: 'Get subscription analytics',
         description: 'Returns subscription metrics including active/expired/cancelled counts, distribution by plan, and churn rate. Admin only.',
@@ -220,6 +223,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('boosts'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiOperation)({
         summary: 'Get listing boost analytics',
         description: 'Returns boost metrics including total/active boosts, revenue, impressions, clicks, and CTR. Admin only.',
@@ -257,6 +261,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('top-users'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiOperation)({
         summary: 'Get top revenue generating users',
         description: 'Returns the top users by total revenue generated. Admin only.',
@@ -294,6 +299,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('summary'),
     (0, roles_guard_2.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiOperation)({
         summary: 'Get consolidated analytics summary',
         description: 'Returns a consolidated view of revenue, subscriptions, and boost analytics. Admin only.',

@@ -53,6 +53,7 @@ export declare class CreatePropertyDto {
     currency?: string;
     type: PropertyType;
     listingType: ListingType;
+    eventHall?: Record<string, any>;
     description: string;
     city: string;
     address: string;
@@ -120,6 +121,7 @@ export declare class CreatePropertyDto {
     status?: PropertyStatus;
     images?: any[];
     videos?: any[];
+    onBehalfOf?: string;
 }
 declare const UpdatePropertyDto_base: import("@nestjs/common").Type<Partial<CreatePropertyDto>>;
 export declare class UpdatePropertyDto extends UpdatePropertyDto_base {

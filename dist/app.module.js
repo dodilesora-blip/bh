@@ -13,6 +13,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const throttler_1 = require("@nestjs/throttler");
 const schedule_1 = require("@nestjs/schedule");
 const core_1 = require("@nestjs/core");
+const setup_1 = require("@sentry/nestjs/setup");
 const app_controller_1 = require("./app.controller");
 const app_service_1 = require("./app.service");
 const auth_module_1 = require("./auth/auth.module");
@@ -33,11 +34,16 @@ const ai_chat_module_1 = require("./ai-chat/ai-chat.module");
 const chat_module_1 = require("./chat/chat.module");
 const leads_module_1 = require("./leads/leads.module");
 const appointments_module_1 = require("./appointments/appointments.module");
+const hall_bookings_module_1 = require("./hall-bookings/hall-bookings.module");
 const system_settings_module_1 = require("./system-settings/system-settings.module");
 const bookings_module_1 = require("./bookings/bookings.module");
 const reports_module_1 = require("./reports/reports.module");
+const feedback_module_1 = require("./feedback/feedback.module");
 const rooms_module_1 = require("./rooms/rooms.module");
 const student_profiles_module_1 = require("./student-profiles/student-profiles.module");
+const scholarships_module_1 = require("./scholarships/scholarships.module");
+const essentials_module_1 = require("./essentials/essentials.module");
+const languages_module_1 = require("./languages/languages.module");
 const student_properties_module_1 = require("./student-properties/student-properties.module");
 const split_payments_module_1 = require("./split-payments/split-payments.module");
 const digital_lease_module_1 = require("./digital-lease/digital-lease.module");
@@ -53,12 +59,21 @@ const trust_module_1 = require("./trust/trust.module");
 const host_messages_module_1 = require("./host-messages/host-messages.module");
 const wishlists_module_1 = require("./wishlists/wishlists.module");
 const admin_review_module_1 = require("./admin-review/admin-review.module");
+const booking_issues_module_1 = require("./booking-issues/booking-issues.module");
+const booking_changes_module_1 = require("./booking-changes/booking-changes.module");
+const co_hosts_module_1 = require("./co-hosts/co-hosts.module");
+const price_suggestions_module_1 = require("./price-suggestions/price-suggestions.module");
+const translations_module_1 = require("./translations/translations.module");
+const account_deletion_module_1 = require("./account-deletion/account-deletion.module");
+const host_plans_module_1 = require("./host-plans/host-plans.module");
+const team_module_1 = require("./team/team.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
 exports.AppModule = AppModule = __decorate([
     (0, common_1.Module)({
         imports: [
+            setup_1.SentryModule.forRoot(),
             config_1.ConfigModule.forRoot({
                 isGlobal: true,
                 envFilePath: '.env',
@@ -95,6 +110,7 @@ exports.AppModule = AppModule = __decorate([
             }),
             auth_module_1.AuthModule,
             users_module_1.UsersModule,
+            account_deletion_module_1.AccountDeletionModule,
             properties_module_1.PropertiesModule,
             history_module_1.HistoryModule,
             analytics_module_1.AnalyticsModule,
@@ -111,11 +127,16 @@ exports.AppModule = AppModule = __decorate([
             chat_module_1.ChatModule,
             leads_module_1.LeadsModule,
             appointments_module_1.AppointmentsModule,
+            hall_bookings_module_1.HallBookingsModule,
             system_settings_module_1.SystemSettingsModule,
             bookings_module_1.BookingsModule,
             reports_module_1.ReportsModule,
+            feedback_module_1.FeedbackModule,
             rooms_module_1.RoomsModule,
             student_profiles_module_1.StudentProfilesModule,
+            scholarships_module_1.ScholarshipsModule,
+            essentials_module_1.EssentialsModule,
+            languages_module_1.LanguagesModule,
             student_properties_module_1.StudentPropertiesModule,
             split_payments_module_1.SplitPaymentsModule,
             digital_lease_module_1.DigitalLeaseModule,
@@ -131,6 +152,13 @@ exports.AppModule = AppModule = __decorate([
             host_messages_module_1.HostMessagesModule,
             wishlists_module_1.WishlistsModule,
             admin_review_module_1.AdminReviewModule,
+            booking_issues_module_1.BookingIssuesModule,
+            booking_changes_module_1.BookingChangesModule,
+            co_hosts_module_1.CoHostsModule,
+            price_suggestions_module_1.PriceSuggestionsModule,
+            translations_module_1.TranslationsModule,
+            host_plans_module_1.HostPlansModule,
+            team_module_1.TeamModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [
@@ -138,6 +166,10 @@ exports.AppModule = AppModule = __decorate([
             {
                 provide: core_1.APP_GUARD,
                 useClass: throttler_1.ThrottlerGuard,
+            },
+            {
+                provide: core_1.APP_FILTER,
+                useClass: setup_1.SentryGlobalFilter,
             },
         ],
     })

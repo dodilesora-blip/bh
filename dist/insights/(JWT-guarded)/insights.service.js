@@ -23,6 +23,7 @@ const tag_schema_1 = require("../schemas/tag.schema");
 const author_profile_schema_1 = require("../schemas/author-profile.schema");
 const insights_seo_service_1 = require("./insights-seo.service");
 const insights_recommendation_service_1 = require("./insights-recommendation.service");
+const regex_util_1 = require("../../common/regex.util");
 let InsightsService = class InsightsService {
     postModel;
     categoryModel;
@@ -54,7 +55,7 @@ let InsightsService = class InsightsService {
         if (postType)
             filter.postType = postType;
         if (city)
-            filter['neighborhood.city'] = { $regex: city, $options: 'i' };
+            filter['neighborhood.city'] = { $regex: (0, regex_util_1.escapeRegex)(city), $options: 'i' };
         if (author) {
             const a = await this.authorModel.findOne({ slug: author }).lean();
             if (a)
@@ -149,7 +150,7 @@ let InsightsService = class InsightsService {
             .find({
             status: post_schema_1.PostStatus.PUBLISHED,
             postType: post_schema_1.PostType.NEIGHBORHOOD_GUIDE,
-            'neighborhood.city': { $regex: city, $options: 'i' },
+            'neighborhood.city': { $regex: (0, regex_util_1.escapeRegex)(city), $options: 'i' },
         })
             .sort({ publishedAt: -1 })
             .populate('author', 'displayName slug avatar')

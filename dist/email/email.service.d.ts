@@ -1,16 +1,27 @@
 import { ConfigService } from '@nestjs/config';
+import { Model } from 'mongoose';
+import { UserDocument } from '../users/schemas/user.schema';
+import { HostEmailData, HostEmailKind } from './host-emails';
+type T = (en: string, fr: string) => string;
 export declare class EmailService {
     private readonly configService;
+    private readonly userModel?;
     private readonly logger;
-    constructor(configService: ConfigService);
+    constructor(configService: ConfigService, userModel?: Model<UserDocument> | undefined);
     private get brandName();
     private get frontendUrl();
     private get apiUrl();
+    private get footerLinks();
     private get supportEmail();
+    translatorFor(recipientEmail: string): Promise<T>;
+    private isFrench;
     private baseParams;
+    private signoff;
     sendWelcomeEmail(recipientEmail: string, recipientName?: string): Promise<void>;
     sendPasswordResetEmail(recipientEmail: string, recipientName: string, resetToken: string): Promise<void>;
+    sendHostListingInviteEmail(recipientEmail: string, recipientName: string, homeTitle: string, resetToken: string | null): Promise<void>;
     sendPasswordResetConfirmation(recipientEmail: string, recipientName: string): Promise<void>;
+    sendAccountDeletedEmail(recipientEmail: string, recipientName?: string, language?: string): Promise<void>;
     sendEmailVerification(recipientEmail: string, recipientName: string, verificationToken: string): Promise<void>;
     sendOnboardingWelcome(recipientEmail: string, recipientName: string, onboardingUrl: string): Promise<void>;
     sendOnboardingComplete(recipientEmail: string, recipientName: string, userRole: string): Promise<void>;
@@ -44,11 +55,14 @@ export declare class EmailService {
         currency: string;
         bookingId: string;
     }): Promise<void>;
+    sendHostEmail(recipientEmail: string, recipientName: string | undefined, kind: HostEmailKind, data: HostEmailData): Promise<void>;
+    private frameHtml;
     private getResendClient;
     private safeSendMail;
-    private layout;
-    private btn;
-    private display;
+    private page;
+    private money;
+    private greetName;
+    private hi;
     private buildWelcomeTemplate;
     private buildPasswordResetTemplate;
     private buildPasswordResetConfirmationTemplate;
@@ -65,3 +79,4 @@ export declare class EmailService {
     sendAdminNotificationEmail(recipientEmail: string, recipientName: string, title: string, message: string, link?: string): Promise<void>;
     private buildAdminNotificationTemplate;
 }
+export {};

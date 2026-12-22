@@ -15,7 +15,7 @@ export declare class AiChatController {
         properties: any[];
         count: number;
     }>;
-    getSession(sessionId: string): Promise<{
+    getSession(sessionId: string, req: any): Promise<{
         success: boolean;
         message: string;
         session?: undefined;
@@ -24,7 +24,7 @@ export declare class AiChatController {
         session: import("./ai-chat.service").ChatSession;
         message?: undefined;
     }>;
-    getLeadScore(userId: string): Promise<{
+    getLeadScore(userId: string, req: any): Promise<{
         success: boolean;
         leadScore: import("./ai-chat.service").LeadScore | null;
     }>;

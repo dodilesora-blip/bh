@@ -20,6 +20,7 @@ const mongoose_2 = require("mongoose");
 const history_schema_1 = require("./schemas/history.schema");
 const log_activity_dto_1 = require("./dto/log-activity.dto");
 Object.defineProperty(exports, "LogActivityDto", { enumerable: true, get: function () { return log_activity_dto_1.LogActivityDto; } });
+const regex_util_1 = require("../common/regex.util");
 let HistoryService = HistoryService_1 = class HistoryService {
     historyModel;
     logger = new common_1.Logger(HistoryService_1.name);
@@ -459,7 +460,7 @@ let HistoryService = HistoryService_1 = class HistoryService {
         if (userId)
             filter.userId = new mongoose_2.Types.ObjectId(userId);
         if (city)
-            filter.city = new RegExp(city, 'i');
+            filter.city = new RegExp((0, regex_util_1.escapeRegex)(city), 'i');
         if (ipAddress)
             filter.ipAddress = ipAddress;
         if (startDate || endDate) {

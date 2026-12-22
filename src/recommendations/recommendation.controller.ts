@@ -1,10 +1,11 @@
 import { Controller, Get, Post, Body, Query, UseGuards, Request, BadRequestException, Logger } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt.auth.guard';
+import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { RecommendationService, RecommendationRequest } from './recommendation.service';
 import { MLSyncService } from './ml-sync.service';
 import { FlaskMLService } from './flask-ml.service';
-import { User } from '../users/schemas/user.schema';
+import { User, UserRole } from '../users/schemas/user.schema';
 
 @ApiTags('recommendations')
 @ApiBearerAuth()
@@ -154,7 +155,10 @@ export class RecommendationController {
 
   // ML Sync Endpoints
 
+  // Admins only: training is heavy work for the server
   @Post('ml/train')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Manually trigger ML model training' })
   @ApiResponse({ status: 200, description: 'ML model training initiated.' })
   async trainMLModel(@Query('force') force?: string) {
@@ -173,6 +177,8 @@ export class RecommendationController {
   }
 
   @Get('ml/status')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Get ML service status' })
   @ApiResponse({ status: 200, description: 'ML service status retrieved.' })
   async getMLStatus() {

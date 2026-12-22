@@ -22,11 +22,17 @@ const listing_boost_schema_1 = require("../payments/schemas/listing-boost.schema
 const wallet_schema_1 = require("../payments/schemas/wallet.schema");
 const subscription_schema_1 = require("../payments/schemas/subscription.schema");
 const subscriptions_service_1 = require("../payments/services/subscriptions.service");
+const host_plans_service_1 = require("../host-plans/host-plans.service");
+const host_plan_tiers_1 = require("../host-plans/host-plan-tiers");
 const listing_boost_service_1 = require("../payments/services/listing-boost.service");
 const wallet_service_1 = require("../payments/services/wallet.service");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
+const booking_changes_service_1 = require("../booking-changes/booking-changes.service");
+const essentials_service_1 = require("../essentials/essentials.service");
+const split_payments_service_1 = require("../split-payments/split-payments.service");
 const momo_util_1 = require("./momo.util");
+const hall_bookings_service_1 = require("../hall-bookings/hall-bookings.service");
 const SOLD_BOOSTS = [listing_boost_schema_1.BoostType.STANDARD, listing_boost_schema_1.BoostType.FEATURED, listing_boost_schema_1.BoostType.HOMEPAGE, listing_boost_schema_1.BoostType.SOCIAL_MEDIA];
 const DURATIONS = [24, 168, 720];
 let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
@@ -39,8 +45,13 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
     subscriptions;
     listingBoosts;
     walletService;
+    dateChanges;
+    essentials;
+    rent;
+    halls;
+    hostPlans;
     logger = new common_1.Logger(PurchaseGateway_1.name);
-    constructor(transactions, boosts, properties, users, wallets, subscriptionDocs, subscriptions, listingBoosts, walletService) {
+    constructor(transactions, boosts, properties, users, wallets, subscriptionDocs, subscriptions, listingBoosts, walletService, dateChanges, essentials, rent, halls, hostPlans) {
         this.transactions = transactions;
         this.boosts = boosts;
         this.properties = properties;
@@ -50,6 +61,11 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
         this.subscriptions = subscriptions;
         this.listingBoosts = listingBoosts;
         this.walletService = walletService;
+        this.dateChanges = dateChanges;
+        this.essentials = essentials;
+        this.rent = rent;
+        this.halls = halls;
+        this.hostPlans = hostPlans;
     }
     async quote(userId, req) {
         const user = await this.users.findById(userId).select('name phoneNumber').lean();
@@ -57,12 +73,80 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
             throw new common_1.NotFoundException('Compte introuvable.');
         const local = (0, momo_util_1.normalizeCmPhone)(user.phoneNumber);
         const base = { customerName: user.name, customerPhone: local ?? undefined };
+        if (req.purpose === 'hall') {
+            if (!req.hallBookingId || !(0, mongoose_2.isValidObjectId)(req.hallBookingId) || !req.hallPart)
+                throw new common_1.BadRequestException('Réservation invalide.');
+            const h = await this.halls.payable(req.hallBookingId, req.hallPart, userId);
+            return {
+                ...base,
+                amount: h.amount,
+                key: `hall:${req.hallBookingId}:${req.hallPart}`,
+                purchase: { label: h.label, hallBookingId: req.hallBookingId, hallPart: req.hallPart, propertyTitle: h.propertyTitle },
+            };
+        }
+        if (req.purpose === 'rent') {
+            if (!req.cycleId || !(0, mongoose_2.isValidObjectId)(req.cycleId))
+                throw new common_1.BadRequestException('Loyer invalide.');
+            const r = await this.rent.payableShare(req.cycleId, userId);
+            return {
+                ...base,
+                amount: r.amount,
+                key: `rent:${req.cycleId}:${userId}`,
+                purchase: { label: r.label, cycleId: req.cycleId, leaseId: r.leaseId },
+            };
+        }
+        if (req.purpose === 'essentials') {
+            if (!req.orderId || !(0, mongoose_2.isValidObjectId)(req.orderId))
+                throw new common_1.BadRequestException('Commande invalide.');
+            const o = await this.essentials.payable(userId, req.orderId);
+            return {
+                ...base,
+                amount: o.amount,
+                key: `ess:${req.orderId}`,
+                purchase: { label: o.label, orderId: req.orderId, orderNumber: o.number },
+            };
+        }
+        if (req.purpose === 'date_change') {
+            if (!req.changeId || !(0, mongoose_2.isValidObjectId)(req.changeId))
+                throw new common_1.BadRequestException('Demande invalide.');
+            const { change, title } = await this.dateChanges.payable(userId, req.changeId);
+            return {
+                ...base,
+                amount: change.amountDue,
+                key: `change:${req.changeId}`,
+                purchase: {
+                    label: title,
+                    propertyTitle: title,
+                    changeId: req.changeId,
+                    bookingId: String(change.bookingId),
+                    checkIn: change.checkIn,
+                    checkOut: change.checkOut,
+                },
+            };
+        }
         if (req.purpose === 'subscription') {
             const plans = await this.subscriptions.getPlans();
             const plan = plans.find((p) => p.name === req.planName);
             if (!plan)
                 throw new common_1.NotFoundException({ code: 'PLAN_NOT_FOUND', message: 'Cette formule n’existe plus.' });
             const cycle = req.billingCycle ?? 'monthly';
+            if ((0, host_plan_tiers_1.isHostPlanName)(plan.name)) {
+                const change = await this.hostPlans.planChange(userId, plan.name, cycle);
+                return {
+                    ...base,
+                    amount: change.amount,
+                    key: `sub:${userId}`,
+                    purchase: {
+                        label: `${plan.displayName} (${cycle})`,
+                        planName: plan.name,
+                        billingCycle: cycle,
+                        change: change.kind,
+                        credit: change.credit,
+                        price: change.price,
+                        startsAt: change.startsAt,
+                    },
+                };
+            }
             const amount = Number(plan.pricing?.[cycle] ?? 0);
             if (!(amount > 0)) {
                 throw new common_1.UnprocessableEntityException({ code: 'PLAN_NOT_PAYABLE', message: 'Cette formule n’est pas payante pour cette période.' });
@@ -129,9 +213,11 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
         if (req.purpose === 'boost') {
             const sub = await this.subscriptions.getUserSubscription(userId);
             if (sub) {
-                const limit = sub.features?.boostsPerMonth ?? 0;
+                const limit = this.boostLimitOf(sub);
                 planBoostsLeft = limit === -1 ? -1 : Math.max(0, limit - (sub.boostsUsed ?? 0));
             }
+            if (planBoostsLeft === 0 && (await this.hostPlans.welcomeBoostLeft(userId)))
+                planBoostsLeft = 1;
         }
         return {
             purpose: req.purpose,
@@ -140,7 +226,7 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
             label: q.purchase.label ?? '',
             purchase: q.purchase,
             walletBalance,
-            canUseWallet: walletBalance >= q.amount && q.amount > 0,
+            canUseWallet: req.purpose !== 'date_change' && req.purpose !== 'essentials' && req.purpose !== 'rent' && req.purpose !== 'hall' && walletBalance >= q.amount && q.amount > 0,
             planBoostsLeft,
             canUsePlanCredit: req.purpose === 'boost' && planBoostsLeft !== 0,
         };
@@ -160,13 +246,14 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
         await this.walletService.creditWallet(userId, amount, `Remboursement : ${label}`, reference);
         await this.wallets.updateOne({ userId: new mongoose_2.Types.ObjectId(userId) }, { $inc: { totalEarned: -amount } });
     }
+    boostLimitOf(sub) {
+        return (0, host_plan_tiers_1.isHostPlanName)(sub?.plan) ? (0, host_plan_tiers_1.tierOf)(sub.plan).boostsPerMonth : sub?.features?.boostsPerMonth ?? 0;
+    }
     async usePlanBoost(userId) {
         const sub = await this.subscriptions.getUserSubscription(userId);
-        if (!sub)
-            return false;
-        const limit = sub.features?.boostsPerMonth ?? 0;
-        if (limit === 0)
-            return false;
+        const limit = sub ? this.boostLimitOf(sub) : 0;
+        if (!sub || limit === 0)
+            return this.hostPlans.takeWelcomeBoost(userId);
         const filter = { _id: sub._id, status: sub.status };
         if (limit !== -1)
             filter.boostsUsed = { $lt: limit };
@@ -175,12 +262,61 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
     }
     async releasePlanBoost(userId) {
         const sub = await this.subscriptions.getUserSubscription(userId);
-        if (sub)
-            await this.subscriptionDocs.updateOne({ _id: sub._id, boostsUsed: { $gt: 0 } }, { $inc: { boostsUsed: -1 } });
+        if (!sub || this.boostLimitOf(sub) === 0)
+            return this.hostPlans.giveBackWelcomeBoost(userId);
+        await this.subscriptionDocs.updateOne({ _id: sub._id, boostsUsed: { $gt: 0 } }, { $inc: { boostsUsed: -1 } });
     }
     async activate(payment, save) {
         const purchase = { ...(payment.purchase ?? {}) };
         const userId = String(payment.userId);
+        if (payment.purpose === 'hall') {
+            const result = await this.halls.markPaid(String(purchase.hallBookingId), purchase.hallPart, {
+                amount: payment.amount,
+                checkoutPaymentId: String(payment._id),
+                method: payment.operator ?? payment.method,
+                providerReference: payment.providerReference,
+                paidAt: payment.paidAt,
+            });
+            if (result === 'not_possible')
+                return { result, purchase, reason: 'hall_part_not_payable' };
+            return { result, purchase: { ...purchase, endsAt: payment.paidAt ?? new Date() } };
+        }
+        if (payment.purpose === 'rent') {
+            const result = await this.rent.markSharePaidFromCheckout(String(purchase.cycleId), userId, {
+                amount: payment.amount,
+                checkoutPaymentId: String(payment._id),
+                method: payment.operator ?? payment.method,
+                providerReference: payment.providerReference,
+                paidAt: payment.paidAt,
+            });
+            if (result === 'not_possible')
+                return { result, purchase, reason: 'rent_share_not_payable' };
+            return { result, purchase: { ...purchase, endsAt: payment.paidAt ?? new Date() } };
+        }
+        if (payment.purpose === 'essentials') {
+            const result = await this.essentials.markPaid(String(purchase.orderId), {
+                checkoutPaymentId: String(payment._id),
+                providerReference: payment.providerReference,
+                method: payment.operator ?? payment.method,
+                paidAt: payment.paidAt,
+            });
+            if (result === 'not_possible')
+                return { result, purchase, reason: 'order_not_payable' };
+            return { result, purchase: { ...purchase, endsAt: payment.paidAt ?? new Date() } };
+        }
+        if (payment.purpose === 'date_change') {
+            const outcome = await this.dateChanges.applyPaid(String(purchase.changeId), {
+                amount: payment.amount,
+                providerReference: payment.providerReference,
+                merchantInvoiceId: payment.merchantInvoiceId,
+                paymentMethod: this.methodOf(payment),
+                paidAt: payment.paidAt,
+                checkoutPaymentId: String(payment._id),
+            });
+            if (!outcome.ok)
+                return { result: 'not_possible', purchase, reason: outcome.reason };
+            return { result: 'activated', purchase: { ...purchase, endsAt: outcome.checkOut } };
+        }
         let tx = purchase.transactionId ? await this.transactions.findById(purchase.transactionId) : null;
         if (payment.purpose === 'subscription') {
             if (tx?.subscriptionId)
@@ -195,7 +331,7 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
                     paymentMethod: this.methodOf(payment),
                     flutterwaveReference: payment.merchantInvoiceId,
                     description: `Subscription: ${purchase.label ?? purchase.planName}`,
-                    metadata: { planName: purchase.planName, billingCycle: purchase.billingCycle, checkoutPaymentId: String(payment._id) },
+                    metadata: { planName: purchase.planName, billingCycle: purchase.billingCycle, credit: purchase.credit ?? 0, checkoutPaymentId: String(payment._id) },
                     platformFee: payment.amount,
                     paymentProcessingFee: 0,
                     netAmount: payment.amount,
@@ -270,6 +406,10 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
     methodOf(payment) {
         if (payment.method === 'card')
             return transaction_schema_1.PaymentMethod.CARD;
+        if (payment.method === 'app_store')
+            return transaction_schema_1.PaymentMethod.APP_STORE;
+        if (payment.method === 'google_play')
+            return transaction_schema_1.PaymentMethod.GOOGLE_PLAY;
         if (payment.method === 'wallet' || payment.method === 'plan_credit')
             return transaction_schema_1.PaymentMethod.WALLET;
         return payment.operator === 'orange_money' ? transaction_schema_1.PaymentMethod.ORANGE_MONEY : transaction_schema_1.PaymentMethod.MTN_MOMO;
@@ -287,6 +427,8 @@ exports.PurchaseGateway = PurchaseGateway = PurchaseGateway_1 = __decorate([
     __param(6, (0, common_1.Inject)((0, common_1.forwardRef)(() => subscriptions_service_1.SubscriptionsService))),
     __param(7, (0, common_1.Inject)((0, common_1.forwardRef)(() => listing_boost_service_1.ListingBoostService))),
     __param(8, (0, common_1.Inject)((0, common_1.forwardRef)(() => wallet_service_1.WalletService))),
+    __param(9, (0, common_1.Inject)((0, common_1.forwardRef)(() => booking_changes_service_1.BookingChangesService))),
+    __param(12, (0, common_1.Inject)((0, common_1.forwardRef)(() => hall_bookings_service_1.HallBookingsService))),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
@@ -295,6 +437,11 @@ exports.PurchaseGateway = PurchaseGateway = PurchaseGateway_1 = __decorate([
         mongoose_2.Model,
         subscriptions_service_1.SubscriptionsService,
         listing_boost_service_1.ListingBoostService,
-        wallet_service_1.WalletService])
+        wallet_service_1.WalletService,
+        booking_changes_service_1.BookingChangesService,
+        essentials_service_1.EssentialsService,
+        split_payments_service_1.SplitPaymentsService,
+        hall_bookings_service_1.HallBookingsService,
+        host_plans_service_1.HostPlansService])
 ], PurchaseGateway);
 //# sourceMappingURL=purchase.gateway.js.map

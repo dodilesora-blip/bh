@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const newsletter_service_1 = require("./newsletter.service");
 const newsletter_dto_1 = require("./dto/newsletter.dto");
+const unsubscribe_token_1 = require("./unsubscribe-token");
 let NewsletterController = class NewsletterController {
     newsletterService;
     constructor(newsletterService) {
@@ -25,8 +26,28 @@ let NewsletterController = class NewsletterController {
     subscribe(dto) {
         return this.newsletterService.subscribe(dto);
     }
-    unsubscribe(email) {
+    unsubscribe(email, token) {
+        if (!(0, unsubscribe_token_1.isValidUnsubscribeToken)(email, token))
+            throw new common_1.ForbiddenException('This unsubscribe link is not valid.');
         return this.newsletterService.unsubscribe(email);
+    }
+    async unsubscribeFromEmail(email, token) {
+        const ok = (0, unsubscribe_token_1.isValidUnsubscribeToken)(email, token);
+        if (ok)
+            await this.newsletterService.unsubscribe(email);
+        const [title, text] = ok
+            ? [
+                'You are unsubscribed',
+                'You will no longer receive the HoroHouse newsletter. / Vous ne recevrez plus la newsletter HoroHouse.',
+            ]
+            : [
+                'This link is not valid',
+                'Use the unsubscribe link from your latest email. / Utilisez le lien de votre dernier e-mail.',
+            ];
+        return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HoroHouse</title></head>
+<body style="font-family:system-ui,sans-serif;background:#F3F7FF;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px">
+<div style="background:#fff;border-radius:20px;padding:32px;max-width:420px;text-align:center;box-shadow:0 10px 30px rgba(16,32,74,.08)">
+<h1 style="font-size:22px;color:#10204A;margin:0 0 10px">${title}</h1><p style="color:#5B6785;line-height:1.5;margin:0">${text}</p></div></body></html>`;
     }
 };
 exports.NewsletterController = NewsletterController;
@@ -40,12 +61,25 @@ __decorate([
 ], NewsletterController.prototype, "subscribe", null);
 __decorate([
     (0, common_1.Patch)('unsubscribe'),
-    (0, swagger_1.ApiOperation)({ summary: 'Unsubscribe from newsletter' }),
+    (0, swagger_1.ApiOperation)({
+        summary: 'Unsubscribe from newsletter (signed link token required)',
+    }),
     __param(0, (0, common_1.Query)('email')),
+    __param(1, (0, common_1.Query)('token')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", void 0)
 ], NewsletterController.prototype, "unsubscribe", null);
+__decorate([
+    (0, common_1.Get)('unsubscribe'),
+    (0, common_1.Header)('Content-Type', 'text/html; charset=utf-8'),
+    (0, swagger_1.ApiOperation)({ summary: 'Unsubscribe from the newsletter email link' }),
+    __param(0, (0, common_1.Query)('email')),
+    __param(1, (0, common_1.Query)('token')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], NewsletterController.prototype, "unsubscribeFromEmail", null);
 exports.NewsletterController = NewsletterController = __decorate([
     (0, swagger_1.ApiTags)('Newsletter'),
     (0, common_1.Controller)('newsletter'),

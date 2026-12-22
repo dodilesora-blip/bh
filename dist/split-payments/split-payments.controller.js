@@ -35,8 +35,9 @@ let SplitPaymentsController = class SplitPaymentsController {
     getLandlordCycles(req, status) {
         return this.splitPaymentsService.findByLandlord(req.user._id.toString(), status);
     }
-    getCyclesByLease(leaseId) {
-        return this.splitPaymentsService.findByLease(leaseId);
+    getCyclesByLease(leaseId, req) {
+        const isAdmin = req.user.role === user_schema_1.UserRole.ADMIN;
+        return this.splitPaymentsService.findByLease(leaseId, isAdmin ? undefined : req.user._id.toString());
     }
     initiateCharge(cycleId, req, dto) {
         return this.splitPaymentsService.initiateCharge(cycleId, dto, req.user._id.toString());
@@ -47,8 +48,8 @@ let SplitPaymentsController = class SplitPaymentsController {
     getMyPayments(req) {
         return this.splitPaymentsService.findMyPayments(req.user._id.toString());
     }
-    getCycle(cycleId) {
-        return this.splitPaymentsService.findById(cycleId);
+    getCycle(cycleId, req) {
+        return this.splitPaymentsService.findByIdFor(cycleId, req.user._id.toString(), req.user.role === user_schema_1.UserRole.ADMIN);
     }
     markDisbursed(cycleId, req, body) {
         return this.splitPaymentsService.markDisbursed(cycleId, req.user._id.toString(), body.disbursementTransactionId);
@@ -92,8 +93,9 @@ __decorate([
     (0, swagger_1.ApiOperation)({ summary: 'Get all cycles for a specific lease' }),
     (0, swagger_1.ApiParam)({ name: 'leaseId' }),
     __param(0, (0, common_1.Param)('leaseId')),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", void 0)
 ], SplitPaymentsController.prototype, "getCyclesByLease", null);
 __decorate([
@@ -134,8 +136,9 @@ __decorate([
     (0, swagger_1.ApiOperation)({ summary: 'Get a single payment cycle by ID' }),
     (0, swagger_1.ApiParam)({ name: 'cycleId' }),
     __param(0, (0, common_1.Param)('cycleId')),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", void 0)
 ], SplitPaymentsController.prototype, "getCycle", null);
 __decorate([

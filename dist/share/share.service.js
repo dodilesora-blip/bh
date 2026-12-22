@@ -54,7 +54,7 @@ let ShareService = class ShareService {
         this.userModel = userModel;
     }
     webBase() {
-        return (process.env.PUBLIC_WEB_URL || 'https://horohouse.com').replace(/\/+$/, '');
+        return (process.env.PUBLIC_WEB_URL || 'https://www.horohouse.com').replace(/\/+$/, '');
     }
     apiBase() {
         return (process.env.API_URL || process.env.BACKEND_URL || 'https://horohouse.com/api').replace(/\/+$/, '');

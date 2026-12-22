@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const class_validator_1 = require("class-validator");
 const wallet_service_1 = require("../services/wallet.service");
+const host_payouts_service_1 = require("../services/host-payouts.service");
 const jwt_auth_guard_1 = require("../../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../../auth/guards/roles.guard");
 const user_schema_1 = require("../../users/schemas/user.schema");
@@ -90,16 +91,27 @@ __decorate([
 ], MobileMoneyDto.prototype, "provider", void 0);
 class AutoWithdrawDto {
     threshold;
+    enabled;
 }
 __decorate([
     (0, class_validator_1.IsNumber)(),
     (0, class_validator_1.Min)(0),
     __metadata("design:type", Number)
 ], AutoWithdrawDto.prototype, "threshold", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], AutoWithdrawDto.prototype, "enabled", void 0);
 let WalletController = class WalletController {
     walletService;
-    constructor(walletService) {
+    hostPayouts;
+    constructor(walletService, hostPayouts) {
         this.walletService = walletService;
+        this.hostPayouts = hostPayouts;
+    }
+    async getHeldPayouts(req) {
+        return this.hostPayouts.listHeld(String(req.user._id ?? req.user.id));
     }
     async getWallet(req) {
         return this.walletService.getOrCreateWallet(req.user.id);
@@ -137,21 +149,36 @@ let WalletController = class WalletController {
         return this.walletService.updateMobileMoneyAccount(req.user.id, dto);
     }
     async enableAutoWithdrawal(dto, req) {
+        if (dto?.enabled === false)
+            return this.walletService.disableAutoWithdrawal(req.user.id);
         if (!dto || typeof dto.threshold !== 'number') {
             throw new common_1.BadRequestException('threshold is required');
         }
         return this.walletService.enableAutoWithdrawal(req.user.id, dto.threshold);
     }
-    async getTransactions(req, limit) {
+    async getTransactions(req, limit, from, to) {
         const n = limit ? parseInt(limit, 10) : NaN;
         const l = Number.isFinite(n) ? Math.min(Math.max(n, 1), 200) : undefined;
-        return this.walletService.getTransactions(req.user.id, l);
+        const fromDate = from ? new Date(from) : undefined;
+        const toDate = to ? new Date(to) : undefined;
+        if ((fromDate && isNaN(fromDate.getTime())) || (toDate && isNaN(toDate.getTime()))) {
+            throw new common_1.BadRequestException('from and to must be ISO dates');
+        }
+        return this.walletService.getTransactions(req.user.id, l, fromDate, toDate);
     }
     async getWalletStats(req) {
         return this.walletService.getWalletStats(req.user.id);
     }
 };
 exports.WalletController = WalletController;
+__decorate([
+    (0, common_1.Get)('held-payouts'),
+    (0, swagger_1.ApiOperation)({ summary: 'Booking income not withdrawable yet, and when it will be' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], WalletController.prototype, "getHeldPayouts", null);
 __decorate([
     (0, common_1.Get)(),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
@@ -222,8 +249,8 @@ __decorate([
 __decorate([
     (0, common_1.Post)('auto-withdraw'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
-    (0, swagger_1.ApiOperation)({ summary: 'Enable auto-withdrawal with threshold' }),
-    (0, swagger_1.ApiResponse)({ status: 200, description: 'Auto-withdrawal enabled' }),
+    (0, swagger_1.ApiOperation)({ summary: 'Turn auto-withdrawal on (with a threshold) or off ({ enabled: false })' }),
+    (0, swagger_1.ApiResponse)({ status: 200, description: 'Auto-withdrawal updated' }),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -235,11 +262,15 @@ __decorate([
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, swagger_1.ApiOperation)({ summary: 'Get wallet transactions' }),
     (0, swagger_1.ApiQuery)({ name: 'limit', required: false, type: Number }),
+    (0, swagger_1.ApiQuery)({ name: 'from', required: false, type: String, description: 'ISO date: only transactions at or after it' }),
+    (0, swagger_1.ApiQuery)({ name: 'to', required: false, type: String, description: 'ISO date: only transactions before it' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Transactions retrieved' }),
     __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Query)('limit')),
+    __param(2, (0, common_1.Query)('from')),
+    __param(3, (0, common_1.Query)('to')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, String]),
+    __metadata("design:paramtypes", [Object, String, String, String]),
     __metadata("design:returntype", Promise)
 ], WalletController.prototype, "getTransactions", null);
 __decorate([
@@ -257,6 +288,7 @@ exports.WalletController = WalletController = __decorate([
     (0, swagger_1.ApiBearerAuth)('JWT-auth'),
     (0, common_1.Controller)('wallet'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
-    __metadata("design:paramtypes", [wallet_service_1.WalletService])
+    __metadata("design:paramtypes", [wallet_service_1.WalletService,
+        host_payouts_service_1.HostPayoutsService])
 ], WalletController);
 //# sourceMappingURL=wallet.controller.js.map

@@ -13,6 +13,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BookingsController = void 0;
+const throttler_1 = require("@nestjs/throttler");
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const bookings_service_1 = require("./bookings.service");
@@ -20,6 +21,7 @@ const booking_dto_1 = require("./dto/booking.dto");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
+const team_areas_1 = require("../auth/team-areas");
 let BookingsController = class BookingsController {
     bookingsService;
     constructor(bookingsService) {
@@ -36,6 +38,9 @@ let BookingsController = class BookingsController {
     }
     async cancelBooking(id, dto, req) {
         return this.bookingsService.cancelBooking(id, dto, req.user);
+    }
+    async requestInstead(id, body, req) {
+        return this.bookingsService.requestInstead(id, req.user, typeof body?.note === 'string' ? body.note : undefined);
     }
     async getHostBookings(req, query) {
         return this.bookingsService.getHostBookings(req.user._id.toString(), query);
@@ -84,7 +89,8 @@ let BookingsController = class BookingsController {
 exports.BookingsController = BookingsController;
 __decorate([
     (0, common_1.Post)(),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60_000 } }),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.STUDENT, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Request a booking for a short-term property' }),
     (0, swagger_1.ApiResponse)({ status: 201, description: 'Booking created (pending or instantly confirmed)' }),
@@ -98,7 +104,7 @@ __decorate([
 ], BookingsController.prototype, "createBooking", null);
 __decorate([
     (0, common_1.Get)('my'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.STUDENT, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: "Get the current user's bookings (as guest)" }),
     (0, swagger_1.ApiQuery)({ name: 'page', required: false, type: Number }),
@@ -116,7 +122,7 @@ __decorate([
 ], BookingsController.prototype, "getMyBookings", null);
 __decorate([
     (0, common_1.Get)(':id/cancellation-preview'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.STUDENT, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'What cancelling now would refund (same rules as cancel)' }),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'Booking ID' }),
@@ -128,7 +134,7 @@ __decorate([
 ], BookingsController.prototype, "getCancellationPreview", null);
 __decorate([
     (0, common_1.Patch)(':id/cancel'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.STUDENT, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiBearerAuth)(),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
     (0, swagger_1.ApiOperation)({ summary: 'Cancel a booking (guest, host, or admin)' }),
@@ -143,6 +149,20 @@ __decorate([
     __metadata("design:paramtypes", [String, booking_dto_1.CancelBookingDto, Object]),
     __metadata("design:returntype", Promise)
 ], BookingsController.prototype, "cancelBooking", null);
+__decorate([
+    (0, common_1.Post)(':id/request-instead'),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.STUDENT, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, swagger_1.ApiBearerAuth)(),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    (0, swagger_1.ApiOperation)({ summary: 'The payment didn’t go through: send this Instant Book to the host as a request instead' }),
+    (0, swagger_1.ApiParam)({ name: 'id', description: 'Booking ID' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object, Object]),
+    __metadata("design:returntype", Promise)
+], BookingsController.prototype, "requestInstead", null);
 __decorate([
     (0, common_1.Get)('hosting'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
@@ -268,6 +288,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('admin/all'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: Get all bookings across the platform' }),
     (0, swagger_1.ApiQuery)({ name: 'page', required: false, type: Number }),
@@ -284,6 +305,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('admin/stats'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: Get booking statistics and revenue' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Booking statistics' }),
@@ -307,7 +329,7 @@ __decorate([
 ], BookingsController.prototype, "updatePayment", null);
 __decorate([
     (0, common_1.Get)(':id'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.STUDENT, user_schema_1.UserRole.GUEST, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Get booking details (guest, host, or admin)' }),
     (0, swagger_1.ApiParam)({ name: 'id', description: 'Booking ID' }),

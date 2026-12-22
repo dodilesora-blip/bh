@@ -97,8 +97,8 @@ let RecommendationService = RecommendationService_1 = class RecommendationServic
                 .map(id => new mongoose_2.Types.ObjectId(id));
             const properties = await this.propertyModel
                 .find({ _id: { $in: propertyIds } })
-                .populate('ownerId', 'name profilePicture email')
-                .populate('agentId', 'name profilePicture agency email')
+                .populate('ownerId', 'name profilePicture')
+                .populate('agentId', 'name profilePicture agency')
                 .exec();
             const propertyMap = new Map(properties.map(p => [p._id.toString(), p]));
             return flaskRecommendations

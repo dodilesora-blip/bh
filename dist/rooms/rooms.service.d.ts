@@ -18,14 +18,17 @@ export interface RoomAvailabilityResult {
         bookingId: Types.ObjectId;
     }[];
 }
+import { CoHostsService } from '../co-hosts/co-hosts.service';
 export declare class RoomsService {
     private roomModel;
     private bookingModel;
     private propertyModel;
+    private readonly coHosts;
     private readonly logger;
-    constructor(roomModel: Model<RoomDocument>, bookingModel: Model<BookingDocument>, propertyModel: Model<PropertyDocument>);
+    constructor(roomModel: Model<RoomDocument>, bookingModel: Model<BookingDocument>, propertyModel: Model<PropertyDocument>, coHosts: CoHostsService);
     createRoom(dto: CreateRoomDto, user: User): Promise<Room>;
     getRoomsByProperty(propertyId: string, includeInactive?: boolean): Promise<Room[]>;
+    private convertLegacyRooms;
     getRoomById(roomId: string): Promise<Room>;
     updateRoom(roomId: string, dto: UpdateRoomDto, user: User): Promise<Room>;
     deleteRoom(roomId: string, user: User): Promise<void>;
@@ -44,6 +47,8 @@ export declare class RoomsService {
     getRoomAvailability(roomId: string, from: Date, to: Date): Promise<RoomAvailabilityResult>;
     assertRoomDatesAvailable(roomId: string, checkIn: Date, checkOut: Date, excludeBookingId?: string): Promise<void>;
     private findRoomOrThrow;
+    private assertCanManageCalendar;
+    assertCanManageRoom(roomId: string, user: User): Promise<void>;
     private assertCanManage;
     fetchAndParseIcal(url: string): Promise<{
         from: Date;

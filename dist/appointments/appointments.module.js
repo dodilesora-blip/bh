@@ -11,8 +11,10 @@ const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const appointments_controller_1 = require("./appointments.controller");
 const appointments_service_1 = require("./appointments.service");
+const viewings_service_1 = require("./viewings.service");
 const appointment_schema_1 = require("./schemas/appointment.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
+const notifications_module_1 = require("../notifications/notifications.module");
 let AppointmentsModule = class AppointmentsModule {
 };
 exports.AppointmentsModule = AppointmentsModule;
@@ -22,11 +24,12 @@ exports.AppointmentsModule = AppointmentsModule = __decorate([
             mongoose_1.MongooseModule.forFeature([
                 { name: appointment_schema_1.Appointment.name, schema: appointment_schema_1.AppointmentSchema },
                 { name: property_schema_1.Property.name, schema: property_schema_1.PropertySchema }
-            ])
+            ]),
+            notifications_module_1.NotificationsModule,
         ],
         controllers: [appointments_controller_1.AppointmentsController],
-        providers: [appointments_service_1.AppointmentsService],
-        exports: [appointments_service_1.AppointmentsService],
+        providers: [appointments_service_1.AppointmentsService, viewings_service_1.ViewingsService],
+        exports: [appointments_service_1.AppointmentsService, viewings_service_1.ViewingsService],
     })
 ], AppointmentsModule);
 //# sourceMappingURL=appointments.module.js.map

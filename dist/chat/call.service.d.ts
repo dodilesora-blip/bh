@@ -17,6 +17,7 @@ export declare class CallService {
     endCall(userId: string, dto: EndCallDto): Promise<Call>;
     addIceCandidate(callId: string, candidate: any): Promise<void>;
     updateCallQuality(dto: UpdateCallQualityDto): Promise<Call>;
+    getCallFor(callId: string, userId: string): Promise<Call>;
     getCall(callId: string): Promise<Call>;
     getCallHistory(conversationId: string, userId: string, limit?: number): Promise<Call[]>;
     getUserCallHistory(userId: string, limit?: number): Promise<Call[]>;

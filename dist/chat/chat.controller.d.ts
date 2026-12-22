@@ -10,7 +10,22 @@ export declare class ChatController {
     private readonly chatGateway;
     constructor(chatService: ChatService, callService: CallService, chatGateway: ChatGateway);
     createConversation(req: any, dto: CreateConversationDto): Promise<import("./schemas/conversation.schema").Conversation>;
+    createSupportConversation(req: any): Promise<import("./schemas/conversation.schema").Conversation>;
     getConversations(req: any, query: GetConversationsQueryDto): Promise<any>;
+    getBlocked(req: any): Promise<{
+        _id: string;
+        name: string;
+        profilePicture?: string;
+    }[]>;
+    isBlocked(req: any, userId: string): Promise<{
+        blocked: boolean;
+    }>;
+    block(req: any, userId: string): Promise<{
+        blocked: boolean;
+    }>;
+    unblock(req: any, userId: string): Promise<{
+        blocked: boolean;
+    }>;
     getConversation(req: any, id: string): Promise<import("./schemas/conversation.schema").Conversation>;
     archiveConversation(req: any, id: string, dto: ArchiveConversationDto): Promise<import("./schemas/conversation.schema").Conversation>;
     deleteConversation(req: any, id: string): Promise<{
@@ -34,7 +49,7 @@ export declare class ChatController {
     }): Promise<{
         message: string;
     }>;
-    editMessage(req: any, messageId: string, dto: EditMessageDto): Promise<import("./schemas/message.schema").Message>;
+    editMessage(req: any, messageId: string, dto: EditMessageDto): Promise<any>;
     deleteMessage(req: any, messageId: string): Promise<{
         message: string;
     }>;
@@ -43,6 +58,6 @@ export declare class ChatController {
     }>;
     getConversationCallHistory(req: any, conversationId: string, limit?: number): Promise<import("./schemas/call.schema").Call[]>;
     getUserCallHistory(req: any, limit?: number): Promise<import("./schemas/call.schema").Call[]>;
-    getCall(id: string): Promise<import("./schemas/call.schema").Call>;
+    getCall(req: any, id: string): Promise<import("./schemas/call.schema").Call>;
     initiateCall(req: any, dto: InitiateCallDto): Promise<import("./schemas/call.schema").Call>;
 }

@@ -14,6 +14,12 @@ export declare enum PaymentStatus {
     REFUNDED = "refunded",
     PARTIAL = "partial"
 }
+export declare enum PayoutStatus {
+    HELD = "held",
+    FROZEN = "frozen",
+    RELEASED = "released",
+    REVERSED = "reversed"
+}
 export declare enum CancellationPolicy {
     FLEXIBLE = "flexible",
     MODERATE = "moderate",
@@ -43,6 +49,16 @@ export interface BookingPriceBreakdown {
     totalAmount: number;
     extraGuests?: number;
     extraGuestFee?: number;
+    breakfastFee?: number;
+    promoCode?: string;
+    promoPercent?: number;
+    promoDiscount?: number;
+}
+export interface BookingPayout {
+    status: PayoutStatus;
+    amount: number;
+    releaseAt: Date;
+    releasedAt?: Date;
 }
 export interface BookingCancellation {
     cancelledBy: CancelledBy;
@@ -63,6 +79,7 @@ export declare class Booking {
     nights: number;
     guests: BookingGuest;
     priceBreakdown: BookingPriceBreakdown;
+    withBreakfast?: boolean;
     currency: string;
     status: BookingStatus;
     paymentStatus: PaymentStatus;
@@ -74,7 +91,11 @@ export declare class Booking {
     isInstantBook: boolean;
     confirmedAt?: Date;
     expiresAt?: Date;
+    holdReleasedAt?: Date;
+    requestedAfterPaymentFailedAt?: Date;
     cancellation?: BookingCancellation;
+    payout?: BookingPayout;
+    issueRefundAmount?: number;
     actualCheckIn?: Date;
     actualCheckOut?: Date;
     guestReviewLeft: boolean;

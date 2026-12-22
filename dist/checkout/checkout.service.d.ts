@@ -3,10 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { Model } from 'mongoose';
 import { BookingPaymentGateway } from './booking-payment.gateway';
 import { CamerPayClient } from './camerpay.client';
-import { CheckoutQuoteQueryDto, CreateCheckoutPaymentDto } from './dto/create-checkout-payment.dto';
+import { CheckoutQuoteQueryDto, CreateCheckoutPaymentDto, StorePurchaseDto } from './dto/create-checkout-payment.dto';
 import { PurchaseGateway, QuoteView } from './purchase.gateway';
 import { CheckoutPaymentDocument, CheckoutPurpose, CheckoutStatus } from './schemas/checkout-payment.schema';
 import { NotificationsService } from '../notifications/notifications.service';
+import { StoreVerifyService } from './store-verify.service';
 export interface CheckoutPaymentView {
     id: string;
     purpose: CheckoutPurpose;
@@ -20,6 +21,12 @@ export interface CheckoutPaymentView {
         boostType?: string;
         duration?: number;
         endsAt?: string;
+        changeId?: string;
+        bookingId?: string;
+        checkIn?: string;
+        checkOut?: string;
+        orderId?: string;
+        orderNumber?: string;
     };
     method: 'mobile_money' | 'card' | 'wallet' | 'plan_credit';
     operator?: string;
@@ -39,6 +46,7 @@ export declare class CheckoutService implements OnModuleInit {
     private readonly bookings;
     private readonly purchases;
     private readonly notifications?;
+    private readonly store?;
     private readonly logger;
     private readonly publicApiUrl;
     private readonly momoTtlMs;
@@ -46,15 +54,17 @@ export declare class CheckoutService implements OnModuleInit {
     private readonly returnSchemes;
     private readonly frontendUrl?;
     private readonly defaultAppReturn;
-    constructor(payments: Model<CheckoutPaymentDocument>, camerpay: CamerPayClient, bookings: BookingPaymentGateway, purchases: PurchaseGateway, config: ConfigService, notifications?: NotificationsService | undefined);
+    constructor(payments: Model<CheckoutPaymentDocument>, camerpay: CamerPayClient, bookings: BookingPaymentGateway, purchases: PurchaseGateway, config: ConfigService, notifications?: NotificationsService | undefined, store?: StoreVerifyService | undefined);
     onModuleInit(): Promise<void>;
     quote(userId: string, dto: CheckoutQuoteQueryDto): Promise<QuoteView>;
     private resolveMomo;
     private checkLimits;
+    private releaseBookingHold;
     createPayment(userId: string, dto: CreateCheckoutPaymentDto): Promise<CheckoutPaymentView>;
     private createPurchasePayment;
     private payInstantly;
     private samePurchase;
+    storePurchase(userId: string, dto: StorePurchaseDto): Promise<CheckoutPaymentView>;
     getPayment(userId: string, paymentId: string): Promise<CheckoutPaymentView>;
     cancelPayment(userId: string, paymentId: string): Promise<CheckoutPaymentView>;
     handleWebhook(rawBody: Buffer | undefined, signature: string | string[] | undefined): Promise<{

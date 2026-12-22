@@ -14,7 +14,10 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 var PropertiesService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PropertiesService = void 0;
+exports.listingKindQuery = listingKindQuery;
 const common_1 = require("@nestjs/common");
+const host_plans_service_1 = require("../host-plans/host-plans.service");
+const host_insights_service_1 = require("../host-plans/host-insights.service");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const axios_1 = require("axios");
@@ -24,32 +27,131 @@ const ical_util_1 = require("../common/ical.util");
 const MAX_EXTERNAL_CALENDARS = 5;
 const cloudinary_1 = require("../utils/cloudinary");
 const watermark_service_1 = require("../watermark/watermark.service");
+const co_hosts_service_1 = require("../co-hosts/co-hosts.service");
+const flexible_dates_util_1 = require("./flexible-dates.util");
 const property_schema_1 = require("./schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const history_service_1 = require("../history/history.service");
 const history_schema_1 = require("../history/schemas/history.schema");
 const user_interactions_service_1 = require("../user-interactions/user-interactions.service");
 const user_interaction_schema_1 = require("../user-interactions/schemas/user-interaction.schema");
+const regex_util_1 = require("../common/regex.util");
+const nearby_service_1 = require("../geocoding/nearby.service");
+const calendar_hold_1 = require("../bookings/calendar-hold");
+const event_hall_1 = require("./event-hall");
+const notifications_service_1 = require("../notifications/notifications.service");
+const notification_schema_1 = require("../notifications/schemas/notification.schema");
+function listingKindQuery(kind) {
+    return {
+        ...(Object.values(property_schema_1.ListingType).includes(kind.listingType) ? { listingType: kind.listingType } : {}),
+        ...(Object.values(property_schema_1.PropertyType).includes(kind.propertyType) ? { type: kind.propertyType } : {}),
+        ...(kind.isStudentFriendly ? { isStudentFriendly: true } : {}),
+    };
+}
+const SALE_GONE = 'Homes for sale are no longer listed on HoroHouse. You can list it to rent instead.';
 let PropertiesService = PropertiesService_1 = class PropertiesService {
     propertyModel;
     userModel;
     historyService;
     userInteractionsService;
     watermarkService;
+    coHosts;
+    hostPlans;
+    hostInsights;
+    nearby;
+    notifications;
     logger = new common_1.Logger(PropertiesService_1.name);
     cache = new Map();
     CACHE_TTL_MS = 60_000;
     POPULAR_CITIES_TTL_MS = 5 * 60_000;
     FEATURED_TTL_MS = 2 * 60_000;
-    constructor(propertyModel, userModel, historyService, userInteractionsService, watermarkService) {
+    constructor(propertyModel, userModel, historyService, userInteractionsService, watermarkService, coHosts, hostPlans, hostInsights, nearby, notifications) {
         this.propertyModel = propertyModel;
         this.userModel = userModel;
         this.historyService = historyService;
         this.userInteractionsService = userInteractionsService;
         this.watermarkService = watermarkService;
+        this.coHosts = coHosts;
+        this.hostPlans = hostPlans;
+        this.hostInsights = hostInsights;
+        this.nearby = nearby;
+        this.notifications = notifications;
+    }
+    async notifyReviewDecision(listing, approved, reason) {
+        if (!this.notifications || !listing)
+            return;
+        const id = String(listing._id ?? '');
+        const title = String(listing.title ?? '').trim() || 'Your listing';
+        const people = [listing.ownerId, listing.agentId]
+            .map((p) => String(p?._id ?? p ?? ''))
+            .filter((p, i, all) => mongoose_2.Types.ObjectId.isValid(p) && all.indexOf(p) === i);
+        const why = reason?.trim();
+        const en = approved
+            ? { title: 'Your listing is live', message: `"${title}" was approved. Guests can now find it.` }
+            : {
+                title: 'Your listing wasn’t approved',
+                message: `"${title}" needs changes${why ? `: ${why}` : '.'} Edit it and we’ll check it again.`,
+            };
+        const fr = approved
+            ? { title: 'Votre annonce est en ligne', message: `« ${title} » a été approuvée. Les voyageurs peuvent maintenant la trouver.` }
+            : {
+                title: 'Votre annonce n’a pas été approuvée',
+                message: `« ${title} » doit être modifiée${why ? ` : ${why}` : '.'} Modifiez-la et nous la vérifierons à nouveau.`,
+            };
+        await Promise.all(people.map((userId) => this.notifications.create({
+            userId,
+            type: notification_schema_1.NotificationType.PROPERTY_UPDATE,
+            ...en,
+            link: `/property/${id}`,
+            metadata: { propertyId: id, kind: approved ? 'listing_approved' : 'listing_rejected', ...(why ? { reason: why } : {}) },
+        }, fr).catch((e) => this.logger.error(`Listing ${id}: review notice to ${userId} failed: ${e?.message}`))));
+    }
+    async getNearby(id) {
+        if (!mongoose_2.Types.ObjectId.isValid(id))
+            throw new common_1.NotFoundException('Property not found');
+        const p = await this.propertyModel.findById(id).select('+nearbyPlaces latitude longitude location isActive').lean().exec();
+        if (!p)
+            throw new common_1.NotFoundException('Property not found');
+        const lat = Number(p.latitude ?? p.location?.coordinates?.[1]);
+        const lon = Number(p.longitude ?? p.location?.coordinates?.[0]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0))
+            return { radius: nearby_service_1.NEARBY_RADIUS, places: [] };
+        const cached = p.nearbyPlaces;
+        const fresh = cached?.fetchedAt && Date.now() - new Date(cached.fetchedAt).getTime() < 30 * 24 * 60 * 60 * 1000;
+        const samePlace = cached && Math.abs(cached.lat - lat) < 0.0005 && Math.abs(cached.lon - lon) < 0.0005;
+        if (fresh && samePlace)
+            return { radius: nearby_service_1.NEARBY_RADIUS, places: cached.places ?? [] };
+        if (!this.nearby)
+            return { radius: nearby_service_1.NEARBY_RADIUS, places: cached?.places ?? [] };
+        try {
+            const places = await this.nearby.around(lat, lon);
+            await this.propertyModel.updateOne({ _id: id }, { $set: { nearbyPlaces: { fetchedAt: new Date(), lat, lon, places } } }).exec();
+            return { radius: nearby_service_1.NEARBY_RADIUS, places };
+        }
+        catch (err) {
+            if (cached?.places?.length && samePlace)
+                return { radius: nearby_service_1.NEARBY_RADIUS, places: cached.places };
+            throw err;
+        }
     }
     async onModuleInit() {
         await this.ensureIndexes();
+        await this.hideSaleListings();
+    }
+    async hideSaleListings() {
+        try {
+            const res = await this.propertyModel
+                .updateMany({ listingType: property_schema_1.ListingType.SALE, isActive: true }, { $set: { isActive: false } })
+                .exec();
+            if (res.modifiedCount > 0) {
+                this.cacheInvalidate('featured_');
+                this.cacheInvalidate('recent_');
+                this.logger.log(`Selling removed: ${res.modifiedCount} listing(s) for sale switched off`);
+            }
+        }
+        catch (e) {
+            this.logger.error(`Could not switch off listings for sale: ${e?.message}`);
+        }
     }
     async ensureIndexes() {
         try {
@@ -92,7 +194,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
     }
     async create(createPropertyDto, user) {
         try {
-            const { latitude, longitude, ...restDto } = createPropertyDto;
+            const { latitude, longitude, onBehalfOf, ...restDto } = createPropertyDto;
             if (latitude !== undefined && longitude !== undefined) {
                 if (!this.isValidCoordinate(latitude, longitude)) {
                     throw new common_1.BadRequestException('Invalid coordinates provided');
@@ -108,20 +210,45 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 }
                 : {};
             const isAdmin = user.role === user_schema_1.UserRole.ADMIN;
+            if (createPropertyDto.listingType === property_schema_1.ListingType.SALE) {
+                throw new common_1.BadRequestException(SALE_GONE);
+            }
+            if (createPropertyDto.listingType === property_schema_1.ListingType.EVENT_HALL) {
+                const hall = (0, event_hall_1.cleanEventHall)(createPropertyDto.eventHall);
+                restDto.eventHall = hall;
+                restDto.price = (0, event_hall_1.hallFromPrice)(hall);
+                restDto.type = property_schema_1.PropertyType.EVENT_HALL;
+                createPropertyDto.pricingUnit = property_schema_1.PricingUnit.DAILY;
+            }
+            else {
+                delete restDto.eventHall;
+            }
             if (createPropertyDto.listingType === property_schema_1.ListingType.SHORT_TERM) {
                 this.validateShortTermFields(createPropertyDto);
+            }
+            let owner = { _id: user._id, role: user.role };
+            const forHost = isAdmin && !!onBehalfOf;
+            if (forHost) {
+                const host = await this.userModel.findById(onBehalfOf).select('_id role isActive').lean().exec();
+                if (!host || host.isActive === false)
+                    throw new common_1.BadRequestException('Host account not found');
+                if (![user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD].includes(host.role)) {
+                    throw new common_1.BadRequestException('This account is not a host, landlord or agent account');
+                }
+                owner = { _id: host._id, role: host.role };
             }
             const property = new this.propertyModel({
                 ...restDto,
                 ...locationData,
                 latitude,
                 longitude,
-                ownerId: user._id,
-                agentId: user.role === user_schema_1.UserRole.AGENT ? user._id : undefined,
+                ownerId: owner._id,
+                agentId: owner.role === user_schema_1.UserRole.AGENT ? owner._id : undefined,
                 slug: this.generateSlug(createPropertyDto.title),
                 keywords: this.generateKeywords(createPropertyDto),
                 approvalStatus: isAdmin ? property_schema_1.ApprovalStatus.APPROVED : property_schema_1.ApprovalStatus.PENDING,
-                isActive: isAdmin,
+                isActive: isAdmin && !forHost,
+                ...(forHost && { publishedBy: user._id, awaitingHostConfirmation: true }),
                 pricingUnit: createPropertyDto.pricingUnit ?? property_schema_1.PricingUnit.NIGHTLY,
                 minNights: createPropertyDto.minNights ?? 1,
                 maxNights: createPropertyDto.maxNights ?? 365,
@@ -145,6 +272,22 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             this.cacheInvalidate('recent_');
             this.cacheInvalidate('featured_');
             this.logger.log(`Property created: ${savedProperty._id} by user ${user._id} (approvalStatus: ${savedProperty.approvalStatus})`);
+            if (savedProperty.approvalStatus === property_schema_1.ApprovalStatus.PENDING) {
+                const kinds = { short_term: 'short stay', rent: 'to rent', sale: 'for sale' };
+                const kind = kinds[String(createPropertyDto.listingType)] ?? '';
+                const city = String(createPropertyDto.city ?? '').trim();
+                const where = [kind, city].filter(Boolean).join(', ');
+                const by = String(user.name ?? '').trim();
+                const title = String(createPropertyDto.title ?? '').trim() || 'A listing';
+                void this.notifications
+                    ?.notifyAdmins({
+                    title: 'New listing waiting for approval',
+                    message: `"${title}"${where ? ` (${where})` : ''}${by ? ` by ${by}` : ''} is waiting for approval.`,
+                    link: '/admin/properties?filter=pending',
+                    metadata: { kind: 'listing_submitted', propertyId: String(savedProperty._id) },
+                })
+                    .catch((e) => this.logger.error(`Listing ${savedProperty._id}: new-listing alert failed: ${e?.message}`));
+            }
             return savedProperty;
         }
         catch (error) {
@@ -158,22 +301,13 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             const skip = (page - 1) * limit;
             const query = this.buildBaseListQuery(filters, includeInactive);
             const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
-            const availabilityPromise = filters.checkIn && filters.checkOut
-                ? this.getBookedPropertyIds(filters.checkIn, filters.checkOut)
-                : Promise.resolve([]);
-            const bookedIds = await availabilityPromise;
-            if (bookedIds.length > 0) {
-                query._id = { $nin: bookedIds };
-            }
-            if (filters.checkIn && filters.checkOut) {
-                Object.assign(query, this.notHostBlockedFilter(filters.checkIn, filters.checkOut));
-            }
+            await this.applyDateFilter(query, filters);
             const [properties, total] = await Promise.all([
                 this.propertyModel
                     .find(query)
                     .select(this.listingProjection())
-                    .populate('ownerId', 'name email phoneNumber profilePicture')
-                    .populate('agentId', 'name email phoneNumber profilePicture agency')
+                    .populate('ownerId', 'name profilePicture')
+                    .populate('agentId', 'name profilePicture agency')
                     .sort(sort)
                     .skip(skip)
                     .limit(limit)
@@ -181,9 +315,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                     .exec(),
                 this.propertyModel.countDocuments(query),
             ]);
-            if (filters.checkIn && filters.checkOut) {
-                await this.attachStayQuotes(properties, filters.checkIn, filters.checkOut, filters.minGuests);
-            }
+            await this.attachDateQuotes(properties, filters);
             if (user) {
                 this.fireAnalytics(user, filters, total);
             }
@@ -194,7 +326,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             throw error;
         }
     }
-    async findNearby(latitude, longitude, radiusKm = 5, limit = 10, user) {
+    async findNearby(latitude, longitude, radiusKm = 5, limit = 10, user, kind = {}) {
         try {
             if (!this.isValidCoordinate(latitude, longitude)) {
                 throw new common_1.BadRequestException('Invalid coordinates provided');
@@ -210,10 +342,11 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 isActive: true,
                 approvalStatus: property_schema_1.ApprovalStatus.APPROVED,
                 availability: property_schema_1.PropertyStatus.ACTIVE,
+                ...listingKindQuery(kind),
             })
                 .select(this.listingProjection())
-                .populate('ownerId', 'name email phoneNumber')
-                .populate('agentId', 'name email phoneNumber agency')
+                .populate('ownerId', 'name profilePicture')
+                .populate('agentId', 'name profilePicture agency')
                 .limit(limit)
                 .lean()
                 .exec();
@@ -244,6 +377,15 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             throw error;
         }
     }
+    async findBySlug(slug, user) {
+        if (typeof slug !== 'string' || !/^[a-z0-9-]{1,200}$/i.test(slug)) {
+            throw new common_1.NotFoundException('Property not found');
+        }
+        const hit = await this.propertyModel.findOne({ slug: slug.toLowerCase() }).select('_id').lean().exec();
+        if (!hit)
+            throw new common_1.NotFoundException('Property not found');
+        return this.findOne(String(hit._id), user);
+    }
     async findOne(id, user) {
         try {
             if (!mongoose_2.Types.ObjectId.isValid(id)) {
@@ -258,6 +400,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                     .exec(),
                 this.propertyModel.findByIdAndUpdate(id, { $inc: { viewsCount: 1 } }).exec(),
             ]);
+            this.hostInsights?.recordView(id);
             if (!property) {
                 throw new common_1.NotFoundException('Property not found');
             }
@@ -274,6 +417,16 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             if (!isOwner && !isAgent && !isAdmin) {
                 delete property.externalCalendars;
                 delete property.icalExportToken;
+                delete property.contactPhone;
+                delete property.contactWhatsApp;
+                delete property.contactEmail;
+                for (const who of ['ownerId', 'agentId']) {
+                    const person = property[who];
+                    if (person && typeof person === 'object') {
+                        delete person.email;
+                        delete person.phoneNumber;
+                    }
+                }
             }
             return property;
         }
@@ -286,15 +439,48 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         try {
             const property = await this.propertyModel
                 .findById(id)
-                .select('ownerId agentId title description city type price originalPrice listingType images amenities shortTermAmenities houseRules studentDetails')
+                .select('ownerId agentId title description city type price originalPrice listingType images amenities shortTermAmenities houseRules studentDetails awaitingHostConfirmation approvalStatus')
                 .lean()
                 .exec();
             if (!property)
                 throw new common_1.NotFoundException('Property not found');
-            if (user.role !== user_schema_1.UserRole.ADMIN &&
-                property.ownerId.toString() !== user._id.toString() &&
-                property.agentId?.toString() !== user._id.toString()) {
+            const isOwnerOrAgent = property.ownerId.toString() === user._id.toString() ||
+                property.agentId?.toString() === user._id.toString();
+            if (user.role !== user_schema_1.UserRole.ADMIN && !isOwnerOrAgent) {
                 throw new common_1.ForbiddenException('You can only update your own properties');
+            }
+            delete updatePropertyDto.onBehalfOf;
+            if (updatePropertyDto.listingType === property_schema_1.ListingType.SALE) {
+                throw new common_1.BadRequestException(SALE_GONE);
+            }
+            if (property.listingType === property_schema_1.ListingType.SALE && updatePropertyDto.isActive === true) {
+                throw new common_1.BadRequestException(SALE_GONE);
+            }
+            if (updatePropertyDto.eventHall !== undefined) {
+                const isHall = (updatePropertyDto.listingType ?? property.listingType) === property_schema_1.ListingType.EVENT_HALL;
+                if (!isHall) {
+                    delete updatePropertyDto.eventHall;
+                }
+                else {
+                    const hall = (0, event_hall_1.cleanEventHall)(updatePropertyDto.eventHall);
+                    updatePropertyDto.eventHall = hall;
+                    updatePropertyDto.price = (0, event_hall_1.hallFromPrice)(hall);
+                    updatePropertyDto.pricingUnit = property_schema_1.PricingUnit.DAILY;
+                    updatePropertyDto.type = property_schema_1.PropertyType.EVENT_HALL;
+                }
+            }
+            const isAdmin = user.role === user_schema_1.UserRole.ADMIN;
+            if (!isAdmin) {
+                delete updatePropertyDto.isVerified;
+                delete updatePropertyDto.isFeatured;
+            }
+            const resubmit = !isAdmin && property.approvalStatus === property_schema_1.ApprovalStatus.REJECTED;
+            if (property.awaitingHostConfirmation && updatePropertyDto.isActive === true) {
+                if (!isOwnerOrAgent) {
+                    throw new common_1.BadRequestException('This listing is waiting for its host to check it and publish it');
+                }
+                updatePropertyDto.awaitingHostConfirmation = false;
+                updatePropertyDto.hostConfirmedAt = new Date();
             }
             if (updatePropertyDto.latitude !== undefined &&
                 updatePropertyDto.longitude !== undefined) {
@@ -355,7 +541,12 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 }
             }
             const updatedProperty = await this.propertyModel
-                .findByIdAndUpdate(id, { $set: this.toMergeSet(updatePropertyDto, property) }, { new: true })
+                .findByIdAndUpdate(id, resubmit
+                ? {
+                    $set: { ...this.toMergeSet(updatePropertyDto, property), approvalStatus: property_schema_1.ApprovalStatus.PENDING },
+                    $unset: { rejectionReason: '' },
+                }
+                : { $set: this.toMergeSet(updatePropertyDto, property) }, { new: true })
                 .populate('ownerId', 'name email phoneNumber')
                 .populate('agentId', 'name email phoneNumber agency')
                 .lean()
@@ -364,7 +555,19 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 throw new common_1.NotFoundException('Property not found after update');
             this.cacheInvalidate(`similar_${id}`);
             this.cacheInvalidate('featured_');
-            this.logger.log(`Property updated: ${id} by user ${user._id}`);
+            this.logger.log(`Property updated: ${id} by user ${user._id}${resubmit ? ' (refused listing sent back for review)' : ''}`);
+            if (resubmit) {
+                const title = String(updatedProperty.title ?? property.title ?? '').trim() || 'A listing';
+                const by = String(user.name ?? '').trim();
+                void this.notifications
+                    ?.notifyAdmins({
+                    title: 'Listing sent back for review',
+                    message: `"${title}" was refused and has been edited${by ? ` by ${by}` : ''}. It's waiting for approval again.`,
+                    link: '/admin/properties?filter=pending',
+                    metadata: { kind: 'listing_resubmitted', propertyId: id },
+                })
+                    .catch((e) => this.logger.error(`Listing ${id}: resubmission alert failed: ${e?.message}`));
+            }
             return updatedProperty;
         }
         catch (error) {
@@ -388,9 +591,9 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             query.ownerId = new mongoose_2.Types.ObjectId(filters.ownerId);
         if (filters.search) {
             query.$or = [
-                { title: { $regex: filters.search, $options: 'i' } },
-                { city: { $regex: filters.search, $options: 'i' } },
-                { address: { $regex: filters.search, $options: 'i' } },
+                { title: { $regex: (0, regex_util_1.escapeRegex)(filters.search), $options: 'i' } },
+                { city: { $regex: (0, regex_util_1.escapeRegex)(filters.search), $options: 'i' } },
+                { address: { $regex: (0, regex_util_1.escapeRegex)(filters.search), $options: 'i' } },
             ];
         }
         const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
@@ -423,6 +626,10 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         this.cacheInvalidate('featured_');
         this.cacheInvalidate('recent_');
         this.logger.log(`Property ${id} approved by admin ${admin._id}`);
+        void this.notifyReviewDecision(updated, true);
+        const ownerId = updated?.ownerId?._id ?? updated?.ownerId;
+        if (ownerId)
+            void this.hostPlans?.onListingApproved(String(ownerId));
         return updated;
     }
     async rejectProperty(id, reason, admin) {
@@ -442,6 +649,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             .lean()
             .exec();
         this.logger.log(`Property ${id} rejected by admin ${admin._id}. Reason: ${reason ?? 'none'}`);
+        void this.notifyReviewDecision(updated, false, reason);
         return updated;
     }
     async remove(id, user) {
@@ -483,7 +691,6 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 publicId,
                 folder: 'horohouse/properties/images',
                 resourceType: 'image',
-                transformation: [{ quality: 'auto', fetch_format: 'auto' }],
             });
             return { url: result.secure_url, publicId: result.public_id };
         }));
@@ -540,13 +747,14 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         await property.save();
         return property;
     }
-    async getMostViewed(limit = 10) {
-        const key = `most_viewed_${limit}`;
+    async getMostViewed(limit = 10, kind = {}) {
+        const byKind = listingKindQuery(kind);
+        const key = `most_viewed_${limit}_${JSON.stringify(byKind)}`;
         const cached = this.cacheGet(key);
         if (cached)
             return cached;
         const result = await this.propertyModel
-            .find({ isActive: true, approvalStatus: property_schema_1.ApprovalStatus.APPROVED, availability: property_schema_1.PropertyStatus.ACTIVE })
+            .find({ isActive: true, approvalStatus: property_schema_1.ApprovalStatus.APPROVED, availability: property_schema_1.PropertyStatus.ACTIVE, ...byKind })
             .select(this.listingProjection())
             .sort({ viewsCount: -1 })
             .limit(limit)
@@ -605,10 +813,11 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                     ...(listingType && Object.values(property_schema_1.ListingType).includes(listingType) ? { listingType } : {}),
                 },
             },
-            { $group: { _id: '$city', count: { $sum: 1 } } },
+            { $match: { city: { $type: 'string', $ne: '' } } },
+            { $group: { _id: { $toLower: { $trim: { input: '$city' } } }, city: { $first: { $trim: { input: '$city' } } }, count: { $sum: 1 } } },
             { $sort: { count: -1 } },
             { $limit: limit },
-            { $project: { _id: 0, city: '$_id', count: 1 } },
+            { $project: { _id: 0, city: 1, count: 1 } },
         ]);
         this.cacheSet(key, result, this.POPULAR_CITIES_TTL_MS);
         return result;
@@ -741,8 +950,8 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             const properties = await this.propertyModel
                 .find({ _id: { $in: favoriteIds }, isActive: true, approvalStatus: property_schema_1.ApprovalStatus.APPROVED })
                 .select(this.listingProjection())
-                .populate('ownerId', 'name email phoneNumber profilePicture')
-                .populate('agentId', 'name email phoneNumber profilePicture agency')
+                .populate('ownerId', 'name profilePicture')
+                .populate('agentId', 'name profilePicture agency')
                 .sort(sort)
                 .skip(skip)
                 .limit(limit)
@@ -759,6 +968,18 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             this.logger.error(`Error getting user favorites for ${userId}:`, error);
             throw error;
         }
+    }
+    async setAutoApproveForHost(userId, enabled) {
+        if (!mongoose_2.Types.ObjectId.isValid(userId))
+            throw new common_1.BadRequestException('Invalid user ID');
+        const userObjectId = new mongoose_2.Types.ObjectId(userId);
+        const set = { isInstantBookable: enabled };
+        if (!enabled)
+            set.instantBookRequiresVerifiedGuest = false;
+        const res = await this.propertyModel.updateMany({ $or: [{ ownerId: userObjectId }, { agentId: userObjectId }], listingType: property_schema_1.ListingType.SHORT_TERM }, { $set: set });
+        await this.userModel.updateOne({ _id: userObjectId }, { $set: { 'hostProfile.instantBookEnabled': enabled } });
+        this.logger.log(`Auto-approve ${enabled ? 'on' : 'off'} for host ${userId} (${res.modifiedCount} listing(s))`);
+        return { enabled, updated: res.modifiedCount ?? 0 };
     }
     async getMyProperties(filters = {}, options = {}, userId) {
         try {
@@ -796,7 +1017,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             const [properties, total] = await Promise.all([
                 this.propertyModel
                     .find(query)
-                    .select(this.listingProjection())
+                    .select({ ...this.listingProjection(), rejectionReason: 1, contactPhone: 1, contactWhatsApp: 1, contactEmail: 1 })
                     .populate('ownerId', 'name email phoneNumber profilePicture')
                     .populate('agentId', 'name email phoneNumber profilePicture agency')
                     .sort(sort)
@@ -920,22 +1141,14 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 },
             };
         }
-        const availabilityPromise = filters.checkIn && filters.checkOut
-            ? this.getBookedPropertyIds(filters.checkIn, filters.checkOut)
-            : Promise.resolve([]);
-        const bookedIds = await availabilityPromise;
-        if (bookedIds.length > 0)
-            query._id = { $nin: bookedIds };
-        if (filters.checkIn && filters.checkOut) {
-            Object.assign(query, this.notHostBlockedFilter(filters.checkIn, filters.checkOut));
-        }
+        await this.applyDateFilter(query, filters);
         const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
         const [properties, total] = await Promise.all([
             this.propertyModel
                 .find(query)
                 .select(this.listingProjection())
-                .populate('ownerId', 'name email phoneNumber profilePicture')
-                .populate('agentId', 'name email phoneNumber profilePicture agency')
+                .populate('ownerId', 'name profilePicture')
+                .populate('agentId', 'name profilePicture agency')
                 .sort(sort)
                 .skip(skip)
                 .limit(limit)
@@ -943,10 +1156,53 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 .exec(),
             this.propertyModel.countDocuments(query),
         ]);
-        if (filters.checkIn && filters.checkOut) {
-            await this.attachStayQuotes(properties, filters.checkIn, filters.checkOut, filters.minGuests);
-        }
+        await this.attachDateQuotes(properties, filters);
         return { properties: properties, total, page, totalPages: Math.ceil(total / limit) };
+    }
+    async applyDateFilter(query, filters) {
+        if (!filters.checkIn || !filters.checkOut)
+            return;
+        if (!filters.flexDays) {
+            const bookedIds = await this.getBookedPropertyIds(filters.checkIn, filters.checkOut);
+            if (bookedIds.length > 0)
+                query._id = { $nin: bookedIds };
+            Object.assign(query, this.notHostBlockedFilter(filters.checkIn, filters.checkOut));
+            return;
+        }
+        const windows = (0, flexible_dates_util_1.stayWindows)(filters.checkIn, filters.checkOut, filters.flexDays);
+        const booked = (0, flexible_dates_util_1.bookedIdsPerWindow)(windows, await this.getBookingsAcross(windows));
+        query.$and = [
+            ...(query.$and ?? []),
+            {
+                $or: windows.map((window, i) => ({
+                    ...(booked[i].length ? { _id: { $nin: booked[i] } } : {}),
+                    ...this.notHostBlockedFilter(window.checkIn, window.checkOut),
+                })),
+            },
+        ];
+    }
+    async attachDateQuotes(properties, filters) {
+        if (!filters.checkIn || !filters.checkOut || !properties.length)
+            return;
+        if (!filters.flexDays) {
+            await this.attachStayQuotes(properties, filters.checkIn, filters.checkOut, filters.minGuests);
+            return;
+        }
+        const windows = (0, flexible_dates_util_1.stayWindows)(filters.checkIn, filters.checkOut, filters.flexDays);
+        const ids = properties.map((p) => p._id);
+        const [bookings, blocks] = await Promise.all([
+            this.getBookingsAcross(windows, ids),
+            this.propertyModel.find({ _id: { $in: ids } }).select('unavailableDates').lean().exec(),
+        ]);
+        const blocksById = new Map(blocks.map((p) => [String(p._id), p.unavailableDates ?? []]));
+        const byWindow = new Map();
+        for (const card of properties) {
+            const open = (0, flexible_dates_util_1.firstOpenWindow)(windows, bookings.filter((b) => String(b.propertyId) === String(card._id)), blocksById.get(String(card._id)) ?? []);
+            if (!open)
+                continue;
+            byWindow.set(open, [...(byWindow.get(open) ?? []), card]);
+        }
+        await Promise.all([...byWindow].map(([window, cards]) => this.attachStayQuotes(cards, window.checkIn, window.checkOut, filters.minGuests)));
     }
     async attachStayQuotes(properties, checkIn, checkOut, guests) {
         const start = new Date(Date.UTC(checkIn.getUTCFullYear(), checkIn.getUTCMonth(), checkIn.getUTCDate()));
@@ -995,6 +1251,8 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             const discountAmount = pct > 0 ? Math.round((nightsTotal * pct) / 100) : 0;
             const cleaningFee = Number(p.cleaningFee ?? 0);
             card.stayQuote = {
+                checkIn: start.toISOString().slice(0, 10),
+                checkOut: new Date(start.getTime() + nights * 86_400_000).toISOString().slice(0, 10),
                 nights,
                 nightsTotal,
                 discountPercent: pct,
@@ -1010,7 +1268,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const property = await this.propertyModel.findById(propertyId);
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         if (property.listingType !== property_schema_1.ListingType.SHORT_TERM) {
             throw new common_1.BadRequestException('Date blocking is only available for short-term listings');
         }
@@ -1023,10 +1281,15 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             if (to < from) {
                 throw new common_1.BadRequestException(`"to" must be after or equal to "from" in range: ${r.from} → ${r.to}`);
             }
-            return { from, to, reason: r.reason };
+            return { from, to: to.getTime() === from.getTime() ? new Date(from.getTime() + 86_400_000) : to, reason: r.reason };
         });
-        const existingFromSet = new Set((property.unavailableDates ?? []).map((r) => r.from.toISOString()));
-        const toAdd = newRanges.filter((r) => !existingFromSet.has(r.from.toISOString()));
+        const own = new Set((property.unavailableDates ?? []).filter((r) => r.source !== 'ical').map((r) => r.from.toISOString()));
+        const toAdd = newRanges.filter((r) => !own.has(r.from.toISOString()));
+        for (const r of newRanges.filter((x) => own.has(x.from.toISOString()))) {
+            await this.propertyModel
+                .updateOne({ _id: propertyId }, { $max: { 'unavailableDates.$[block].to': r.to } }, { arrayFilters: [{ 'block.from': r.from, 'block.source': { $ne: 'ical' } }] })
+                .exec();
+        }
         const updated = await this.propertyModel
             .findByIdAndUpdate(propertyId, { $push: { unavailableDates: { $each: toAdd } } }, { new: true })
             .lean()
@@ -1038,7 +1301,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const property = await this.propertyModel.findById(propertyId).select('ownerId agentId listingType').lean().exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         const fromDatesToRemove = dto.fromDates.map((d) => {
             const parsed = new Date(d);
             if (isNaN(parsed.getTime()))
@@ -1046,7 +1309,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             return parsed;
         });
         const updated = await this.propertyModel
-            .findByIdAndUpdate(propertyId, { $pull: { unavailableDates: { from: { $in: fromDatesToRemove } } } }, { new: true })
+            .findByIdAndUpdate(propertyId, { $pull: { unavailableDates: { from: { $in: fromDatesToRemove }, source: { $ne: 'ical' } } } }, { new: true })
             .lean()
             .exec();
         this.logger.log(`Unblocked ${fromDatesToRemove.length} date range(s) on property ${propertyId}`);
@@ -1076,7 +1339,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const property = await this.propertyModel.findById(propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         const baseUrl = (process.env.API_URL || process.env.BACKEND_URL || 'https://horohouse.com/api').replace(/\/+$/, '');
         let token = property.icalExportToken;
         if (!token) {
@@ -1103,7 +1366,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const property = await this.propertyModel.findById(propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         const update = {};
         if (dto.basePrice !== undefined)
             update.price = dto.basePrice;
@@ -1130,7 +1393,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const property = await this.propertyModel.findById(propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         const start = new Date(dto.from);
         const end = new Date(dto.to);
         if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) {
@@ -1157,7 +1420,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const property = await this.propertyModel.findById(propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         const existing = (property.externalCalendars ?? []);
         if (existing.length >= MAX_EXTERNAL_CALENDARS) {
             throw new common_1.BadRequestException(`You can connect up to ${MAX_EXTERNAL_CALENDARS} calendars`);
@@ -1216,7 +1479,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const property = await this.propertyModel.findById(propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         return this.syncExternalCalendar(propertyId, calendarId);
     }
     async syncAllExternalCalendars() {
@@ -1280,7 +1543,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const property = await this.propertyModel.findById(propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         await this.propertyModel.findByIdAndUpdate(propertyId, { $pull: { externalCalendars: { id: calendarId }, unavailableDates: { source: 'ical', calendarId } } }, { new: true }).exec();
         return { success: true };
     }
@@ -1294,14 +1557,17 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             isActive: true,
             approvalStatus: property_schema_1.ApprovalStatus.APPROVED,
         })
-            .populate('ownerId', 'name email phoneNumber profilePicture')
-            .populate('agentId', 'name email phoneNumber profilePicture agency')
+            .populate('ownerId', 'name profilePicture')
+            .populate('agentId', 'name profilePicture agency')
             .lean()
             .exec();
         if (!property)
             throw new common_1.NotFoundException('Short-term property not found');
         delete property.externalCalendars;
         delete property.icalExportToken;
+        delete property.contactPhone;
+        delete property.contactWhatsApp;
+        delete property.contactEmail;
         return {
             ...property,
             shortTermSummary: {
@@ -1332,7 +1598,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         return {
             title: 1,
             slug: 1,
-            description: 1,
+            description: { $substrCP: [{ $ifNull: ['$description', ''] }, 0, 300] },
             price: 1,
             originalPrice: 1,
             pricingUnit: 1,
@@ -1346,13 +1612,16 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             address: 1,
             neighborhood: 1,
             country: 1,
-            images: 1,
+            images: { $slice: 10 },
             amenities: 1,
             shortTermAmenities: 1,
             isInstantBookable: 1,
             cancellationPolicy: 1,
             isFeatured: 1,
+            isVerified: 1,
+            isStudentFriendly: 1,
             viewsCount: 1,
+            awaitingHostConfirmation: 1,
             location: 1,
             latitude: 1,
             longitude: 1,
@@ -1370,9 +1639,6 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             totalFloors: 1,
             depositAmount: 1,
             maintenanceFee: 1,
-            contactPhone: 1,
-            contactWhatsApp: 1,
-            contactEmail: 1,
             yearBuilt: 1,
             pricePerSqm: 1,
         };
@@ -1398,7 +1664,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         if (filters.city)
             query.city = filters.city.trim().toLowerCase();
         if (filters.neighborhood)
-            query.neighborhood = new RegExp(filters.neighborhood.trim(), 'i');
+            query.neighborhood = new RegExp((0, regex_util_1.escapeRegex)(filters.neighborhood.trim()), 'i');
         if (filters.bedrooms)
             query['amenities.bedrooms'] = { $gte: filters.bedrooms };
         if (filters.bathrooms)
@@ -1516,25 +1782,31 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         }
     }
     async getBookedPropertyIds(checkIn, checkOut) {
+        const bookings = await this.getBookingsAcross([{ checkIn, checkOut }]);
+        return bookings.map((b) => b.propertyId);
+    }
+    async getBookingsAcross(windows, propertyIds) {
         try {
             const bookingModel = this.propertyModel.db.model('Booking');
             if (!bookingModel)
                 return [];
             const now = new Date();
-            const bookings = await bookingModel
+            const earliest = new Date(Math.min(...windows.map((w) => w.checkIn.getTime())));
+            const latest = new Date(Math.max(...windows.map((w) => w.checkOut.getTime())));
+            return await bookingModel
                 .find({
-                status: { $in: ['confirmed', 'pending'] },
-                checkIn: { $lt: checkOut },
-                checkOut: { $gt: checkIn },
+                ...(propertyIds ? { propertyId: { $in: propertyIds } } : {}),
+                status: { $in: ['confirmed', 'pending', 'completed'] },
+                checkIn: { $lt: latest },
+                checkOut: { $gt: earliest },
                 $and: [
                     { $or: [{ roomId: { $exists: false } }, { roomId: null }] },
-                    { $or: [{ paymentStatus: 'paid' }, { expiresAt: { $exists: false } }, { expiresAt: null }, { expiresAt: { $gt: now } }] },
+                    (0, calendar_hold_1.calendarHoldFilter)(now),
                 ],
             })
-                .select('propertyId')
+                .select('propertyId checkIn checkOut')
                 .lean()
                 .exec();
-            return bookings.map((b) => b.propertyId);
         }
         catch {
             this.logger.warn('Booking model not available — skipping availability filter');
@@ -1618,10 +1890,10 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             raw.push(property.listingType.toString().toLowerCase());
             if (property.listingType === 'rent')
                 raw.push('location', 'louer', 'rental');
-            if (property.listingType === 'sale')
-                raw.push('vente', 'vendre', 'acheter', 'sale');
             if (property.listingType === 'short_term')
                 raw.push('sejour', 'nuit', 'hotel', 'airbnb');
+            if (property.listingType === 'event_hall')
+                raw.push('salle', 'fete', 'mariage', 'evenement', 'reception', 'event', 'hall', 'party');
         }
         if (property.amenities?.furnished)
             raw.push('meuble', 'furnished');
@@ -1641,6 +1913,23 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             throw new common_1.BadRequestException('checkOutTime must be in HH:mm format');
         }
     }
+    async assertCanManageCalendar(property, user) {
+        try {
+            this.assertCanManage(property, user);
+        }
+        catch (err) {
+            if (!(await this.coHosts.isActive(user._id, property._id)))
+                throw err;
+        }
+    }
+    async assertCanManageById(propertyId, user) {
+        if (!mongoose_2.Types.ObjectId.isValid(propertyId))
+            throw new common_1.NotFoundException('Property not found');
+        const property = await this.propertyModel.findById(propertyId).select('ownerId agentId hostId coHosts').exec();
+        if (!property)
+            throw new common_1.NotFoundException('Property not found');
+        this.assertCanManage(property, user);
+    }
     assertCanManage(property, user) {
         const isOwner = property.ownerId.toString() === user._id.toString();
         const isAgent = property.agentId?.toString() === user._id.toString();
@@ -1655,10 +1944,19 @@ exports.PropertiesService = PropertiesService = PropertiesService_1 = __decorate
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
+    __param(6, (0, common_1.Optional)()),
+    __param(7, (0, common_1.Optional)()),
+    __param(8, (0, common_1.Optional)()),
+    __param(9, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         history_service_1.HistoryService,
         user_interactions_service_1.UserInteractionsService,
-        watermark_service_1.WatermarkService])
+        watermark_service_1.WatermarkService,
+        co_hosts_service_1.CoHostsService,
+        host_plans_service_1.HostPlansService,
+        host_insights_service_1.HostInsightsService,
+        nearby_service_1.NearbyService,
+        notifications_service_1.NotificationsService])
 ], PropertiesService);
 //# sourceMappingURL=properties.service.js.map

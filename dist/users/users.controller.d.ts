@@ -1,3 +1,9 @@
+declare class AddPaymentNumberDto {
+    phone: string;
+    provider: 'MTN' | 'ORANGE';
+    label?: string;
+    makeDefault?: boolean;
+}
 import { UsersService } from './users.service';
 import { CreateUserDto, UpdateUserDto, UpdatePreferencesDto, CreateTenantDto, UpdateTenantDto, SetRoleDto, UpdateHostProfileDto, VerifyHostDto, RecordHostPayoutDto, UpdateOwnProfileDto } from './dto';
 import { User, UserRole } from './schemas/user.schema';
@@ -7,6 +13,8 @@ declare class NotificationPrefsDto {
     bookings?: boolean;
     reminders?: boolean;
     reviews?: boolean;
+    offers?: boolean;
+    language?: 'en' | 'fr';
 }
 export declare class UsersController {
     private readonly usersService;
@@ -27,6 +35,34 @@ export declare class UsersController {
     getFavorites(req: any): Promise<User>;
     addToFavorites(req: any, propertyId: string): Promise<User>;
     removeFromFavorites(req: any, propertyId: string): Promise<User>;
+    listPaymentNumbers(req: any): Promise<{
+        _id: string;
+        phone: any;
+        provider: any;
+        label: any;
+        isDefault: boolean;
+    }[]>;
+    addPaymentNumber(req: any, dto: AddPaymentNumberDto): Promise<{
+        _id: string;
+        phone: any;
+        provider: any;
+        label: any;
+        isDefault: boolean;
+    }[]>;
+    setDefaultPaymentNumber(req: any, numberId: string): Promise<{
+        _id: string;
+        phone: any;
+        provider: any;
+        label: any;
+        isDefault: boolean;
+    }[]>;
+    removePaymentNumber(req: any, numberId: string): Promise<{
+        _id: string;
+        phone: any;
+        provider: any;
+        label: any;
+        isDefault: boolean;
+    }[]>;
     recordRecentlyViewed(req: any, propertyId: string): Promise<{
         ok: boolean;
     }>;
@@ -44,6 +80,7 @@ export declare class UsersController {
         bookings: boolean;
         reminders: boolean;
         reviews: boolean;
+        offers: boolean;
     }>;
     updateNotificationPrefs(req: any, dto: NotificationPrefsDto): Promise<{
         push: boolean;
@@ -51,6 +88,7 @@ export declare class UsersController {
         bookings: boolean;
         reminders: boolean;
         reviews: boolean;
+        offers: boolean;
     }>;
     setMyRole(req: any, body: SetRoleDto): Promise<User>;
     getMyHostVerification(req: any): Promise<{

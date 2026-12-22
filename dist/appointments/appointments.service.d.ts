@@ -2,7 +2,6 @@ import { Model } from 'mongoose';
 import { Appointment, AppointmentDocument, AppointmentStatus } from './schemas/appointment.schema';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { UpdateAppointmentDto } from './dto/update-appointment.dto';
-import { ScheduleTourDto } from './dto/schedule-tour.dto';
 import { User } from '../users/schemas/user.schema';
 import { PropertyDocument } from '../properties/schemas/property.schema';
 export interface AppointmentFilters {
@@ -20,7 +19,6 @@ export declare class AppointmentsService {
     private propertyModel;
     constructor(appointmentModel: Model<AppointmentDocument>, propertyModel: Model<PropertyDocument>);
     create(dto: CreateAppointmentDto, agent: User): Promise<Appointment>;
-    scheduleTour(dto: ScheduleTourDto, user: User): Promise<Appointment>;
     findMyTours(user: User, limit?: number): Promise<Appointment[]>;
     findAll(agent: User, filters?: AppointmentFilters): Promise<{
         appointments: Appointment[];

@@ -32,6 +32,7 @@ export declare const LeadNoteSchema: import("mongoose").Schema<LeadNote, import(
     __v: number;
 }>;
 export declare class Lead {
+    ownerId?: Types.ObjectId;
     name: string;
     email?: string;
     phone?: string;

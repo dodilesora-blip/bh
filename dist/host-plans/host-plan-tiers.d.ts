@@ -1,0 +1,30 @@
+export type HostPlanName = 'host_free' | 'host_starter' | 'host_growth' | 'host_pro' | 'host_elite';
+export interface HostTier {
+    maxListings: number;
+    boostsPerMonth: number;
+    welcomeBoost: boolean;
+    maxScheduledMessages: number;
+    maxCoHosts: number;
+    insights: 'basic' | 'full';
+    insightsExport: boolean;
+    promoCodes: boolean;
+    smartPricingListings: number;
+    aiWriterLimit: number;
+    aiWriterPeriod: 'lifetime' | 'month';
+    support: 'standard' | 'priority' | 'dedicated';
+    payoutHoldHours: number;
+    badge: 'pro' | 'elite' | null;
+}
+export declare const HOST_TIERS: Record<HostPlanName, HostTier>;
+export declare const HOST_PLAN_ORDER: HostPlanName[];
+export declare const isHostPlanName: (v: unknown) => v is HostPlanName;
+export declare const tierOf: (plan: unknown) => HostTier;
+export declare const TRIAL_DAYS = 30;
+export declare const TRIAL_PLANS: HostPlanName[];
+export declare const FOUNDING_PLAN: HostPlanName;
+export declare const FOUNDING_DAYS = 182;
+export declare const FOUNDING_SPOTS = 500;
+export declare const REFERRAL_PLAN: HostPlanName;
+export declare const REFERRAL_DAYS = 30;
+export declare const REFERRAL_MAX_REWARDS = 12;
+export declare const within: (limit: number, used: number) => boolean;

@@ -25,6 +25,7 @@ class CreateLeadDto {
     priority;
     assignedAgent;
     tags;
+    lastContactedAt;
 }
 exports.CreateLeadDto = CreateLeadDto;
 __decorate([
@@ -87,4 +88,9 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Array)
 ], CreateLeadDto.prototype, "tags", void 0);
+__decorate([
+    (0, class_validator_1.IsDateString)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], CreateLeadDto.prototype, "lastContactedAt", void 0);
 //# sourceMappingURL=create-lead.dto.js.map

@@ -324,6 +324,7 @@ class CreatePropertyDto {
     currency;
     type;
     listingType;
+    eventHall;
     description;
     city;
     address;
@@ -374,6 +375,7 @@ class CreatePropertyDto {
     status;
     images;
     videos;
+    onBehalfOf;
 }
 exports.CreatePropertyDto = CreatePropertyDto;
 __decorate([
@@ -406,10 +408,16 @@ __decorate([
     __metadata("design:type", String)
 ], CreatePropertyDto.prototype, "type", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({ enum: property_schema_1.ListingType, description: 'Use short_term for hotels, vacation rentals, etc.' }),
-    (0, class_validator_1.IsEnum)(property_schema_1.ListingType),
+    (0, swagger_1.ApiProperty)({ enum: [property_schema_1.ListingType.RENT, property_schema_1.ListingType.SHORT_TERM, property_schema_1.ListingType.EVENT_HALL], description: 'short_term for hotels and stays, event_hall for salles de fête (selling was removed)' }),
+    (0, class_validator_1.IsIn)([property_schema_1.ListingType.RENT, property_schema_1.ListingType.SHORT_TERM, property_schema_1.ListingType.EVENT_HALL], { message: 'Homes for sale are no longer listed on HoroHouse' }),
     __metadata("design:type", String)
 ], CreatePropertyDto.prototype, "listingType", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ description: 'Event halls only: capacity, events, equipment, slot prices, caution (see event-hall.ts)' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], CreatePropertyDto.prototype, "eventHall", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)(),
     (0, class_validator_1.IsString)(),
@@ -749,6 +757,12 @@ __decorate([
     (0, class_validator_1.IsArray)(),
     __metadata("design:type", Array)
 ], CreatePropertyDto.prototype, "videos", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ description: 'Admin only: user ID of the host this listing is for' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CreatePropertyDto.prototype, "onBehalfOf", void 0);
 class UpdatePropertyDto extends (0, swagger_1.PartialType)(CreatePropertyDto) {
     availability;
     isVerified;

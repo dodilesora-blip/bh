@@ -1,10 +1,12 @@
 import { Document, Types } from 'mongoose';
+import type { EventHallDetails } from '../event-hall';
 export type PropertyDocument = Property & Document;
 export declare enum PropertyType {
     APARTMENT = "apartment",
     HOUSE = "house",
     VILLA = "villa",
     STUDIO = "studio",
+    ROOM = "room",
     DUPLEX = "duplex",
     BUNGALOW = "bungalow",
     PENTHOUSE = "penthouse",
@@ -19,7 +21,8 @@ export declare enum PropertyType {
     GUESTHOUSE = "guesthouse",
     HOSTEL = "hostel",
     RESORT = "resort",
-    SERVICED_APARTMENT = "serviced_apartment"
+    SERVICED_APARTMENT = "serviced_apartment",
+    EVENT_HALL = "event_hall"
 }
 export declare enum PropertyStatus {
     ACTIVE = "active",
@@ -36,12 +39,14 @@ export declare enum ApprovalStatus {
 export declare enum ListingType {
     SALE = "sale",
     RENT = "rent",
-    SHORT_TERM = "short_term"
+    SHORT_TERM = "short_term",
+    EVENT_HALL = "event_hall"
 }
 export declare enum PricingUnit {
     NIGHTLY = "nightly",
     WEEKLY = "weekly",
-    MONTHLY = "monthly"
+    MONTHLY = "monthly",
+    DAILY = "daily"
 }
 export declare enum CancellationPolicy {
     FLEXIBLE = "flexible",
@@ -255,6 +260,7 @@ export declare class Property {
     bookingWindowDays: number;
     isStudentFriendly: boolean;
     studentDetails?: StudentDetails;
+    eventHall?: EventHallDetails | null;
     ownerId: Types.ObjectId;
     agentId?: Types.ObjectId;
     area?: number;
@@ -278,9 +284,18 @@ export declare class Property {
     availability: PropertyStatus;
     approvalStatus: ApprovalStatus;
     rejectionReason?: string;
+    publishedBy?: Types.ObjectId | null;
+    awaitingHostConfirmation: boolean;
+    hostConfirmedAt?: Date | null;
     isVerified: boolean;
     isFeatured: boolean;
     isActive: boolean;
+    nearbyPlaces?: {
+        fetchedAt: Date;
+        lat: number;
+        lon: number;
+        places: any[];
+    };
     averageRating?: number;
     reviewCount?: number;
     stayRatingBreakdown?: Record<string, number>;

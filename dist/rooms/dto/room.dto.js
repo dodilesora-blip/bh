@@ -152,6 +152,8 @@ class CreateRoomDto {
     bedType;
     price;
     cleaningFee;
+    sizeSqm;
+    breakfastPrice;
     amenities;
 }
 exports.CreateRoomDto = CreateRoomDto;
@@ -229,6 +231,22 @@ __decorate([
     (0, class_validator_1.Min)(0),
     __metadata("design:type", Number)
 ], CreateRoomDto.prototype, "cleaningFee", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ example: 25, description: 'Room size in m²' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    (0, class_validator_1.Max)(5000),
+    __metadata("design:type", Number)
+], CreateRoomDto.prototype, "sizeSqm", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ example: 3500, description: 'Breakfast per guest per night (XAF); 0 = no breakfast option' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsNumber)(),
+    (0, class_validator_1.Min)(0),
+    (0, class_validator_1.Max)(1000000),
+    __metadata("design:type", Number)
+], CreateRoomDto.prototype, "breakfastPrice", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)({ type: RoomAmenitiesDto }),
     (0, class_validator_1.IsOptional)(),

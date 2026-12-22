@@ -603,6 +603,18 @@ export class PropertiesController {
     }
   }
 
+  // The website's listing addresses (/properties/<slug>) and links shared before ids were added
+  @Get('slug/:slug')
+  @Public()
+  @ApiOperation({ summary: 'Get property by its URL slug' })
+  @ApiParam({ name: 'slug', description: 'Property slug' })
+  async findBySlug(
+    @Param('slug') slug: string,
+    @Req() req: FastifyRequest & { user?: User },
+  ) {
+    return this.propertiesService.findBySlug(slug, req.user);
+  }
+
   @Get(':id')
   @Public()
   @ApiOperation({ summary: 'Get property by ID' })

@@ -22,53 +22,64 @@ let LeadsService = class LeadsService {
     constructor(leadModel) {
         this.leadModel = leadModel;
     }
-    async create(createLeadDto) {
-        const createdLead = new this.leadModel(createLeadDto);
+    scope(actor) {
+        if (actor?.role === 'admin')
+            return {};
+        return { ownerId: new mongoose_2.Types.ObjectId(String(actor._id)) };
+    }
+    byId(id, actor) {
+        if (!(0, mongoose_2.isValidObjectId)(id))
+            throw new common_1.NotFoundException(`Lead #${id} not found`);
+        return { _id: new mongoose_2.Types.ObjectId(id), ...this.scope(actor) };
+    }
+    async create(createLeadDto, actor) {
+        const createdLead = new this.leadModel({ ...createLeadDto, ownerId: new mongoose_2.Types.ObjectId(String(actor._id)) });
         return createdLead.save();
     }
-    async findAll() {
-        return this.leadModel.find().sort({ createdAt: -1 }).exec();
+    async findAll(actor) {
+        return this.leadModel.find(this.scope(actor)).sort({ createdAt: -1 }).exec();
     }
-    async findOne(id) {
-        const lead = await this.leadModel.findById(id).exec();
+    async findOne(id, actor) {
+        const lead = await this.leadModel.findOne(this.byId(id, actor)).exec();
         if (!lead) {
             throw new common_1.NotFoundException(`Lead #${id} not found`);
         }
         return lead;
     }
-    async update(id, updateData) {
+    async update(id, updateData, actor) {
         const existingLead = await this.leadModel
-            .findByIdAndUpdate(id, updateData, { new: true })
+            .findOneAndUpdate(this.byId(id, actor), updateData, { new: true })
             .exec();
         if (!existingLead) {
             throw new common_1.NotFoundException(`Lead #${id} not found`);
         }
         return existingLead;
     }
-    async remove(id) {
-        const deletedLead = await this.leadModel.findByIdAndDelete(id).exec();
+    async remove(id, actor) {
+        const deletedLead = await this.leadModel.findOneAndDelete(this.byId(id, actor)).exec();
         if (!deletedLead) {
             throw new common_1.NotFoundException(`Lead #${id} not found`);
         }
         return deletedLead;
     }
-    async addNote(id, content) {
-        const lead = await this.leadModel.findByIdAndUpdate(id, { $push: { notes: { content, createdAt: new Date() } } }, { new: true }).exec();
+    async addNote(id, content, actor) {
+        const lead = await this.leadModel.findOneAndUpdate(this.byId(id, actor), { $push: { notes: { content, createdAt: new Date() } } }, { new: true }).exec();
         if (!lead) {
             throw new common_1.NotFoundException(`Lead #${id} not found`);
         }
         return lead;
     }
-    async getStats() {
+    async getStats(actor) {
         const now = new Date();
         const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        const mine = this.scope(actor);
         const [total, newCount, contactedCount, qualifiedCount, lostCount, newThisWeek] = await Promise.all([
-            this.leadModel.countDocuments().exec(),
-            this.leadModel.countDocuments({ status: 'new' }).exec(),
-            this.leadModel.countDocuments({ status: 'contacted' }).exec(),
-            this.leadModel.countDocuments({ status: 'qualified' }).exec(),
-            this.leadModel.countDocuments({ status: 'lost' }).exec(),
-            this.leadModel.countDocuments({ createdAt: { $gte: oneWeekAgo } }).exec(),
+            this.leadModel.countDocuments(mine).exec(),
+            this.leadModel.countDocuments({ ...mine, status: 'new' }).exec(),
+            this.leadModel.countDocuments({ ...mine, status: 'contacted' }).exec(),
+            this.leadModel.countDocuments({ ...mine, status: 'qualified' }).exec(),
+            this.leadModel.countDocuments({ ...mine, status: 'lost' }).exec(),
+            this.leadModel.countDocuments({ ...mine, createdAt: { $gte: oneWeekAgo } }).exec(),
         ]);
         return {
             total,

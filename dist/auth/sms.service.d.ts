@@ -3,8 +3,9 @@ export declare class SmsService {
     private configService;
     private readonly logger;
     constructor(configService: ConfigService);
+    isAvailable(): boolean;
     generateVerificationCode(): string;
-    sendVerificationCode(phoneNumber: string, code: string): Promise<boolean>;
+    sendVerificationCode(phoneNumber: string, _code: string): Promise<boolean>;
     isValidPhoneNumber(phoneNumber: string): boolean;
     formatPhoneNumber(phoneNumber: string): string;
 }

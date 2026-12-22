@@ -1,0 +1,170 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.TAGLINE = exports.BRAND_BLUE = void 0;
+exports.esc = esc;
+exports.button = button;
+exports.body = body;
+exports.frame = frame;
+exports.BRAND_BLUE = '#155dfc';
+exports.TAGLINE = 'Votre toit, notre mission.';
+const TONES = {
+    blue: { bg: '#EAF1FF', fg: '#0B42C2' },
+    green: { bg: '#E7F6EE', fg: '#0E7A4B' },
+    amber: { bg: '#FFF4E0', fg: '#9A5B00' },
+    red: { bg: '#FDECEA', fg: '#B42318' },
+    gray: { bg: '#F1F3F5', fg: '#4A5565' },
+};
+const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
+const INK = '#101828';
+const MUTED = '#5B6475';
+const LINE = '#E7EAF0';
+function esc(s) {
+    return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+const p = (html, extra = '') => `<p style="margin:0 0 14px;font-family:${FONT};font-size:15px;line-height:24px;color:${MUTED};${extra}">${html}</p>`;
+function badge(b) {
+    const c = TONES[b.tone];
+    return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px;"><tr><td style="background:${c.bg};color:${c.fg};border-radius:999px;padding:6px 12px;font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.3px;">${b.text}</td></tr></table>`;
+}
+function card(c) {
+    const img = c.image
+        ? `<tr><td style="padding:0;"><img src="${c.image}" width="520" alt="" style="display:block;width:100%;max-width:520px;height:auto;border-radius:12px 12px 0 0;border:0;" /></td></tr>`
+        : '';
+    const head = c.heading
+        ? `<tr><td style="padding:16px 18px ${c.rows.length ? '4px' : '16px'};font-family:${FONT};">
+         <div style="font-size:16px;font-weight:700;color:${INK};line-height:22px;">${c.heading}</div>
+         ${c.sub ? `<div style="font-size:13px;color:${MUTED};margin-top:2px;">${c.sub}</div>` : ''}
+       </td></tr>`
+        : '';
+    const rows = c.rows
+        .map(([k, v], i) => `<tr>
+        <td style="padding:10px 18px;border-top:${i === 0 && !c.heading ? '0' : `1px solid ${LINE}`};font-family:${FONT};font-size:14px;color:${MUTED};width:42%;vertical-align:top;">${k}</td>
+        <td style="padding:10px 18px;border-top:${i === 0 && !c.heading ? '0' : `1px solid ${LINE}`};font-family:${FONT};font-size:14px;color:${INK};font-weight:600;text-align:right;vertical-align:top;">${v}</td>
+      </tr>`)
+        .join('');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border:1px solid ${LINE};border-radius:12px;border-collapse:separate;overflow:hidden;">${img}${head}${rows}</table>`;
+}
+function quote(q) {
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;"><tr>
+    <td style="background:#F7F8FA;border-left:3px solid ${exports.BRAND_BLUE};border-radius:0 10px 10px 0;padding:12px 16px;font-family:${FONT};">
+      <div style="font-size:12px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">${q.label}</div>
+      <div style="font-size:15px;line-height:22px;color:${INK};font-style:italic;">“${q.text}”</div>
+    </td></tr></table>`;
+}
+function money(m) {
+    const rows = m.rows
+        .map((r) => {
+        const color = r.tone ? TONES[r.tone].fg : r.strong ? INK : MUTED;
+        const size = r.strong ? '16px' : '14px';
+        const weight = r.strong ? '800' : '500';
+        const top = r.strong ? `border-top:1px solid ${LINE};padding-top:12px;` : '';
+        return `<tr>
+        <td style="padding:6px 0;${top}font-family:${FONT};font-size:${size};font-weight:${weight};color:${color};">${r.label}</td>
+        <td style="padding:6px 0;${top}font-family:${FONT};font-size:${size};font-weight:${weight};color:${color};text-align:right;white-space:nowrap;">${r.value}</td>
+      </tr>`;
+    })
+        .join('');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#F7F8FA;border-radius:12px;"><tr><td style="padding:12px 18px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr></table>`;
+}
+function callout(c) {
+    const t = TONES[c.tone];
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;"><tr>
+    <td style="background:${t.bg};border-radius:12px;padding:12px 16px;font-family:${FONT};font-size:14px;line-height:21px;color:${t.fg};">${c.text}</td>
+  </tr></table>`;
+}
+function checklist(c) {
+    const items = c.items
+        .map((i) => `<tr><td style="padding:4px 10px 4px 0;vertical-align:top;font-family:${FONT};font-size:14px;color:#0E7A4B;font-weight:700;">✓</td><td style="padding:4px 0;font-family:${FONT};font-size:14px;line-height:21px;color:${INK};">${i}</td></tr>`)
+        .join('');
+    return `${c.title ? `<div style="font-family:${FONT};font-size:14px;font-weight:700;color:${INK};margin:4px 0 6px;">${c.title}</div>` : ''}
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">${items}</table>`;
+}
+function listings(items) {
+    return items
+        .map((l) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;border:1px solid ${LINE};border-radius:14px;border-collapse:separate;"><tr>
+      ${l.image ? `<td width="96" style="padding:10px 0 10px 10px;vertical-align:top;"><a href="${l.href}"><img src="${l.image}" width="86" height="72" alt="" style="display:block;width:86px;height:72px;object-fit:cover;border-radius:10px;border:0;" /></a></td>` : ''}
+      <td style="padding:12px 14px;vertical-align:top;font-family:${FONT};">
+        <a href="${l.href}" style="font-size:15px;font-weight:700;color:${INK};text-decoration:none;line-height:21px;">${l.title}</a>
+        ${l.sub ? `<div style="font-size:13px;color:${MUTED};margin-top:2px;line-height:19px;">${l.sub}</div>` : ''}
+        ${l.price ? `<div style="font-size:14px;font-weight:700;color:${INK};margin-top:6px;">${l.price}</div>` : ''}
+      </td></tr></table>`)
+        .join('');
+}
+function code(c) {
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;"><tr>
+    <td style="background:#F7F8FA;border-radius:12px;padding:12px 16px;font-family:${FONT};">
+      <div style="font-size:12px;font-weight:700;color:${MUTED};text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">${c.label}</div>
+      <div style="font-family:SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;color:${INK};word-break:break-all;">${c.value}</div>
+    </td></tr></table>`;
+}
+function button(href, label, color = INK) {
+    return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 10px;"><tr>
+    <td style="background:${color};border-radius:999px;">
+      <a href="${href}" style="display:inline-block;padding:15px 30px;font-family:${FONT};font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:999px;">${label}</a>
+    </td></tr></table>`;
+}
+function body(x) {
+    return [
+        x.art ? `<img src="{{ASSET}}/email/art-${x.art}.png" width="80" height="80" alt="" style="display:block;width:80px;height:80px;border:0;margin:0 0 14px -6px;" />` : '',
+        x.badge ? badge(x.badge) : '',
+        `<h1 style="margin:0 0 12px;font-family:${FONT};font-size:24px;line-height:31px;font-weight:800;color:${INK};letter-spacing:-.3px;">${x.title}</h1>`,
+        x.intro ? p(x.intro) : '',
+        x.card ? card(x.card) : '',
+        x.quote ? quote(x.quote) : '',
+        x.money ? money(x.money) : '',
+        x.callout ? callout(x.callout) : '',
+        x.checklist ? checklist(x.checklist) : '',
+        x.listings?.length ? listings(x.listings) : '',
+        x.cta ? button(x.cta.href, x.cta.label, x.cta.color) : '',
+        x.rawLink ? `<p style="margin:10px 0 0;font-family:${FONT};font-size:13px;line-height:20px;color:${MUTED};">${x.rawLink.label}<br/><a href="${x.rawLink.href}" style="color:${exports.BRAND_BLUE};word-break:break-all;">${esc(x.rawLink.href)}</a></p>` : '',
+        x.code ? `<div style="height:8px"></div>${code(x.code)}` : '',
+        x.secondary ? `<div style="margin:0 0 6px;"><a href="${x.secondary.href}" style="font-family:${FONT};font-size:14px;font-weight:600;color:${exports.BRAND_BLUE};text-decoration:underline;">${x.secondary.label}</a></div>` : '',
+        x.outro ? p(x.outro, 'margin-top:12px;') : '',
+    ].join('');
+}
+function frame(f, inner) {
+    const A = f.assetBase.replace(/\/$/, '');
+    const pre = f.preheader
+        ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#FFFFFF;opacity:0;">${esc(f.preheader)}${'&nbsp;&zwnj;'.repeat(40)}</div>`
+        : '';
+    const links = f.links.map((l) => `<a href="${l.href}" style="color:${MUTED};text-decoration:underline;">${l.label}</a>`).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
+    const apps = [
+        f.apps?.ios ? `<a href="${f.apps.ios}" style="display:inline-block;margin:0 4px 8px;"><img src="${A}/email/badge-app-store.png" width="150" height="46" alt="App Store" style="display:block;border:0;width:150px;height:46px;" /></a>` : '',
+        f.apps?.android ? `<a href="${f.apps.android}" style="display:inline-block;margin:0 4px 8px;"><img src="${A}/email/badge-google-play.png" width="150" height="46" alt="Google Play" style="display:block;border:0;width:150px;height:46px;" /></a>` : '',
+    ].join('');
+    const social = ['facebook', 'tiktok', 'linkedin']
+        .filter((k) => f.social?.[k])
+        .map((k) => `<a href="${f.social[k]}" style="display:inline-block;margin:0 6px;"><img src="${A}/email/social-${k}.png" width="32" height="32" alt="${k === 'tiktok' ? 'TikTok' : k === 'linkedin' ? 'LinkedIn' : 'Facebook'}" style="display:block;border:0;width:32px;height:32px;" /></a>`)
+        .join('');
+    return `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(f.brandName)}</title></head>
+<body style="margin:0;padding:0;background:#FFFFFF;">
+${pre}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;">
+  <tr><td align="center" style="padding:28px 16px 32px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
+      <tr><td style="padding:0 4px 22px;">
+        <img src="${A}/email/logo-blue.png" width="150" alt="${esc(f.brandName)}" style="display:block;border:0;width:150px;height:auto;color:${exports.BRAND_BLUE};font-family:${FONT};font-size:22px;font-weight:800;" />
+      </td></tr>
+      <tr><td style="background:#FFFFFF;border:1px solid ${LINE};border-radius:20px;padding:28px 26px 24px;">${inner.split('{{ASSET}}').join(A)}</td></tr>
+      ${apps || social ? `<tr><td align="center" style="padding:30px 8px 0;font-family:${FONT};">
+        ${apps ? `<div style="font-size:14px;font-weight:700;color:${INK};margin:0 0 12px;">${f.apps?.label ?? ''}</div><div>${apps}</div>` : ''}
+        ${social ? `<div style="margin:14px 0 0;">${social}</div>` : ''}
+      </td></tr>` : ''}
+      <tr><td align="center" style="padding:22px 12px 0;font-family:${FONT};font-size:12px;line-height:19px;color:${MUTED};">
+        ${f.reason ? `${f.reason}<br/>` : ''}
+        ${links ? `<div style="margin:8px 0;">${links}</div>` : ''}
+        <div style="margin-top:8px;"><span style="color:${exports.BRAND_BLUE};font-weight:700;">${esc(f.brandName)}</span> · ${exports.TAGLINE}</div>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`;
+}
+//# sourceMappingURL=email-kit.js.map

@@ -569,6 +569,16 @@ export class PropertiesService implements OnModuleInit {
   // FIND ONE 
   // ════════════════════════════════════════════════════════════════════════════
 
+  /** Same as findOne (same visibility rules), found by the listing's URL slug */
+  async findBySlug(slug: string, user?: User): Promise<Property> {
+    if (typeof slug !== 'string' || !/^[a-z0-9-]{1,200}$/i.test(slug)) {
+      throw new NotFoundException('Property not found');
+    }
+    const hit = await this.propertyModel.findOne({ slug: slug.toLowerCase() }).select('_id').lean().exec();
+    if (!hit) throw new NotFoundException('Property not found');
+    return this.findOne(String((hit as any)._id), user);
+  }
+
   async findOne(id: string, user?: User): Promise<Property> {
   try {
     if (!Types.ObjectId.isValid(id)) {

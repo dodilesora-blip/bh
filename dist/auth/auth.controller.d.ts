@@ -1,6 +1,6 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
 import { AuthService, AuthTokens, JwtPayload } from './auth.service';
-import { RegisterEmailDto, RegisterPhoneDto, LoginEmailDto, LoginPhoneDto, SendPhoneCodeRequestDto, VerifyPhoneRequestDto, RefreshTokenDto, ChangePasswordDto, CheckEmailDto, OAuthExchangeDto, VerifyEmailDto } from './dto/auth.dto';
+import { RegisterEmailDto, RegisterPhoneDto, LoginEmailDto, LoginPhoneDto, SendPhoneCodeRequestDto, VerifyPhoneRequestDto, RefreshTokenDto, ChangePasswordDto, CheckEmailDto, OAuthExchangeDto, AppleSignInDto, VerifyEmailDto } from './dto/auth.dto';
 import { User } from '../users/schemas/user.schema';
 import { ForgotPasswordDto, ResetPasswordDto, ValidateResetTokenDto } from './dto/password-reset.dto';
 import { SelectRoleDto, SetPhoneDto } from './dto/google-onboarding.dto';
@@ -42,6 +42,7 @@ export declare class AuthController {
         exists: boolean;
         hasPassword: boolean;
         hasGoogle: boolean;
+        hasApple: boolean;
     }>;
     verifyEmail(dto: VerifyEmailDto): Promise<{
         message: string;
@@ -51,7 +52,18 @@ export declare class AuthController {
     }): Promise<{
         linkToken: string;
     }>;
-    googleExchange(dto: OAuthExchangeDto, req: FastifyRequest): Promise<AuthTokens>;
+    googleExchange(dto: OAuthExchangeDto, req: FastifyRequest, res: FastifyReply): Promise<AuthTokens>;
+    appleSignIn(dto: AppleSignInDto, req: FastifyRequest, res: FastifyReply): Promise<AuthTokens>;
+    linkApple(dto: AppleSignInDto, req: FastifyRequest & {
+        user: any;
+    }): Promise<{
+        message: string;
+    }>;
+    disconnectApple(req: FastifyRequest & {
+        user: any;
+    }): Promise<{
+        message: string;
+    }>;
     googleAuth(): Promise<void>;
     googleAuthRedirect(req: FastifyRequest, res: FastifyReply): Promise<never>;
     logout(req: FastifyRequest & {
@@ -72,13 +84,19 @@ export declare class AuthController {
             email: string;
             phoneNumber: string;
             role: import("../users/schemas/user.schema").UserRole;
+            staffPermissions: any;
             profilePicture: string | undefined;
             emailVerified: boolean;
             phoneVerified: boolean;
             googleId: any;
+            appleId: any;
             hasPassword: boolean;
             onboardingCompleted: any;
             onboardingStatus: any;
+            identityVerification: {
+                status: any;
+            };
+            createdAt: any;
         };
     }>;
     changePassword(body: ChangePasswordDto, req: FastifyRequest & {

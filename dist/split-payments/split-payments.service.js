@@ -112,9 +112,23 @@ let SplitPaymentsService = SplitPaymentsService_1 = class SplitPaymentsService {
             throw new common_1.NotFoundException('Payment cycle not found');
         return cycle;
     }
-    async findByLease(leaseId) {
+    async findByIdFor(cycleId, userId, isAdmin) {
+        const cycle = await this.findById(cycleId);
+        const idOf = (v) => String(v?._id ?? v ?? '');
+        const inIt = idOf(cycle.landlordUserId) === userId
+            || (cycle.tenantShares ?? []).some((t) => idOf(t.tenantUserId) === userId);
+        if (!inIt && !isAdmin)
+            throw new common_1.NotFoundException('Payment cycle not found');
+        return cycle;
+    }
+    async findByLease(leaseId, landlordUserId) {
+        if (!mongoose_2.Types.ObjectId.isValid(leaseId))
+            throw new common_1.BadRequestException('Invalid lease ID');
+        const filter = { leaseId: new mongoose_2.Types.ObjectId(leaseId) };
+        if (landlordUserId)
+            filter.landlordUserId = new mongoose_2.Types.ObjectId(landlordUserId);
         return this.splitPaymentModel
-            .find({ leaseId: new mongoose_2.Types.ObjectId(leaseId) })
+            .find(filter)
             .populate('propertyId', 'title address city')
             .sort({ cycleStart: -1 })
             .exec();
@@ -146,8 +160,7 @@ let SplitPaymentsService = SplitPaymentsService_1 = class SplitPaymentsService {
             .exec();
         const isLandlord = cycle.landlordUserId.toString() === requestingUserId;
         const isAdmin = requestingUser?.role === user_schema_1.UserRole.ADMIN;
-        const isTenant = cycle.tenantShares.some((s) => s.tenantUserId.toString() === dto.tenantUserId);
-        if (!isLandlord && !isAdmin && !isTenant) {
+        if (!isLandlord && !isAdmin) {
             throw new common_1.ForbiddenException('You are not authorised to record this payment.');
         }
         const shareIndex = cycle.tenantShares.findIndex((s) => s.tenantUserId.toString() === dto.tenantUserId);
@@ -174,21 +187,80 @@ let SplitPaymentsService = SplitPaymentsService_1 = class SplitPaymentsService {
         cycle.status = this.deriveCycleStatus(cycle.tenantShares);
         cycle.markModified('tenantShares');
         await cycle.save();
-        if (cycle.status === split_payment_schema_1.SplitPaymentStatus.COMPLETE) {
-            this.notificationsService.create({
-                userId: cycle.landlordUserId.toString(),
-                type: notification_schema_1.NotificationType.PAYMENT_RECEIVED,
-                title: 'All tenants have paid!',
-                message: `Full rent of ${cycle.totalRent.toLocaleString()} XAF collected for ${cycle.cycleLabel}. Ready for disbursement.`,
-                metadata: {
-                    cycleId: cycle._id.toString(),
-                    amount: cycle.totalRent,
-                    currency: 'XAF',
-                },
-            }).catch((err) => this.logger.warn(`Notification failed: ${err.message}`));
-        }
+        this.notifyIfComplete(cycle);
         this.logger.log(`✅ Payment recorded: tenant ${dto.tenantUserId} paid ${dto.amountPaid} XAF in cycle ${cycleId}`);
         return cycle;
+    }
+    async payableShare(cycleId, tenantUserId) {
+        if (!mongoose_2.Types.ObjectId.isValid(cycleId))
+            throw new common_1.BadRequestException('Invalid cycle ID');
+        const cycle = await this.splitPaymentModel.findById(cycleId).populate('propertyId', 'title').exec();
+        const share = cycle?.tenantShares?.find((s) => s.tenantUserId.toString() === tenantUserId);
+        if (!cycle || !share)
+            throw new common_1.NotFoundException('Payment cycle not found');
+        if (cycle.status === split_payment_schema_1.SplitPaymentStatus.DISBURSED || share.status === split_payment_schema_1.TenantShareStatus.PAID || share.status === split_payment_schema_1.TenantShareStatus.WAIVED) {
+            throw new common_1.ConflictException({ code: 'RENT_ALREADY_PAID', message: 'Votre part de ce loyer est déjà réglée.' });
+        }
+        const amount = Math.round(Math.max(0, (share.amountDue ?? 0) - (share.amountPaid ?? 0)));
+        if (amount <= 0)
+            throw new common_1.ConflictException({ code: 'RENT_ALREADY_PAID', message: 'Votre part de ce loyer est déjà réglée.' });
+        const title = cycle.propertyId?.title ? String(cycle.propertyId.title) : 'Loyer';
+        return { amount, label: `${title} · ${cycle.cycleLabel}`, leaseId: String(cycle.leaseId) };
+    }
+    async markSharePaidFromCheckout(cycleId, tenantUserId, info) {
+        if (!mongoose_2.Types.ObjectId.isValid(cycleId))
+            return 'not_possible';
+        const cycle = await this.splitPaymentModel.findById(cycleId).exec();
+        if (!cycle)
+            return 'not_possible';
+        const i = cycle.tenantShares.findIndex((s) => s.tenantUserId.toString() === tenantUserId);
+        if (i === -1)
+            return 'not_possible';
+        const share = cycle.tenantShares[i];
+        if (share.checkoutPaymentId === info.checkoutPaymentId)
+            return 'already_done';
+        if (share.status === split_payment_schema_1.TenantShareStatus.PAID || share.status === split_payment_schema_1.TenantShareStatus.WAIVED || cycle.status === split_payment_schema_1.SplitPaymentStatus.DISBURSED) {
+            return 'not_possible';
+        }
+        share.amountPaid = (share.amountPaid ?? 0) + info.amount;
+        share.status = share.amountPaid >= share.amountDue ? split_payment_schema_1.TenantShareStatus.PAID : share.status;
+        share.paidAt = info.paidAt ?? new Date();
+        share.checkoutPaymentId = info.checkoutPaymentId;
+        share.paymentMethod = info.method;
+        if (info.providerReference)
+            share.momoTransactionId = info.providerReference;
+        cycle.totalCollected = cycle.tenantShares.reduce((s, t) => s + (t.amountPaid ?? 0), 0);
+        cycle.status = this.deriveCycleStatus(cycle.tenantShares);
+        cycle.markModified('tenantShares');
+        await cycle.save();
+        const cid = cycle._id.toString();
+        this.notificationsService.create({
+            userId: cycle.landlordUserId.toString(),
+            type: notification_schema_1.NotificationType.PAYMENT_RECEIVED,
+            title: `${share.tenantName} paid their rent`,
+            message: `${info.amount.toLocaleString()} XAF received for ${cycle.cycleLabel}.`,
+            fr: { title: `${share.tenantName} a payé son loyer`, message: `${info.amount.toLocaleString('fr-FR')} XAF reçus pour ${cycle.cycleLabel}.` },
+            metadata: { cycleId: cid, amount: info.amount, currency: 'XAF' },
+        }).catch((err) => this.logger.warn(`Notification failed: ${err.message}`));
+        this.notifyIfComplete(cycle);
+        this.logger.log(`✅ Rent paid through checkout: tenant ${tenantUserId}, ${info.amount} XAF, cycle ${cid}`);
+        return 'activated';
+    }
+    notifyIfComplete(cycle) {
+        if (cycle.status !== split_payment_schema_1.SplitPaymentStatus.COMPLETE)
+            return;
+        this.notificationsService.create({
+            userId: cycle.landlordUserId.toString(),
+            type: notification_schema_1.NotificationType.PAYMENT_RECEIVED,
+            title: 'All tenants have paid!',
+            message: `Full rent of ${cycle.totalRent.toLocaleString()} XAF collected for ${cycle.cycleLabel}. Ready for disbursement.`,
+            fr: { title: 'Tous les locataires ont payé !', message: `Loyer complet de ${cycle.totalRent.toLocaleString('fr-FR')} XAF encaissé pour ${cycle.cycleLabel}. Prêt pour le versement.` },
+            metadata: {
+                cycleId: cycle._id.toString(),
+                amount: cycle.totalRent,
+                currency: 'XAF',
+            },
+        }).catch((err) => this.logger.warn(`Notification failed: ${err.message}`));
     }
     async initiateCharge(cycleId, dto, requestingUserId) {
         const cycle = await this.splitPaymentModel.findById(cycleId).exec();
@@ -260,6 +332,7 @@ let SplitPaymentsService = SplitPaymentsService_1 = class SplitPaymentsService {
             type: notification_schema_1.NotificationType.PAYMENT_RECEIVED,
             title: 'Rent disbursed',
             message: `${cycle.totalRent.toLocaleString()} XAF for ${cycle.cycleLabel} has been sent to your account.`,
+            fr: { title: 'Loyer versé', message: `${cycle.totalRent.toLocaleString('fr-FR')} XAF pour ${cycle.cycleLabel} ont été envoyés sur votre compte.` },
             metadata: {
                 cycleId,
                 amount: cycle.totalRent,
@@ -292,6 +365,7 @@ let SplitPaymentsService = SplitPaymentsService_1 = class SplitPaymentsService {
                         type: notification_schema_1.NotificationType.SYSTEM,
                         title: 'Rent payment overdue',
                         message: `Your rent share of ${share.amountDue.toLocaleString()} XAF for ${cycle.cycleLabel} is now overdue.`,
+                        fr: { title: 'Loyer en retard', message: `Votre part de loyer de ${share.amountDue.toLocaleString('fr-FR')} XAF pour ${cycle.cycleLabel} est maintenant en retard.` },
                         metadata: {
                             cycleId: cycle._id.toString(),
                             amount: share.amountDue,
@@ -329,6 +403,7 @@ let SplitPaymentsService = SplitPaymentsService_1 = class SplitPaymentsService {
             type: notification_schema_1.NotificationType.SYSTEM,
             title: `Rent due — ${cycle.cycleLabel}`,
             message: `Your share of ${share.amountDue.toLocaleString()} XAF is due by ${share.dueDate.toLocaleDateString()}.`,
+            fr: { title: `Loyer à payer — ${cycle.cycleLabel}`, message: `Votre part de ${share.amountDue.toLocaleString('fr-FR')} XAF est à payer avant le ${share.dueDate.toLocaleDateString('fr-FR')}.` },
             metadata: {
                 cycleId: cycle._id.toString(),
                 amount: share.amountDue,

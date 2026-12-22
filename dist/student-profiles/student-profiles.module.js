@@ -16,6 +16,8 @@ const is_verified_student_guard_1 = require("./guards/is-verified-student.guard"
 const student_profile_schema_1 = require("./schemas/student-profile.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const notifications_module_1 = require("../notifications/notifications.module");
+const payments_module_1 = require("../payments/payments.module");
+const ambassador_referrals_service_1 = require("./ambassador-referrals.service");
 let StudentProfilesModule = class StudentProfilesModule {
 };
 exports.StudentProfilesModule = StudentProfilesModule;
@@ -28,12 +30,14 @@ exports.StudentProfilesModule = StudentProfilesModule = __decorate([
             ]),
             config_1.ConfigModule,
             notifications_module_1.NotificationsModule,
+            payments_module_1.PaymentsModule,
         ],
         controllers: [student_profiles_controller_1.StudentProfilesController],
-        providers: [student_profiles_service_1.StudentProfilesService, is_verified_student_guard_1.IsVerifiedStudentGuard],
+        providers: [student_profiles_service_1.StudentProfilesService, is_verified_student_guard_1.IsVerifiedStudentGuard, ambassador_referrals_service_1.AmbassadorReferralsService],
         exports: [
             student_profiles_service_1.StudentProfilesService,
             is_verified_student_guard_1.IsVerifiedStudentGuard,
+            ambassador_referrals_service_1.AmbassadorReferralsService,
             mongoose_1.MongooseModule,
         ],
     })

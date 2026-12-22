@@ -21,6 +21,7 @@ const booking_schema_1 = require("../bookings/schema/booking.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const review_schema_1 = require("../reviews/schemas/review.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
+const regex_util_1 = require("../common/regex.util");
 function periodGroupExpr(granularity, field = '$createdAt') {
     if (granularity === 'day') {
         return { $dateToString: { format: '%Y-%m-%d', date: field } };
@@ -273,7 +274,7 @@ let AdminAnalyticsService = AdminAnalyticsService_1 = class AdminAnalyticsServic
             isActive: true,
         };
         if (filters.city)
-            propertyFilter.city = new RegExp(filters.city, 'i');
+            propertyFilter.city = new RegExp((0, regex_util_1.escapeRegex)(filters.city), 'i');
         if (filters.propertyId)
             propertyFilter._id = new mongoose_2.Types.ObjectId(filters.propertyId);
         const propertyCount = await this.propertyModel.countDocuments(propertyFilter);

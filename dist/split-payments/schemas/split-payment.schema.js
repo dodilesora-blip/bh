@@ -94,6 +94,8 @@ __decorate([
                 momoPhone: { type: String },
                 momoProvider: { type: String, enum: Object.values(MoMoProvider) },
                 momoTransactionId: { type: String },
+                checkoutPaymentId: { type: String },
+                paymentMethod: { type: String },
                 paidAt: { type: Date },
                 dueDate: { type: Date, required: true },
             },

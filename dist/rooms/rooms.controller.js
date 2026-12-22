@@ -14,6 +14,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RoomsController = void 0;
 const common_1 = require("@nestjs/common");
+const upload_util_1 = require("../common/upload.util");
 const swagger_1 = require("@nestjs/swagger");
 const rooms_service_1 = require("./rooms.service");
 const room_dto_1 = require("./dto/room.dto");
@@ -41,17 +42,8 @@ let RoomsController = class RoomsController {
         return this.roomsService.deleteRoom(id, req.user);
     }
     async uploadImages(id, req) {
-        const files = [];
-        const parts = req.parts();
-        for await (const part of parts) {
-            if (part.type === 'file') {
-                const chunks = [];
-                for await (const chunk of part.file) {
-                    chunks.push(Buffer.from(chunk));
-                }
-                files.push({ buffer: Buffer.concat(chunks) });
-            }
-        }
+        await this.roomsService.assertCanManageRoom(id, req.user);
+        const files = await (0, upload_util_1.readUploads)(req, { kind: 'image', maxFiles: 20, maxFileMb: 15 });
         const room = await this.roomsService.uploadImages(id, files, req.user);
         return { message: 'Images uploaded successfully', room };
     }

@@ -27,6 +27,7 @@ exports.GOVERNMENT_ID_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'im
 exports.GOVERNMENT_ID_MAX_BYTES = 10 * 1024 * 1024;
 const PUBLIC_HOST_PROFILE_FIELDS = [
     'isSuperhost',
+    'planBadge',
     'superhostSince',
     'instantBookEnabled',
     'hostBio',
@@ -45,12 +46,73 @@ const PUBLIC_HOST_PROFILE_FIELDS = [
     'checkOutTimeDefault',
     'hostingSince',
 ];
-let UsersService = UsersService_1 = class UsersService {
+const identity_util_1 = require("../common/identity.util");
+const regex_util_1 = require("../common/regex.util");
+let UsersService = class UsersService {
+    static { UsersService_1 = this; }
     userModel;
     propertyModel;
     configService;
     reviewsService;
     logger = new common_1.Logger(UsersService_1.name);
+    static MAX_PAYMENT_NUMBERS = 5;
+    static localMomo(phone) {
+        const local = String(phone ?? '').replace(/[^\d]/g, '').replace(/^237/, '');
+        if (!/^6\d{8}$/.test(local))
+            throw new common_1.BadRequestException('Enter a 9-digit Cameroon Mobile Money number starting with 6');
+        return local;
+    }
+    async listPaymentNumbers(userId) {
+        const u = await this.userModel.findById(userId).select('paymentNumbers').lean();
+        if (!u)
+            throw new common_1.NotFoundException('User not found');
+        return (u.paymentNumbers ?? []).map((n) => ({ _id: String(n._id), phone: n.phone, provider: n.provider, label: n.label, isDefault: !!n.isDefault }));
+    }
+    async addPaymentNumber(userId, dto) {
+        const phone = UsersService_1.localMomo(dto.phone);
+        if (!['MTN', 'ORANGE'].includes(dto.provider))
+            throw new common_1.BadRequestException('Provider must be MTN or ORANGE');
+        const user = await this.userModel.findById(userId);
+        if (!user)
+            throw new common_1.NotFoundException('User not found');
+        const list = user.paymentNumbers ?? [];
+        if (list.some((n) => n.phone === phone))
+            throw new common_1.BadRequestException('This number is already saved');
+        if (list.length >= UsersService_1.MAX_PAYMENT_NUMBERS)
+            throw new common_1.BadRequestException(`You can save up to ${UsersService_1.MAX_PAYMENT_NUMBERS} numbers`);
+        const makeDefault = !!dto.makeDefault || list.length === 0;
+        if (makeDefault)
+            list.forEach((n) => { n.isDefault = false; });
+        list.push({ phone, provider: dto.provider, label: dto.label?.trim().slice(0, 40) || undefined, isDefault: makeDefault });
+        user.paymentNumbers = list;
+        user.markModified('paymentNumbers');
+        await user.save();
+        return this.listPaymentNumbers(userId);
+    }
+    async setDefaultPaymentNumber(userId, numberId) {
+        const user = await this.userModel.findById(userId);
+        if (!user)
+            throw new common_1.NotFoundException('User not found');
+        const list = user.paymentNumbers ?? [];
+        if (!list.some((n) => String(n._id) === numberId))
+            throw new common_1.NotFoundException('Number not found');
+        list.forEach((n) => { n.isDefault = String(n._id) === numberId; });
+        user.markModified('paymentNumbers');
+        await user.save();
+        return this.listPaymentNumbers(userId);
+    }
+    async removePaymentNumber(userId, numberId) {
+        const user = await this.userModel.findById(userId);
+        if (!user)
+            throw new common_1.NotFoundException('User not found');
+        const list = (user.paymentNumbers ?? []).filter((n) => String(n._id) !== numberId);
+        if (list.length && !list.some((n) => n.isDefault))
+            list[0].isDefault = true;
+        user.paymentNumbers = list;
+        user.markModified('paymentNumbers');
+        await user.save();
+        return this.listPaymentNumbers(userId);
+    }
     constructor(userModel, propertyModel, configService, reviewsService) {
         this.userModel = userModel;
         this.propertyModel = propertyModel;
@@ -86,9 +148,9 @@ let UsersService = UsersService_1 = class UsersService {
             filter.isActive = isActive;
         if (search) {
             filter.$or = [
-                { name: { $regex: search, $options: 'i' } },
-                { email: { $regex: search, $options: 'i' } },
-                { phoneNumber: { $regex: search, $options: 'i' } },
+                { name: { $regex: (0, regex_util_1.escapeRegex)(search), $options: 'i' } },
+                { email: { $regex: (0, regex_util_1.escapeRegex)(search), $options: 'i' } },
+                { phoneNumber: { $regex: (0, regex_util_1.escapeRegex)(search), $options: 'i' } },
             ];
         }
         const [users, total] = await Promise.all([
@@ -178,13 +240,16 @@ let UsersService = UsersService_1 = class UsersService {
             bookings: p.bookings !== false,
             reminders: p.reminders !== false,
             reviews: p.reviews !== false,
+            offers: p.offers !== false,
         };
     }
     async updateNotificationPrefs(id, dto) {
         const $set = {};
         if (typeof dto.push === 'boolean')
             $set.pushNotifications = dto.push;
-        for (const k of ['messages', 'bookings', 'reminders', 'reviews']) {
+        if (dto.language === 'en' || dto.language === 'fr')
+            $set.appLanguage = dto.language;
+        for (const k of ['messages', 'bookings', 'reminders', 'reviews', 'offers']) {
             if (typeof dto[k] === 'boolean')
                 $set[`notificationPrefs.${k}`] = dto[k];
         }
@@ -229,7 +294,7 @@ let UsersService = UsersService_1 = class UsersService {
                 delete data.phoneNumber;
             }
         }
-        for (const k of ['role', 'password', 'googleId', 'isActive', 'sessions', 'identityVerification'])
+        for (const k of ['role', 'password', 'googleId', 'appleId', 'appleRefreshToken', 'blockedUsers', 'deletedAt', 'isActive', 'sessions', 'identityVerification'])
             delete data[k];
         if (data.emailVerified === true)
             delete data.emailVerified;
@@ -419,7 +484,7 @@ let UsersService = UsersService_1 = class UsersService {
             .select('recentlyViewed')
             .populate({
             path: 'recentlyViewed.propertyId',
-            select: 'title images price currency address city neighborhood country type propertyType listingType amenities shortTermAmenities averageRating reviewCount isFeatured isVerified availability approvalStatus isActive pricingUnit ownerId agentId createdAt',
+            select: 'title images price currency address city neighborhood country type propertyType listingType amenities shortTermAmenities averageRating reviewCount isFeatured isVerified availability approvalStatus isActive pricingUnit ownerId agentId createdAt isStudentFriendly studentDetails latitude longitude',
             populate: [
                 { path: 'ownerId', select: 'name profilePicture' },
                 { path: 'agentId', select: 'name profilePicture agency' },
@@ -850,8 +915,8 @@ let UsersService = UsersService_1 = class UsersService {
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit)
-                .populate('ownerId', 'name email phoneNumber profilePicture')
-                .populate('agentId', 'name email phoneNumber profilePicture agency')
+                .populate('ownerId', 'name profilePicture')
+                .populate('agentId', 'name profilePicture agency')
                 .exec(),
             this.propertyModel.countDocuments(query),
         ]);
@@ -1385,7 +1450,9 @@ let UsersService = UsersService_1 = class UsersService {
                     totalListings: 1,
                     activeListings: 1,
                     'hostProfile.isSuperhost': 1,
-                    'hostProfile.verificationStatus': 1,
+                    'hostProfile.verificationStatus': {
+                        $cond: [{ $eq: ['$identityVerification.status', 'verified'] }, user_schema_1.HostVerificationStatus.VERIFIED, '$hostProfile.verificationStatus'],
+                    },
                     'hostProfile.completedStays': 1,
                     'hostProfile.responseRate': 1,
                     averageRating: 1,
@@ -1424,17 +1491,15 @@ let UsersService = UsersService_1 = class UsersService {
             this.getAgentReviewStats(id).catch(() => ({ averageRating: 0, totalReviews: 0 })),
         ]);
         const rawHp = host.toObject().hostProfile ?? null;
-        const hp = rawHp ? {} : null;
-        if (rawHp) {
+        const verified = (0, identity_util_1.isIdentityVerified)(host.toObject());
+        const hp = rawHp || verified ? {} : null;
+        if (hp) {
             for (const key of PUBLIC_HOST_PROFILE_FIELDS) {
-                if (rawHp[key] !== undefined)
+                if (rawHp?.[key] !== undefined)
                     hp[key] = rawHp[key];
             }
-            hp.verificationStatus =
-                rawHp.verificationStatus === user_schema_1.HostVerificationStatus.VERIFIED
-                    ? user_schema_1.HostVerificationStatus.VERIFIED
-                    : user_schema_1.HostVerificationStatus.UNVERIFIED;
-            hp.identityVerified = rawHp.verificationStatus === user_schema_1.HostVerificationStatus.VERIFIED;
+            hp.verificationStatus = verified ? user_schema_1.HostVerificationStatus.VERIFIED : user_schema_1.HostVerificationStatus.UNVERIFIED;
+            hp.identityVerified = verified;
         }
         const payoutAccountsSummary = (rawHp?.payoutAccounts ?? []).map((acc) => ({
             method: acc.method,
@@ -1450,6 +1515,8 @@ let UsersService = UsersService_1 = class UsersService {
             city: host.city,
             country: host.country,
             languages: host.languages,
+            hasEmail: !!host.email,
+            hasPhone: !!host.phoneNumber,
             averageRating: reviewStats.averageRating,
             reviewCount: reviewStats.totalReviews,
             totalListings: listingStats.totalListings,
@@ -1485,7 +1552,9 @@ let UsersService = UsersService_1 = class UsersService {
             averageRating: reviewStats.averageRating,
             reviewCount: reviewStats.totalReviews,
             isSuperhost: hp?.isSuperhost ?? false,
-            verificationStatus: hp?.verificationStatus ?? user_schema_1.HostVerificationStatus.UNVERIFIED,
+            verificationStatus: (0, identity_util_1.isIdentityVerified)(host)
+                ? user_schema_1.HostVerificationStatus.VERIFIED
+                : hp?.verificationStatus ?? user_schema_1.HostVerificationStatus.UNVERIFIED,
             responseRate: hp?.responseRate ?? null,
             responseTimeMinutes: hp?.responseTimeMinutes ?? null,
             occupancyRate,

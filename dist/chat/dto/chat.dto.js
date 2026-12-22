@@ -109,6 +109,7 @@ __decorate([
         description: 'New message content'
     }),
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(5000),
     __metadata("design:type", String)
 ], EditMessageDto.prototype, "content", void 0);
 class GetMessagesQueryDto {

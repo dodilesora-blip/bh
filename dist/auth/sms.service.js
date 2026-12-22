@@ -13,25 +13,25 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.SmsService = void 0;
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
+const crypto = require("crypto");
 let SmsService = SmsService_1 = class SmsService {
     configService;
     logger = new common_1.Logger(SmsService_1.name);
     constructor(configService) {
         this.configService = configService;
     }
-    generateVerificationCode() {
-        return Math.floor(100000 + Math.random() * 900000).toString();
+    isAvailable() {
+        return false;
     }
-    async sendVerificationCode(phoneNumber, code) {
-        try {
-            this.logger.log(`Sending SMS to ${phoneNumber}: Your verification code is ${code}`);
-            console.log(`📱 SMS to ${phoneNumber}: Your HoroHouse verification code is: ${code}`);
-            return true;
-        }
-        catch (error) {
-            this.logger.error(`Failed to send SMS to ${phoneNumber}:`, error);
+    generateVerificationCode() {
+        return String(crypto.randomInt(100000, 1000000));
+    }
+    async sendVerificationCode(phoneNumber, _code) {
+        if (!this.isAvailable()) {
+            this.logger.warn(`No SMS provider connected: code for ${String(phoneNumber).slice(0, 5)}… not sent`);
             return false;
         }
+        return false;
     }
     isValidPhoneNumber(phoneNumber) {
         const phoneRegex = /^\+[1-9]\d{1,14}$/;

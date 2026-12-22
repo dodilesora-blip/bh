@@ -34,7 +34,7 @@ export declare class PaymentsController {
     getPaymentAnalytics(): Promise<{
         message: string;
     }>;
-    adminRefundBooking(bookingId: string, dto: AdminRefundBookingDto): Promise<{
+    adminRefundBooking(bookingId: string, dto: AdminRefundBookingDto, req: any): Promise<{
         success: boolean;
         message: string;
         refundAmount: number;

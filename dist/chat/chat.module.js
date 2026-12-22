@@ -21,6 +21,7 @@ const call_schema_1 = require("./schemas/call.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const notifications_module_1 = require("../notifications/notifications.module");
+const support_inbox_controller_1 = require("./support-inbox.controller");
 let ChatModule = class ChatModule {
 };
 exports.ChatModule = ChatModule;
@@ -46,7 +47,7 @@ exports.ChatModule = ChatModule = __decorate([
             }),
             notifications_module_1.NotificationsModule,
         ],
-        controllers: [chat_controller_1.ChatController],
+        controllers: [chat_controller_1.ChatController, support_inbox_controller_1.SupportInboxController],
         providers: [chat_service_1.ChatService, call_service_1.CallService, chat_gateway_1.ChatGateway],
         exports: [chat_service_1.ChatService],
     })

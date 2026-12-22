@@ -48,6 +48,13 @@ export declare class OAuthExchangeDto {
     codeVerifier: string;
     deviceInfo?: any;
 }
+export declare class AppleSignInDto {
+    identityToken: string;
+    nonce: string;
+    name?: string;
+    authorizationCode?: string;
+    deviceInfo?: any;
+}
 export declare class VerifyEmailDto {
     token: string;
 }

@@ -64,6 +64,10 @@ let Appointment = class Appointment {
     duration;
     status;
     reminderSent;
+    hourReminderSent;
+    confirmedAt;
+    cancelledBy;
+    cancelReason;
     rescheduleHistory;
     notes;
     createdAt;
@@ -130,6 +134,22 @@ __decorate([
     (0, mongoose_1.Prop)({ type: Boolean, default: false }),
     __metadata("design:type", Boolean)
 ], Appointment.prototype, "reminderSent", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Boolean, default: false }),
+    __metadata("design:type", Boolean)
+], Appointment.prototype, "hourReminderSent", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], Appointment.prototype, "confirmedAt", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, enum: ['client', 'agent'] }),
+    __metadata("design:type", String)
+], Appointment.prototype, "cancelledBy", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ trim: true, maxlength: 500 }),
+    __metadata("design:type", String)
+], Appointment.prototype, "cancelReason", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: [{ from: Date, to: Date, reason: String }], default: [] }),
     __metadata("design:type", Array)

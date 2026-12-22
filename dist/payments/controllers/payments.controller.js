@@ -20,6 +20,7 @@ const jwt_auth_guard_1 = require("../../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../../auth/guards/roles.guard");
 const user_schema_1 = require("../../users/schemas/user.schema");
 const payment_dto_1 = require("../dto/payment.dto");
+const team_areas_1 = require("../../auth/team-areas");
 let PaymentsController = class PaymentsController {
     paymentsService;
     constructor(paymentsService) {
@@ -59,7 +60,8 @@ let PaymentsController = class PaymentsController {
     async getPaymentAnalytics() {
         return { message: 'Payment analytics endpoint' };
     }
-    async adminRefundBooking(bookingId, dto) {
+    async adminRefundBooking(bookingId, dto, req) {
+        (0, team_areas_1.assertCanRefund)(req.user, dto.amount);
         return this.paymentsService.adminRefundBooking(bookingId, dto.amount, dto.reason);
     }
 };
@@ -167,8 +169,9 @@ __decorate([
 ], PaymentsController.prototype, "handleCamerPayWebhook", null);
 __decorate([
     (0, common_1.Get)('admin/transactions'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiOperation)({ summary: 'Get all transactions (Admin)' }),
     __param(0, (0, common_1.Query)()),
     __metadata("design:type", Function),
@@ -177,8 +180,9 @@ __decorate([
 ], PaymentsController.prototype, "getAllTransactions", null);
 __decorate([
     (0, common_1.Get)('admin/analytics'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     (0, swagger_1.ApiOperation)({ summary: 'Get payment analytics (Admin)' }),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
@@ -186,8 +190,9 @@ __decorate([
 ], PaymentsController.prototype, "getPaymentAnalytics", null);
 __decorate([
     (0, common_1.Post)('admin/bookings/:bookingId/refund'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_refunds'),
     (0, swagger_1.ApiOperation)({
         summary: 'Process or retry refund for a booking (Admin)',
         description: 'Initiates a refund via CamerPay for a cancelled or disputed booking, records the REFUND transaction, ' +
@@ -196,8 +201,9 @@ __decorate([
     (0, swagger_1.ApiParam)({ name: 'bookingId', description: 'ID of the booking to refund' }),
     __param(0, (0, common_1.Param)('bookingId')),
     __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, payment_dto_1.AdminRefundBookingDto]),
+    __metadata("design:paramtypes", [String, payment_dto_1.AdminRefundBookingDto, Object]),
     __metadata("design:returntype", Promise)
 ], PaymentsController.prototype, "adminRefundBooking", null);
 exports.PaymentsController = PaymentsController = __decorate([

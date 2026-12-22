@@ -1,5 +1,6 @@
 import { OnGatewayConnection, OnGatewayDisconnect, OnGatewayInit } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { OnModuleDestroy } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Model } from 'mongoose';
 import { CallService } from './call.service';
@@ -7,7 +8,7 @@ import { ChatService } from './chat.service';
 import { UserDocument } from '../users/schemas/user.schema';
 import { PushNotificationsService } from '../notifications/push-notifications.service';
 import { InitiateCallDto, AnswerCallDto, DeclineCallDto, EndCallDto, IceCandidateDto } from './dto/call.dto';
-export declare class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
+export declare class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy {
     private readonly chatService;
     private readonly callService;
     private readonly jwtService;
@@ -16,6 +17,8 @@ export declare class ChatGateway implements OnGatewayInit, OnGatewayConnection, 
     server: Server;
     private readonly logger;
     private userSockets;
+    private sessionSweep?;
+    onModuleDestroy(): void;
     constructor(chatService: ChatService, callService: CallService, jwtService: JwtService, pushNotificationsService: PushNotificationsService, userModel: Model<UserDocument>);
     afterInit(server: Server): void;
     handleConnection(client: Socket): Promise<void>;
@@ -29,13 +32,20 @@ export declare class ChatGateway implements OnGatewayInit, OnGatewayConnection, 
         success: boolean;
         error: any;
     }>;
+    handleLeaveConversation(client: Socket, data: {
+        conversationId: string;
+    }): {
+        success: boolean;
+    };
     handleSendMessage(client: Socket, data: any): Promise<{
         success: boolean;
         message: import("./schemas/message.schema").Message;
         error?: undefined;
+        code?: undefined;
     } | {
         success: boolean;
         error: any;
+        code: any;
         message?: undefined;
     }>;
     handleMarkAsRead(client: Socket, data: {
@@ -122,5 +132,9 @@ export declare class ChatGateway implements OnGatewayInit, OnGatewayConnection, 
         call?: undefined;
     }>;
     private emitToUser;
-    broadcastNewMessage(conversationId: string, message: any): void;
+    conversationDeleted(userId: string, conversationId: string): void;
+    broadcastMessageChange(conversationId: string, event: 'message:updated' | 'message:deleted', data: any): Promise<void>;
+    announce(conversationId: string, message: any, senderId: string, { push }?: {
+        push?: boolean | undefined;
+    }): Promise<void>;
 }

@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VerifyEmailDto = exports.OAuthExchangeDto = exports.CheckEmailDto = exports.ChangePasswordDto = exports.RefreshTokenDto = exports.VerifyPhoneRequestDto = exports.LoginPhoneDto = exports.SendPhoneCodeRequestDto = exports.LoginEmailDto = exports.RegisterPhoneDto = exports.RegisterEmailDto = exports.PASSWORD_MAX = exports.PASSWORD_MIN = void 0;
+exports.VerifyEmailDto = exports.AppleSignInDto = exports.OAuthExchangeDto = exports.CheckEmailDto = exports.ChangePasswordDto = exports.RefreshTokenDto = exports.VerifyPhoneRequestDto = exports.LoginPhoneDto = exports.SendPhoneCodeRequestDto = exports.LoginEmailDto = exports.RegisterPhoneDto = exports.RegisterEmailDto = exports.PASSWORD_MAX = exports.PASSWORD_MIN = void 0;
 const class_validator_1 = require("class-validator");
 const class_transformer_1 = require("class-transformer");
 const swagger_1 = require("@nestjs/swagger");
@@ -257,6 +257,46 @@ __decorate([
     (0, class_validator_1.IsObject)(),
     __metadata("design:type", Object)
 ], OAuthExchangeDto.prototype, "deviceInfo", void 0);
+class AppleSignInDto {
+    identityToken;
+    nonce;
+    name;
+    authorizationCode;
+    deviceInfo;
+}
+exports.AppleSignInDto = AppleSignInDto;
+__decorate([
+    (0, swagger_1.ApiProperty)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(100, 4096),
+    __metadata("design:type", String)
+], AppleSignInDto.prototype, "identityToken", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(32, 128),
+    __metadata("design:type", String)
+], AppleSignInDto.prototype, "nonce", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(0, 80),
+    __metadata("design:type", String)
+], AppleSignInDto.prototype, "name", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(0, 1024),
+    __metadata("design:type", String)
+], AppleSignInDto.prototype, "authorizationCode", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsObject)(),
+    __metadata("design:type", Object)
+], AppleSignInDto.prototype, "deviceInfo", void 0);
 class VerifyEmailDto {
     token;
 }

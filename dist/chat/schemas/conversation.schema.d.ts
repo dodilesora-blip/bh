@@ -6,6 +6,7 @@ export interface ParticipantInfo {
     lastReadAt?: Date;
     mutedUntil?: Date;
     joinedAt: Date;
+    clearedAt?: Date;
 }
 export interface LastMessage {
     content: string;
@@ -28,6 +29,7 @@ export declare class Conversation {
     blockedBy?: Types.ObjectId;
     blockedAt?: Date;
     metadata?: Record<string, any>;
+    isSupport: boolean;
     createdAt: Date;
     updatedAt: Date;
 }

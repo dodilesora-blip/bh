@@ -1,14 +1,21 @@
 import { ReportsService } from './reports.service';
-import { CreateReportDto } from './dto/create-report.dto';
+import { CreateReportDto, CreateUserReportDto } from './dto/create-report.dto';
 import { UpdateReportStatusDto } from './dto/update-report-status.dto';
 import { SendWarningDto } from './dto/send-warning.dto';
+declare class HideListingDto {
+    reason: string;
+}
 export declare class ReportsController {
     private readonly reportsService;
     constructor(reportsService: ReportsService);
     create(propertyId: string, createReportDto: CreateReportDto, req: any): Promise<import("./schemas/report.schema").Report>;
+    createForUser(userId: string, dto: CreateUserReportDto, req: any): Promise<{
+        message: string;
+    }>;
     findAll(query: any): Promise<{
-        data: import("./schemas/report.schema").Report[];
+        data: any[];
         total: number;
+        openCount: number;
         page: number;
         limit: number;
     }>;
@@ -19,7 +26,14 @@ export declare class ReportsController {
     deleteReportedProperty(id: string, req: any): Promise<{
         message: string;
     }>;
+    hideListing(id: string, dto: HideListingDto, req: any): Promise<{
+        message: string;
+    }>;
+    suspendUser(id: string, dto: HideListingDto, req: any): Promise<{
+        message: string;
+    }>;
     warnOwner(id: string, sendWarningDto: SendWarningDto, req: any): Promise<{
         message: string;
     }>;
 }
+export {};

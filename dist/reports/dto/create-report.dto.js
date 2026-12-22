@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CreateReportDto = void 0;
+exports.CreateUserReportDto = exports.CreateReportDto = void 0;
 const class_validator_1 = require("class-validator");
 const swagger_1 = require("@nestjs/swagger");
 class CreateReportDto {
@@ -36,4 +36,19 @@ __decorate([
     (0, class_validator_1.MaxLength)(1000),
     __metadata("design:type", String)
 ], CreateReportDto.prototype, "details", void 0);
+class CreateUserReportDto extends CreateReportDto {
+    conversationId;
+    messageId;
+}
+exports.CreateUserReportDto = CreateUserReportDto;
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CreateUserReportDto.prototype, "conversationId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsMongoId)(),
+    __metadata("design:type", String)
+], CreateUserReportDto.prototype, "messageId", void 0);
 //# sourceMappingURL=create-report.dto.js.map

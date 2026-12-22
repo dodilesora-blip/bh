@@ -14,6 +14,8 @@ const reports_controller_1 = require("./reports.controller");
 const report_schema_1 = require("./schemas/report.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
+const conversation_schema_1 = require("../chat/schemas/conversation.schema");
+const message_schema_1 = require("../chat/schemas/message.schema");
 const email_module_1 = require("../email/email.module");
 const notifications_module_1 = require("../notifications/notifications.module");
 let ReportsModule = class ReportsModule {
@@ -26,6 +28,8 @@ exports.ReportsModule = ReportsModule = __decorate([
                 { name: report_schema_1.Report.name, schema: report_schema_1.ReportSchema },
                 { name: property_schema_1.Property.name, schema: property_schema_1.PropertySchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
+                { name: conversation_schema_1.Conversation.name, schema: conversation_schema_1.ConversationSchema },
+                { name: message_schema_1.Message.name, schema: message_schema_1.MessageSchema },
             ]),
             email_module_1.EmailModule,
             notifications_module_1.NotificationsModule,

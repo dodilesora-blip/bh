@@ -20,6 +20,7 @@ const admin_analytics_dto_1 = require("./dto/admin-analytics.dto");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
+const team_areas_1 = require("../auth/team-areas");
 function parseDateRange(startDate, endDate) {
     const end = endDate ? new Date(endDate) : new Date();
     const start = startDate
@@ -245,6 +246,7 @@ exports.AdminAnalyticsController = AdminAnalyticsController = __decorate([
     (0, common_1.Controller)('analytics/admin'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('finance_view'),
     __metadata("design:paramtypes", [admin_analytics_service_1.AdminAnalyticsService])
 ], AdminAnalyticsController);
 //# sourceMappingURL=admin-analytics.controller.js.map

@@ -22,7 +22,9 @@ export declare class SplitPaymentsController {
     getLandlordCycles(req: FastifyRequest & {
         user: User;
     }, status?: SplitPaymentStatus): Promise<import("./schemas/split-payment.schema").SplitPayment[]>;
-    getCyclesByLease(leaseId: string): Promise<import("./schemas/split-payment.schema").SplitPayment[]>;
+    getCyclesByLease(leaseId: string, req: FastifyRequest & {
+        user: User;
+    }): Promise<import("./schemas/split-payment.schema").SplitPayment[]>;
     initiateCharge(cycleId: string, req: FastifyRequest & {
         user: User;
     }, dto: InitiateTenantChargeDto): Promise<{
@@ -35,7 +37,9 @@ export declare class SplitPaymentsController {
     getMyPayments(req: FastifyRequest & {
         user: User;
     }): Promise<import("./schemas/split-payment.schema").SplitPayment[]>;
-    getCycle(cycleId: string): Promise<import("./schemas/split-payment.schema").SplitPayment>;
+    getCycle(cycleId: string, req: FastifyRequest & {
+        user: User;
+    }): Promise<import("./schemas/split-payment.schema").SplitPayment>;
     markDisbursed(cycleId: string, req: FastifyRequest & {
         user: User;
     }, body: {

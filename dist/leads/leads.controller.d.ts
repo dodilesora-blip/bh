@@ -4,11 +4,11 @@ import { UpdateLeadDto } from './dto/update-lead.dto';
 export declare class LeadsController {
     private readonly leadsService;
     constructor(leadsService: LeadsService);
-    create(createLeadDto: CreateLeadDto): Promise<import("./schemas/lead.schema").Lead>;
-    getStats(): Promise<any>;
-    findAll(): Promise<import("./schemas/lead.schema").Lead[]>;
-    findOne(id: string): Promise<import("./schemas/lead.schema").Lead>;
-    update(id: string, updateLeadDto: UpdateLeadDto): Promise<import("./schemas/lead.schema").Lead>;
-    addNote(id: string, content: string): Promise<import("./schemas/lead.schema").Lead>;
-    remove(id: string): Promise<any>;
+    create(createLeadDto: CreateLeadDto, req: any): Promise<import("./schemas/lead.schema").Lead>;
+    getStats(req: any): Promise<any>;
+    findAll(req: any): Promise<import("./schemas/lead.schema").Lead[]>;
+    findOne(id: string, req: any): Promise<import("./schemas/lead.schema").Lead>;
+    update(id: string, updateLeadDto: UpdateLeadDto, req: any): Promise<import("./schemas/lead.schema").Lead>;
+    addNote(id: string, content: string, req: any): Promise<import("./schemas/lead.schema").Lead>;
+    remove(id: string, req: any): Promise<any>;
 }

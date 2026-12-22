@@ -12,6 +12,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Public = exports.Roles = exports.RolesGuard = exports.ROLES_KEY = void 0;
 const common_1 = require("@nestjs/common");
 const core_1 = require("@nestjs/core");
+const user_schema_1 = require("../../users/schemas/user.schema");
+const team_areas_1 = require("../team-areas");
 exports.ROLES_KEY = 'roles';
 let RolesGuard = class RolesGuard {
     reflector;
@@ -38,6 +40,12 @@ let RolesGuard = class RolesGuard {
             throw new common_1.ForbiddenException('User not authenticated');
         }
         const hasRole = requiredRoles.some((role) => user.role === role);
+        if (!hasRole && requiredRoles.includes(user_schema_1.UserRole.ADMIN)) {
+            const areas = this.reflector.getAllAndOverride(team_areas_1.AREA_KEY, [context.getHandler(), context.getClass()]);
+            const mine = Array.isArray(user.staffPermissions) ? user.staffPermissions : [];
+            if (areas?.length && areas.every((a) => mine.includes(a)))
+                return true;
+        }
         if (!hasRole) {
             throw new common_1.ForbiddenException(`Access denied. Required roles: ${requiredRoles.join(', ')}`);
         }

@@ -1,6 +1,7 @@
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Model } from 'mongoose';
+import { AppleAuth } from './apple-auth';
 import { SmsService } from './sms.service';
 import { EmailService } from '../email/email.service';
 import { User, UserDocument, UserRole, UserSession, OnboardingStatus } from '../users/schemas/user.schema';
@@ -74,11 +75,13 @@ export declare class AuthService {
     private emailService;
     private jwtService;
     private configService;
+    private appleAuth;
     private readonly logger;
     private static readonly DUMMY_HASH;
     private static readonly SELF_ASSIGNABLE_ROLES;
     private resolveSelfAssignableRole;
-    constructor(userModel: Model<UserDocument>, smsService: SmsService, emailService: EmailService, jwtService: JwtService, configService: ConfigService);
+    constructor(userModel: Model<UserDocument>, smsService: SmsService, emailService: EmailService, jwtService: JwtService, configService: ConfigService, appleAuth: AppleAuth);
+    private smsUnavailable;
     sendPhoneVerificationCode(dto: SendPhoneCodeDto): Promise<{
         message: string;
     }>;
@@ -91,6 +94,23 @@ export declare class AuthService {
     }): Promise<{
         user: UserDocument;
         isNewUser: boolean;
+    }>;
+    private settleOnboarding;
+    appleSignIn(dto: {
+        identityToken: string;
+        nonce: string;
+        name?: string;
+        authorizationCode?: string;
+    }, req?: any): Promise<AuthTokens>;
+    linkApple(userId: string, dto: {
+        identityToken: string;
+        nonce: string;
+        authorizationCode?: string;
+    }): Promise<{
+        message: string;
+    }>;
+    disconnectApple(userId: string): Promise<{
+        message: string;
     }>;
     googleAuth(dto: GoogleAuthDto & {
         emailVerified?: boolean;
@@ -110,6 +130,7 @@ export declare class AuthService {
         exists: boolean;
         hasPassword: boolean;
         hasGoogle: boolean;
+        hasApple: boolean;
     }>;
     verifyPhone(dto: VerifyPhoneDto): Promise<{
         message: string;
@@ -121,7 +142,7 @@ export declare class AuthService {
     changePassword(userId: string, currentPassword: string, newPassword: string, currentSessionId?: string): Promise<{
         message: string;
     }>;
-    enable2FA(user: User): Promise<{
+    enable2FA(_user: User): Promise<{
         message: string;
         secret?: string;
     }>;

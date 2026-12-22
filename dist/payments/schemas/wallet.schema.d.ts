@@ -29,6 +29,8 @@ export declare class Wallet {
     bankCode?: string;
     mobileMoneyNumber?: string;
     mobileMoneyProvider?: string;
+    payoutMethodChangedAt?: Date;
+    autoWithdrawalNeedsMethodAt?: Date;
     autoWithdrawal?: boolean;
     autoWithdrawalThreshold?: number;
     withdrawalDetails?: {

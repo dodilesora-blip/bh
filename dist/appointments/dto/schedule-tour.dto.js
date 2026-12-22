@@ -15,6 +15,7 @@ const appointment_schema_1 = require("../schemas/appointment.schema");
 class ScheduleTourDto {
     propertyId;
     agentId;
+    startsAt;
     viewingDate;
     viewingTime;
     tourType;
@@ -35,10 +36,18 @@ __decorate([
 ], ScheduleTourDto.prototype, "agentId", void 0);
 __decorate([
     (0, class_validator_1.IsDateString)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], ScheduleTourDto.prototype, "startsAt", void 0);
+__decorate([
+    (0, class_validator_1.IsDateString)(),
+    (0, class_validator_1.IsOptional)(),
     __metadata("design:type", String)
 ], ScheduleTourDto.prototype, "viewingDate", void 0);
 __decorate([
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Matches)(/^\d{1,2}:\d{2}$/),
+    (0, class_validator_1.IsOptional)(),
     __metadata("design:type", String)
 ], ScheduleTourDto.prototype, "viewingTime", void 0);
 __decorate([
@@ -47,19 +56,24 @@ __decorate([
 ], ScheduleTourDto.prototype, "tourType", void 0);
 __decorate([
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(1, 120),
     __metadata("design:type", String)
 ], ScheduleTourDto.prototype, "name", void 0);
 __decorate([
     (0, class_validator_1.IsEmail)(),
+    (0, class_validator_1.IsOptional)(),
     __metadata("design:type", String)
 ], ScheduleTourDto.prototype, "email", void 0);
 __decorate([
     (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.Length)(0, 30),
     __metadata("design:type", String)
 ], ScheduleTourDto.prototype, "phone", void 0);
 __decorate([
     (0, class_validator_1.IsString)(),
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.Length)(0, 1000),
     __metadata("design:type", String)
 ], ScheduleTourDto.prototype, "message", void 0);
 //# sourceMappingURL=schedule-tour.dto.js.map

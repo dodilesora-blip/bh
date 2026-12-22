@@ -22,6 +22,9 @@ const community_post_schema_1 = require("./schemas/community-post.schema");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
+const team_areas_1 = require("../auth/team-areas");
+const pageSize = (v) => Math.min(Math.max(parseInt(String(v ?? ''), 10) || 20, 1), 50);
+const pageNumber = (v) => Math.max(parseInt(String(v ?? ''), 10) || 1, 1);
 let CommunityController = class CommunityController {
     communityService;
     constructor(communityService) {
@@ -36,8 +39,8 @@ let CommunityController = class CommunityController {
             search: query.search,
         };
         const options = {
-            page: query.page ? parseInt(query.page) : 1,
-            limit: query.limit ? parseInt(query.limit) : 20,
+            page: pageNumber(query.page),
+            limit: pageSize(query.limit),
             sortBy: query.sortBy ?? 'default',
             sortOrder: (query.sortOrder ?? 'desc'),
         };
@@ -66,8 +69,8 @@ let CommunityController = class CommunityController {
     }
     async getReplies(id, query) {
         return this.communityService.getPostReplies(id, {
-            page: query.page ? parseInt(query.page) : 1,
-            limit: query.limit ? parseInt(query.limit) : 20,
+            page: pageNumber(query.page),
+            limit: pageSize(query.limit),
         });
     }
     async pinPost(id, pinned) {
@@ -93,8 +96,8 @@ let CommunityController = class CommunityController {
     }
     async getAuthorPosts(userId, query) {
         return this.communityService.getPostsByAuthor(userId, {
-            page: query.page ? parseInt(query.page) : 1,
-            limit: query.limit ? parseInt(query.limit) : 20,
+            page: pageNumber(query.page),
+            limit: pageSize(query.limit),
             sortOrder: (query.sortOrder ?? 'desc'),
         });
     }
@@ -216,6 +219,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('posts/:id/pin'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Pin or unpin a post (admin only)' }),
     (0, swagger_1.ApiParam)({ name: 'id' }),
@@ -229,6 +233,7 @@ __decorate([
 __decorate([
     (0, common_1.Delete)('posts/:id/hard'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, common_1.HttpCode)(common_1.HttpStatus.NO_CONTENT),
     (0, swagger_1.ApiOperation)({ summary: 'Hard-delete a post (admin only)' }),
@@ -249,6 +254,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('admin/flagged-posts'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: Get flagged posts' }),
     (0, swagger_1.ApiQuery)({ name: 'page', required: false, type: Number }),
@@ -272,6 +278,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('posts/:id/unflag'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('reports'),
     (0, swagger_1.ApiBearerAuth)(),
     (0, swagger_1.ApiOperation)({ summary: 'Admin: Unflag a post (dismiss reports)' }),
     (0, swagger_1.ApiParam)({ name: 'id' }),

@@ -23,6 +23,7 @@ const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
 const notification_schema_1 = require("./schemas/notification.schema");
+const team_areas_1 = require("../auth/team-areas");
 function extractUserId(req) {
     const userId = req.user?.userId ?? req.user?._id?.toString() ?? req.user?.id;
     if (!userId) {
@@ -182,6 +183,7 @@ __decorate([
     (0, common_1.Post)('admin/send'),
     (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('notifications'),
     (0, swagger_1.ApiOperation)({ summary: '[Admin] Send notification to users' }),
     (0, swagger_1.ApiResponse)({ status: 201, description: 'Notification sent successfully' }),
     (0, swagger_1.ApiResponse)({ status: 403, description: 'Forbidden — admin role required' }),
@@ -195,6 +197,7 @@ __decorate([
     (0, common_1.Get)('admin/stats'),
     (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('notifications'),
     (0, swagger_1.ApiOperation)({ summary: '[Admin] Get notification gateway statistics' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Gateway stats' }),
     __metadata("design:type", Function),

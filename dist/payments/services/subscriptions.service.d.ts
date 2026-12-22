@@ -4,12 +4,14 @@ import { SubscriptionDocument } from '../schemas/subscription.schema';
 import { SubscriptionPlanModel, SubscriptionPlanDocument } from '../schemas/subscription-plan.schema';
 import { TransactionDocument } from '../schemas/transaction.schema';
 import { CancelSubscriptionDto } from '../dto/payment.dto';
+import { HostPlansService } from '../../host-plans/host-plans.service';
 export declare class SubscriptionsService implements OnModuleInit {
     private subscriptionModel;
     private subscriptionPlanModel;
     private transactionModel;
+    private readonly hostPlans;
     private readonly logger;
-    constructor(subscriptionModel: Model<SubscriptionDocument>, subscriptionPlanModel: Model<SubscriptionPlanDocument>, transactionModel: Model<TransactionDocument>);
+    constructor(subscriptionModel: Model<SubscriptionDocument>, subscriptionPlanModel: Model<SubscriptionPlanDocument>, transactionModel: Model<TransactionDocument>, hostPlans: HostPlansService);
     onModuleInit(): Promise<void>;
     private initializeDefaultPlans;
     private getDefaultPlans;

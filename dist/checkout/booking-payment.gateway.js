@@ -20,6 +20,7 @@ const mongoose_2 = require("mongoose");
 const booking_schema_1 = require("../bookings/schema/booking.schema");
 const transaction_schema_1 = require("../payments/schemas/transaction.schema");
 const payments_service_1 = require("../payments/services/payments.service");
+const bookings_service_1 = require("../bookings/bookings.service");
 const user_schema_1 = require("../users/schemas/user.schema");
 const momo_util_1 = require("./momo.util");
 const CLOSED = [booking_schema_1.BookingStatus.CANCELLED, booking_schema_1.BookingStatus.REJECTED, booking_schema_1.BookingStatus.COMPLETED, booking_schema_1.BookingStatus.NO_SHOW];
@@ -29,12 +30,20 @@ let BookingPaymentGateway = BookingPaymentGateway_1 = class BookingPaymentGatewa
     transactions;
     users;
     paymentsService;
+    bookingsService;
     logger = new common_1.Logger(BookingPaymentGateway_1.name);
-    constructor(bookings, transactions, users, paymentsService) {
+    constructor(bookings, transactions, users, paymentsService, bookingsService) {
         this.bookings = bookings;
         this.transactions = transactions;
         this.users = users;
         this.paymentsService = paymentsService;
+        this.bookingsService = bookingsService;
+    }
+    async holdForPayment(bookingId) {
+        await this.bookingsService?.holdForPayment(bookingId);
+    }
+    async releaseHold(bookingId) {
+        await this.bookingsService?.releaseHoldAfterFailedPayment(bookingId);
     }
     async getPayableBooking(bookingId, userId) {
         if (!(0, mongoose_2.isValidObjectId)(bookingId))
@@ -88,6 +97,8 @@ let BookingPaymentGateway = BookingPaymentGateway_1 = class BookingPaymentGatewa
         }
         if (CLOSED.includes(booking.status))
             return 'not_payable';
+        if (Math.round(Number(booking.priceBreakdown?.totalAmount)) !== payment.amount)
+            return 'amount_changed';
         const paymentMethod = payment.method === 'card'
             ? transaction_schema_1.PaymentMethod.CARD
             : payment.operator === 'orange_money'
@@ -115,8 +126,13 @@ let BookingPaymentGateway = BookingPaymentGateway_1 = class BookingPaymentGatewa
             },
         }, { upsert: true, new: true });
         await this.paymentsService.processSuccessfulPayment(tx);
+        const after = await this.bookings.findById(booking._id).select('paymentStatus paymentReference').lean();
+        if (after?.paymentStatus === booking_schema_1.PaymentStatus.PAID && after.paymentReference !== payment.merchantInvoiceId) {
+            return 'already_paid_other';
+        }
         await this.bookings.updateOne({ _id: booking._id, paymentStatus: booking_schema_1.PaymentStatus.PAID }, { $unset: { expiresAt: 1 } });
         this.logger.log(`Booking ${booking._id} paid via checkout ${payment.id} (tx ${tx._id})`);
+        await this.bookingsService?.declineOverlappingRequests(String(booking._id)).catch((e) => this.logger.warn(`Could not decline overlapping requests for ${booking._id}: ${e?.message}`));
         return 'confirmed';
     }
 };
@@ -127,9 +143,12 @@ exports.BookingPaymentGateway = BookingPaymentGateway = BookingPaymentGateway_1 
     __param(1, (0, mongoose_1.InjectModel)(transaction_schema_1.Transaction.name)),
     __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(3, (0, common_1.Inject)((0, common_1.forwardRef)(() => payments_service_1.PaymentsService))),
+    __param(4, (0, common_1.Optional)()),
+    __param(4, (0, common_1.Inject)((0, common_1.forwardRef)(() => bookings_service_1.BookingsService))),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
-        payments_service_1.PaymentsService])
+        payments_service_1.PaymentsService,
+        bookings_service_1.BookingsService])
 ], BookingPaymentGateway);
 //# sourceMappingURL=booking-payment.gateway.js.map

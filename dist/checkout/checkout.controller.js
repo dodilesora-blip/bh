@@ -19,7 +19,12 @@ const throttler_1 = require("@nestjs/throttler");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const checkout_service_1 = require("./checkout.service");
 const create_checkout_payment_dto_1 = require("./dto/create-checkout-payment.dto");
-const userIdOf = (req) => String(req.user?.id ?? req.user?._id ?? req.user?.sub ?? req.user?.userId);
+const userIdOf = (req) => {
+    const id = req.user?.id ?? req.user?._id ?? req.user?.sub ?? req.user?.userId;
+    if (!id)
+        throw new common_1.UnauthorizedException('Sign in to continue.');
+    return String(id);
+};
 let CheckoutController = class CheckoutController {
     checkout;
     signatureHeader;
@@ -29,6 +34,9 @@ let CheckoutController = class CheckoutController {
     }
     quote(req, dto) {
         return this.checkout.quote(userIdOf(req), dto);
+    }
+    storePurchase(req, dto) {
+        return this.checkout.storePurchase(userIdOf(req), dto);
     }
     create(req, dto) {
         return this.checkout.createPayment(userIdOf(req), dto);
@@ -57,6 +65,16 @@ __decorate([
     __metadata("design:paramtypes", [Object, create_checkout_payment_dto_1.CheckoutQuoteQueryDto]),
     __metadata("design:returntype", void 0)
 ], CheckoutController.prototype, "quote", null);
+__decorate([
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.Post)('store-purchase'),
+    (0, common_1.HttpCode)(200),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, create_checkout_payment_dto_1.StorePurchaseDto]),
+    __metadata("design:returntype", void 0)
+], CheckoutController.prototype, "storePurchase", null);
 __decorate([
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.Post)('payments'),

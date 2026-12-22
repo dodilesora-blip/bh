@@ -2,8 +2,8 @@ import { Model } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
 import { User, UserDocument, UserRole, HostVerificationStatus, PayoutMethod, HostPayoutRecord } from './schemas/user.schema';
 import { CreateUserDto, UpdateUserDto, UpdatePreferencesDto, CreateTenantDto, UpdateTenantDto } from './dto';
-import { PropertyDocument } from 'src/properties/schemas/property.schema';
-import { ReviewsService } from 'src/reviews/reviews.service';
+import { PropertyDocument } from "../properties/schemas/property.schema";
+import { ReviewsService } from "../reviews/reviews.service";
 export declare const HOST_COMMISSION_RATE = 0.1;
 export declare const GOVERNMENT_ID_MIME_TYPES: string[];
 export declare const GOVERNMENT_ID_MAX_BYTES: number;
@@ -13,6 +13,41 @@ export declare class UsersService {
     private configService;
     private reviewsService;
     private readonly logger;
+    private static readonly MAX_PAYMENT_NUMBERS;
+    private static localMomo;
+    listPaymentNumbers(userId: string): Promise<{
+        _id: string;
+        phone: any;
+        provider: any;
+        label: any;
+        isDefault: boolean;
+    }[]>;
+    addPaymentNumber(userId: string, dto: {
+        phone: string;
+        provider: 'MTN' | 'ORANGE';
+        label?: string;
+        makeDefault?: boolean;
+    }): Promise<{
+        _id: string;
+        phone: any;
+        provider: any;
+        label: any;
+        isDefault: boolean;
+    }[]>;
+    setDefaultPaymentNumber(userId: string, numberId: string): Promise<{
+        _id: string;
+        phone: any;
+        provider: any;
+        label: any;
+        isDefault: boolean;
+    }[]>;
+    removePaymentNumber(userId: string, numberId: string): Promise<{
+        _id: string;
+        phone: any;
+        provider: any;
+        label: any;
+        isDefault: boolean;
+    }[]>;
     constructor(userModel: Model<UserDocument>, propertyModel: Model<PropertyDocument>, configService: ConfigService, reviewsService: ReviewsService);
     create(createUserDto: CreateUserDto): Promise<User>;
     findAll(page?: number, limit?: number, role?: UserRole, isActive?: boolean, search?: string): Promise<{
@@ -34,6 +69,7 @@ export declare class UsersService {
         bookings: boolean;
         reminders: boolean;
         reviews: boolean;
+        offers: boolean;
     }>;
     updateNotificationPrefs(id: string, dto: {
         push?: boolean;
@@ -41,12 +77,15 @@ export declare class UsersService {
         bookings?: boolean;
         reminders?: boolean;
         reviews?: boolean;
+        offers?: boolean;
+        language?: 'en' | 'fr';
     }): Promise<{
         push: boolean;
         messages: boolean;
         bookings: boolean;
         reminders: boolean;
         reviews: boolean;
+        offers: boolean;
     }>;
     updateOwnProfile(id: string, dto: any): Promise<User>;
     setRole(id: string, newRole: UserRole): Promise<User>;

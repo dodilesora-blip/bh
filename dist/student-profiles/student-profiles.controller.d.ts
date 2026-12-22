@@ -1,10 +1,12 @@
+import { AmbassadorReferralsService } from './ambassador-referrals.service';
 import { FastifyRequest } from 'fastify';
 import { StudentProfilesService } from './student-profiles.service';
 import { CreateStudentProfileDto, UpdateStudentProfileDto, ReviewStudentIdDto, GrantAmbassadorDto, GetStudentProfilesQueryDto } from './dto/student-profile.dto';
 import { User } from '../users/schemas/user.schema';
 export declare class StudentProfilesController {
     private readonly studentProfilesService;
-    constructor(studentProfilesService: StudentProfilesService);
+    private readonly referrals;
+    constructor(studentProfilesService: StudentProfilesService, referrals: AmbassadorReferralsService);
     create(req: FastifyRequest & {
         user: User;
     }, dto: CreateStudentProfileDto): Promise<import("./schemas/student-profile.schema").StudentProfile>;
@@ -33,6 +35,25 @@ export declare class StudentProfilesController {
         ambassadorEarnings: number;
         referralCount: number;
         landlordReferralCount: number;
+        referrals: {
+            name: string;
+            joinedAt: Date;
+            rewarded: boolean;
+        }[];
+        rewardPerLease: number;
+    }>;
+    useReferral(code: string, req: FastifyRequest & {
+        user: User;
+    }): Promise<{
+        ambassadorName: string;
+    }>;
+    myReferral(req: FastifyRequest & {
+        user: User;
+    }): Promise<{
+        code: string;
+        ambassadorName: string;
+    } | {
+        code: null;
     }>;
     verifiedCheck(): {
         verified: boolean;

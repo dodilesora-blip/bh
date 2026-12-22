@@ -44,6 +44,7 @@ var SubscriptionStatus;
     SubscriptionStatus["EXPIRED"] = "expired";
     SubscriptionStatus["CANCELLED"] = "cancelled";
     SubscriptionStatus["SUSPENDED"] = "suspended";
+    SubscriptionStatus["SCHEDULED"] = "scheduled";
 })(SubscriptionStatus || (exports.SubscriptionStatus = SubscriptionStatus = {}));
 let Subscription = class Subscription {
     userId;

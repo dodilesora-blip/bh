@@ -16,5 +16,5 @@ export declare class OnboardingController {
     completeOnboarding(req: any, completeDto: CompleteOnboardingDto): Promise<import("./schemas/onboarding.schema").Onboarding>;
     sendWelcomeEmail(req: any): Promise<void>;
     resetOnboarding(req: any): Promise<import("./schemas/onboarding.schema").Onboarding>;
-    getIncompleteOnboardings(req: any): Promise<import("./schemas/onboarding.schema").Onboarding[]>;
+    getIncompleteOnboardings(): Promise<import("./schemas/onboarding.schema").Onboarding[]>;
 }

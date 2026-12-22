@@ -14,6 +14,8 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppointmentsController = void 0;
 const common_1 = require("@nestjs/common");
+const class_validator_1 = require("class-validator");
+const viewings_service_1 = require("./viewings.service");
 const appointments_service_1 = require("./appointments.service");
 const create_appointment_dto_1 = require("./dto/create-appointment.dto");
 const update_appointment_dto_1 = require("./dto/update-appointment.dto");
@@ -23,19 +25,62 @@ const roles_guard_1 = require("../auth/guards/roles.guard");
 const swagger_1 = require("@nestjs/swagger");
 const user_schema_1 = require("../users/schemas/user.schema");
 const appointment_schema_1 = require("./schemas/appointment.schema");
+class RescheduleViewingDto {
+    startsAt;
+    reason;
+}
+__decorate([
+    (0, class_validator_1.IsDateString)(),
+    __metadata("design:type", String)
+], RescheduleViewingDto.prototype, "startsAt", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(0, 300),
+    __metadata("design:type", String)
+], RescheduleViewingDto.prototype, "reason", void 0);
+class CancelViewingDto {
+    reason;
+}
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(0, 500),
+    __metadata("design:type", String)
+], CancelViewingDto.prototype, "reason", void 0);
 let AppointmentsController = class AppointmentsController {
     appointmentsService;
-    constructor(appointmentsService) {
+    viewings;
+    constructor(appointmentsService, viewings) {
         this.appointmentsService = appointmentsService;
+        this.viewings = viewings;
     }
     create(dto, req) {
         return this.appointmentsService.create(dto, req.user);
     }
     scheduleTour(dto, req) {
-        return this.appointmentsService.scheduleTour(dto, req.user);
+        return this.viewings.book(dto, req.user);
     }
     getStats(req) {
         return this.appointmentsService.getStats(req.user);
+    }
+    mine(req) {
+        return this.viewings.mine(req.user);
+    }
+    confirm(id, req) {
+        return this.viewings.confirm(id, req.user);
+    }
+    reschedule(id, dto, req) {
+        return this.viewings.reschedule(id, dto.startsAt, req.user, dto.reason);
+    }
+    cancel(id, dto, req) {
+        return this.viewings.cancel(id, req.user, dto?.reason);
+    }
+    complete(id, req) {
+        return this.viewings.finish(id, req.user, 'completed');
+    }
+    noShow(id, req) {
+        return this.viewings.finish(id, req.user, 'no-show');
     }
     getMyTours(req, limit) {
         return this.appointmentsService.findMyTours(req.user, limit ? parseInt(limit) : 10);
@@ -81,8 +126,7 @@ __decorate([
 ], AppointmentsController.prototype, "create", null);
 __decorate([
     (0, common_1.Post)('schedule'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
-    (0, swagger_1.ApiOperation)({ summary: 'Schedule a property tour (all authenticated users)' }),
+    (0, swagger_1.ApiOperation)({ summary: 'Ask to visit a home to rent or buy' }),
     (0, swagger_1.ApiResponse)({ status: 201, description: 'Tour scheduled successfully' }),
     (0, swagger_1.ApiResponse)({ status: 400, description: 'Scheduling conflict or validation error' }),
     __param(0, (0, common_1.Body)()),
@@ -101,8 +145,62 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], AppointmentsController.prototype, "getStats", null);
 __decorate([
+    (0, common_1.Get)('mine'),
+    (0, swagger_1.ApiOperation)({ summary: 'Viewings I booked' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AppointmentsController.prototype, "mine", null);
+__decorate([
+    (0, common_1.Patch)(':id/confirm'),
+    (0, swagger_1.ApiOperation)({ summary: 'Agent or owner: confirm a requested viewing' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], AppointmentsController.prototype, "confirm", null);
+__decorate([
+    (0, common_1.Patch)(':id/reschedule'),
+    (0, swagger_1.ApiOperation)({ summary: 'Agent or owner: move a viewing to another time' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, RescheduleViewingDto, Object]),
+    __metadata("design:returntype", void 0)
+], AppointmentsController.prototype, "reschedule", null);
+__decorate([
+    (0, common_1.Patch)(':id/cancel'),
+    (0, swagger_1.ApiOperation)({ summary: 'Agent, owner or client: cancel a viewing' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, CancelViewingDto, Object]),
+    __metadata("design:returntype", void 0)
+], AppointmentsController.prototype, "cancel", null);
+__decorate([
+    (0, common_1.Patch)(':id/complete'),
+    (0, swagger_1.ApiOperation)({ summary: 'Agent or owner: the viewing took place' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], AppointmentsController.prototype, "complete", null);
+__decorate([
+    (0, common_1.Patch)(':id/no-show'),
+    (0, swagger_1.ApiOperation)({ summary: 'Agent or owner: the client did not come' }),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], AppointmentsController.prototype, "noShow", null);
+__decorate([
     (0, common_1.Get)('my-tours'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.REGISTERED_USER, user_schema_1.UserRole.HOST, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({ summary: 'Get tours scheduled by the current user (as client)' }),
     (0, swagger_1.ApiQuery)({ name: 'limit', required: false, type: Number }),
     __param(0, (0, common_1.Req)()),
@@ -176,6 +274,7 @@ exports.AppointmentsController = AppointmentsController = __decorate([
     (0, swagger_1.ApiBearerAuth)(),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, common_1.Controller)('appointments'),
-    __metadata("design:paramtypes", [appointments_service_1.AppointmentsService])
+    __metadata("design:paramtypes", [appointments_service_1.AppointmentsService,
+        viewings_service_1.ViewingsService])
 ], AppointmentsController);
 //# sourceMappingURL=appointments.controller.js.map

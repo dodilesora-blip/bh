@@ -7,6 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PaymentsModule = void 0;
+const admin_withdrawals_controller_1 = require("./controllers/admin-withdrawals.controller");
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const config_1 = require("@nestjs/config");
@@ -23,6 +24,8 @@ const camerpay_service_1 = require("./services/camerpay.service");
 const subscriptions_service_1 = require("./services/subscriptions.service");
 const listing_boost_service_1 = require("./services/listing-boost.service");
 const wallet_service_1 = require("./services/wallet.service");
+const host_payouts_service_1 = require("./services/host-payouts.service");
+const co_hosts_module_1 = require("../co-hosts/co-hosts.module");
 const revenue_analytics_service_1 = require("./services/revenue-analytics.service");
 const payments_controller_1 = require("./controllers/payments.controller");
 const subscriptions_controller_1 = require("./controllers/subscriptions.controller");
@@ -51,6 +54,7 @@ exports.PaymentsModule = PaymentsModule = __decorate([
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
             ]),
             notifications_module_1.NotificationsModule,
+            co_hosts_module_1.CoHostsModule,
         ],
         controllers: [
             payments_controller_1.PaymentsController,
@@ -58,6 +62,7 @@ exports.PaymentsModule = PaymentsModule = __decorate([
             listing_boost_controller_1.ListingBoostController,
             wallet_controller_1.WalletController,
             revenue_analytics_controller_1.RevenueAnalyticsController,
+            admin_withdrawals_controller_1.AdminWithdrawalsController,
         ],
         providers: [
             payments_service_1.PaymentsService,
@@ -65,6 +70,7 @@ exports.PaymentsModule = PaymentsModule = __decorate([
             subscriptions_service_1.SubscriptionsService,
             listing_boost_service_1.ListingBoostService,
             wallet_service_1.WalletService,
+            host_payouts_service_1.HostPayoutsService,
             revenue_analytics_service_1.RevenueAnalyticsService,
             payments_scheduler_1.PaymentsScheduler,
         ],
@@ -74,6 +80,7 @@ exports.PaymentsModule = PaymentsModule = __decorate([
             subscriptions_service_1.SubscriptionsService,
             listing_boost_service_1.ListingBoostService,
             wallet_service_1.WalletService,
+            host_payouts_service_1.HostPayoutsService,
             revenue_analytics_service_1.RevenueAnalyticsService,
             payments_scheduler_1.PaymentsScheduler
         ],

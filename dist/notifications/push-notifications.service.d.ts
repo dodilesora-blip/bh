@@ -10,10 +10,13 @@ export declare class PushNotificationsService implements OnModuleInit {
     private ExpoClass;
     constructor(userModel: Model<UserDocument>, devicesService: DevicesService);
     onModuleInit(): Promise<void>;
+    private unreadTotal;
     sendToUser(userId: string, payload: {
         title: string;
         body: string;
         data?: Record<string, any>;
+        image?: string;
+        badge?: number;
     }): Promise<void>;
     private checkReceipts;
 }

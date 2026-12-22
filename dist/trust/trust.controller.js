@@ -20,6 +20,7 @@ const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const user_schema_1 = require("../users/schemas/user.schema");
 const trust_service_1 = require("./trust.service");
+const team_areas_1 = require("../auth/team-areas");
 class ReviewIdentityDto {
     approve;
     reason;
@@ -44,7 +45,7 @@ let TrustController = class TrustController {
     }
     async submitIdentity(req, documentType) {
         const type = trust_service_1.ID_DOCUMENT_TYPES.includes(String(documentType)) ? documentType : 'national_id';
-        const data = await req.file();
+        const data = await req.file({ limits: { fileSize: 15 * 1024 * 1024 } });
         if (!data)
             throw new common_1.BadRequestException('No file uploaded');
         if (!trust_service_1.ID_MIME_TYPES.includes(String(data.mimetype).toLowerCase())) {
@@ -90,6 +91,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('identity/pending'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('verification'),
     (0, swagger_1.ApiOperation)({ summary: 'IDs waiting for review, oldest first (Admin)' }),
     __param(0, (0, common_1.Query)('page')),
     __param(1, (0, common_1.Query)('limit')),
@@ -100,6 +102,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('identity/:userId/document'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('verification'),
     (0, swagger_1.ApiOperation)({ summary: 'Signed 10-minute link to a user ID photo (Admin)' }),
     __param(0, (0, common_1.Param)('userId')),
     __metadata("design:type", Function),
@@ -109,6 +112,7 @@ __decorate([
 __decorate([
     (0, common_1.Patch)('identity/:userId'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('verification'),
     (0, swagger_1.ApiOperation)({ summary: 'Approve or reject an ID (Admin)' }),
     __param(0, (0, common_1.Param)('userId')),
     __param(1, (0, common_1.Body)()),

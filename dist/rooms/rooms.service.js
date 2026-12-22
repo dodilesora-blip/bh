@@ -26,14 +26,7 @@ const MULTI_ROOM_TYPES = ['hotel', 'motel', 'hostel', 'resort', 'guesthouse', 's
 const ICAL_TIMEOUT_MS = 10_000;
 const ICAL_MAX_BYTES = 5 * 1024 * 1024;
 function activeHoldFilter(now = new Date()) {
-    return {
-        $or: [
-            { paymentStatus: booking_schema_1.PaymentStatus.PAID },
-            { expiresAt: { $exists: false } },
-            { expiresAt: null },
-            { expiresAt: { $gt: now } },
-        ],
-    };
+    return (0, calendar_hold_1.calendarHoldFilter)(now);
 }
 function roomCapacity(room) {
     const q = Number(room?.quantity);
@@ -48,15 +41,20 @@ function nightsOf(checkIn, checkOut) {
     }
     return out;
 }
+const co_hosts_service_1 = require("../co-hosts/co-hosts.service");
+const legacy_rooms_util_1 = require("./legacy-rooms.util");
+const calendar_hold_1 = require("../bookings/calendar-hold");
 let RoomsService = RoomsService_1 = class RoomsService {
     roomModel;
     bookingModel;
     propertyModel;
+    coHosts;
     logger = new common_1.Logger(RoomsService_1.name);
-    constructor(roomModel, bookingModel, propertyModel) {
+    constructor(roomModel, bookingModel, propertyModel, coHosts) {
         this.roomModel = roomModel;
         this.bookingModel = bookingModel;
         this.propertyModel = propertyModel;
+        this.coHosts = coHosts;
     }
     async createRoom(dto, user) {
         const property = await this.propertyModel.findById(dto.propertyId).exec();
@@ -81,6 +79,8 @@ let RoomsService = RoomsService_1 = class RoomsService {
             bedType: dto.bedType,
             price: dto.price,
             cleaningFee: dto.cleaningFee,
+            sizeSqm: dto.sizeSqm,
+            breakfastPrice: dto.breakfastPrice,
             quantity: Math.max(1, Math.floor(dto.quantity ?? 1)),
             description: dto.description,
             amenities: dto.amenities ?? {},
@@ -97,7 +97,35 @@ let RoomsService = RoomsService_1 = class RoomsService {
         const query = { propertyId: new mongoose_2.Types.ObjectId(propertyId) };
         if (!includeInactive)
             query.isActive = true;
+        await this.convertLegacyRooms(propertyId);
         return this.roomModel.find(query).sort({ roomNumber: 1, name: 1 }).exec();
+    }
+    async convertLegacyRooms(propertyId) {
+        try {
+            const pid = new mongoose_2.Types.ObjectId(propertyId);
+            if (await this.roomModel.exists({ propertyId: pid }))
+                return;
+            const claimed = await this.propertyModel
+                .findOneAndUpdate({ _id: pid, keywords: { $regex: '^room:' }, legacyRoomsConvertedAt: { $exists: false } }, { $set: { legacyRoomsConvertedAt: new Date() } }, { strict: false, strictQuery: false, new: true, projection: { keywords: 1 } })
+                .lean()
+                .exec();
+            if (!claimed)
+                return;
+            const rooms = (0, legacy_rooms_util_1.parseLegacyRooms)(claimed.keywords);
+            if (!rooms.length)
+                return;
+            try {
+                await this.roomModel.insertMany(rooms.map((room) => ({ ...room, propertyId: pid, isActive: true })));
+            }
+            catch (err) {
+                await this.propertyModel.updateOne({ _id: pid }, { $unset: { legacyRoomsConvertedAt: 1 } }, { strict: false });
+                throw err;
+            }
+            this.logger.log(`Listing ${propertyId}: created ${rooms.length} room type(s) from its old room keywords`);
+        }
+        catch (err) {
+            this.logger.warn(`Listing ${propertyId}: old room keywords not converted: ${err?.message}`);
+        }
     }
     async getRoomById(roomId) {
         const room = await this.findRoomOrThrow(roomId);
@@ -137,7 +165,7 @@ let RoomsService = RoomsService_1 = class RoomsService {
                 publicId,
                 folder: 'horohouse/rooms/images',
                 resourceType: 'image',
-                transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+                transformation: [{ width: 2048, height: 2048, crop: 'limit', quality: 'auto:best', fetch_format: 'auto' }],
             });
             return { url: result.secure_url, publicId: result.public_id };
         }));
@@ -172,7 +200,7 @@ let RoomsService = RoomsService_1 = class RoomsService {
         const property = await this.propertyModel.findById(room.propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Parent property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         const newRanges = dto.ranges.map((r) => {
             const from = new Date(r.from);
             const to = new Date(r.to);
@@ -195,7 +223,7 @@ let RoomsService = RoomsService_1 = class RoomsService {
         const property = await this.propertyModel.findById(room.propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Parent property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         const fromDates = dto.fromDates.map((d) => {
             const parsed = new Date(d);
             if (isNaN(parsed.getTime()))
@@ -213,7 +241,7 @@ let RoomsService = RoomsService_1 = class RoomsService {
         const property = await this.propertyModel.findById(room.propertyId).exec();
         if (!property)
             throw new common_1.NotFoundException('Parent property not found');
-        this.assertCanManage(property, user);
+        await this.assertCanManageCalendar(property, user);
         const icalUrl = String(dto.icalUrl ?? '').trim().replace(/^webcal:\/\//i, 'https://');
         this.assertSafeIcalUrl(icalUrl);
         const updated = await this.roomModel
@@ -228,7 +256,7 @@ let RoomsService = RoomsService_1 = class RoomsService {
             const property = await this.propertyModel.findById(room.propertyId).exec();
             if (!property)
                 throw new common_1.NotFoundException('Parent property not found');
-            this.assertCanManage(property, user);
+            await this.assertCanManageCalendar(property, user);
         }
         if (!room.icalUrl) {
             throw new common_1.BadRequestException('No iCal URL set for this room');
@@ -340,6 +368,22 @@ let RoomsService = RoomsService_1 = class RoomsService {
             throw new common_1.NotFoundException('Room not found');
         return room;
     }
+    async assertCanManageCalendar(property, user) {
+        try {
+            this.assertCanManage(property, user);
+        }
+        catch (err) {
+            if (!(await this.coHosts.isActive(user._id, property._id)))
+                throw err;
+        }
+    }
+    async assertCanManageRoom(roomId, user) {
+        const room = await this.findRoomOrThrow(roomId);
+        const property = await this.propertyModel.findById(room.propertyId).exec();
+        if (!property)
+            throw new common_1.NotFoundException('Parent property not found');
+        this.assertCanManage(property, user);
+    }
     assertCanManage(property, user) {
         const isOwner = property.ownerId.toString() === user._id.toString();
         const isAgent = property.agentId?.toString() === user._id.toString();
@@ -443,6 +487,7 @@ exports.RoomsService = RoomsService = RoomsService_1 = __decorate([
     __param(2, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
-        mongoose_2.Model])
+        mongoose_2.Model,
+        co_hosts_service_1.CoHostsService])
 ], RoomsService);
 //# sourceMappingURL=rooms.service.js.map

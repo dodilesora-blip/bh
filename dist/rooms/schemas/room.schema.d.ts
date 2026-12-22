@@ -43,6 +43,8 @@ export declare class Room {
     bedType: BedType;
     price?: number;
     cleaningFee?: number;
+    sizeSqm?: number;
+    breakfastPrice?: number;
     amenities: {
         hasWifi?: boolean;
         hasAirConditioning?: boolean;

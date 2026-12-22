@@ -21,18 +21,28 @@ const review_schema_1 = require("./schemas/review.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const booking_schema_1 = require("../bookings/schema/booking.schema");
+const appointment_schema_1 = require("../appointments/schemas/appointment.schema");
+const digital_lease_schema_1 = require("../digital-lease/schemas/digital-lease.schema");
+const room_schema_1 = require("../rooms/schemas/room.schema");
+const review_topics_util_1 = require("./review-topics.util");
 const REVIEW_WINDOW_DAYS = 14;
 let ReviewsService = ReviewsService_1 = class ReviewsService {
     reviewModel;
     propertyModel;
     userModel;
     bookingModel;
+    appointmentModel;
+    leaseModel;
+    roomModel;
     logger = new common_1.Logger(ReviewsService_1.name);
-    constructor(reviewModel, propertyModel, userModel, bookingModel) {
+    constructor(reviewModel, propertyModel, userModel, bookingModel, appointmentModel, leaseModel, roomModel) {
         this.reviewModel = reviewModel;
         this.propertyModel = propertyModel;
         this.userModel = userModel;
         this.bookingModel = bookingModel;
+        this.appointmentModel = appointmentModel;
+        this.leaseModel = leaseModel;
+        this.roomModel = roomModel;
     }
     async create(createReviewDto, user) {
         try {
@@ -42,6 +52,9 @@ let ReviewsService = ReviewsService_1 = class ReviewsService {
             }
             if (reviewType === review_schema_1.ReviewType.INSIGHT) {
                 return this.createInsightReview(createReviewDto, user);
+            }
+            if (reviewType === review_schema_1.ReviewType.PROPERTY) {
+                return this.createPropertyReviewFromStay(createReviewDto, user);
             }
             return this.createStandardReview(createReviewDto, user);
         }
@@ -76,6 +89,29 @@ let ReviewsService = ReviewsService_1 = class ReviewsService {
         this.logger.log(`Insight review created: ${saved._id} by user ${user._id}`);
         return saved;
     }
+    async createPropertyReviewFromStay(dto, user) {
+        if (!dto.propertyId)
+            throw new common_1.BadRequestException('propertyId is required for property reviews');
+        if (!mongoose_2.Types.ObjectId.isValid(dto.propertyId))
+            throw new common_1.BadRequestException('Invalid property ID');
+        const stays = await this.bookingModel
+            .find({ guestId: user._id, propertyId: new mongoose_2.Types.ObjectId(dto.propertyId), status: booking_schema_1.BookingStatus.COMPLETED })
+            .select('checkOut actualCheckOut guestReviewLeft')
+            .sort({ checkOut: -1 })
+            .limit(20)
+            .lean()
+            .exec();
+        if (!stays.length)
+            throw new common_1.ForbiddenException('You can review a place after you have stayed there');
+        const now = Date.now();
+        const open = stays.find((stay) => {
+            const checkout = new Date(stay.actualCheckOut ?? stay.checkOut).getTime();
+            return !stay.guestReviewLeft && Math.floor((now - checkout) / 86_400_000) <= REVIEW_WINDOW_DAYS;
+        });
+        if (!open)
+            throw new common_1.BadRequestException('You have already reviewed your stays here, or the time to review has passed');
+        return this.createBookingReview({ ...dto, reviewType: review_schema_1.ReviewType.STAY, bookingId: String(open._id), propertyId: undefined }, user);
+    }
     async createStandardReview(dto, user) {
         if (dto.reviewType === review_schema_1.ReviewType.PROPERTY && !dto.propertyId) {
             throw new common_1.BadRequestException('propertyId is required for property reviews');
@@ -100,6 +136,12 @@ let ReviewsService = ReviewsService_1 = class ReviewsService {
             });
             if (!agent)
                 throw new common_1.NotFoundException('Agent not found');
+            if (String(agent._id) === String(user._id)) {
+                throw new common_1.ForbiddenException('You cannot review yourself');
+            }
+            if (!(await this.hasDealtWith(user._id, agent._id))) {
+                throw new common_1.ForbiddenException('You can review an agent after a stay, a viewing or a lease with them');
+            }
         }
         const review = new this.reviewModel({
             userId: user._id,
@@ -112,7 +154,7 @@ let ReviewsService = ReviewsService_1 = class ReviewsService {
             comment: dto.comment,
             images: dto.images ?? [],
             verified: true,
-            bookingVerified: false,
+            bookingVerified: dto.reviewType === review_schema_1.ReviewType.AGENT,
             isPublished: true,
         });
         const saved = await review.save();
@@ -122,6 +164,32 @@ let ReviewsService = ReviewsService_1 = class ReviewsService {
             await this.updateAgentRating(dto.agentId);
         this.logger.log(`Standard review created: ${saved._id} by user ${user._id}`);
         return saved;
+    }
+    async canReviewAgent(userId, agentId) {
+        if (!mongoose_2.Types.ObjectId.isValid(agentId))
+            return { canReview: false, reason: 'not_found' };
+        if (String(userId) === String(agentId))
+            return { canReview: false, reason: 'self' };
+        const me = new mongoose_2.Types.ObjectId(String(userId));
+        const agent = new mongoose_2.Types.ObjectId(agentId);
+        const already = await this.reviewModel.exists({ userId: me, agentId: agent, reviewType: review_schema_1.ReviewType.AGENT, isActive: true });
+        if (already)
+            return { canReview: false, reason: 'already' };
+        if (!(await this.hasDealtWith(me, agent)))
+            return { canReview: false, reason: 'no_dealing' };
+        return { canReview: true };
+    }
+    async hasDealtWith(userId, agentId) {
+        const [stay, viewing, lease] = await Promise.all([
+            this.bookingModel.exists({ guestId: userId, hostId: agentId, status: booking_schema_1.BookingStatus.COMPLETED }),
+            this.appointmentModel.exists({ agentId, clientId: userId, status: appointment_schema_1.AppointmentStatus.COMPLETED }),
+            this.leaseModel.exists({
+                landlordUserId: agentId,
+                'tenants.tenantUserId': userId,
+                status: { $in: [digital_lease_schema_1.LeaseStatus.ACTIVE, digital_lease_schema_1.LeaseStatus.EXPIRED, digital_lease_schema_1.LeaseStatus.TERMINATED] },
+            }),
+        ]);
+        return !!(stay || viewing || lease);
     }
     async createBookingReview(dto, user) {
         if (!dto.bookingId) {
@@ -260,7 +328,65 @@ let ReviewsService = ReviewsService_1 = class ReviewsService {
         return { reviews, total, page, totalPages: Math.ceil(total / limit), averageRating };
     }
     async getPropertyReviews(propertyId, options = {}) {
-        return this.findAll({ propertyId }, options);
+        if (!mongoose_2.Types.ObjectId.isValid(propertyId))
+            throw new common_1.BadRequestException('Invalid property ID');
+        const page = Math.max(1, Number(options.page) || 1);
+        const limit = Math.min(Math.max(1, Number(options.limit) || 20), 50);
+        const all = await this.reviewModel
+            .find({ propertyId: new mongoose_2.Types.ObjectId(propertyId), isActive: true, isPublished: true })
+            .populate('userId', 'name profilePicture createdAt')
+            .populate('respondedBy', 'name profilePicture')
+            .lean()
+            .exec();
+        const words = (0, review_topics_util_1.fold)(options.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 8);
+        const topic = (0, review_topics_util_1.isReviewTopic)(options.topic) ? options.topic : undefined;
+        const matching = all.filter((r) => {
+            if (topic && !(0, review_topics_util_1.topicsOf)(r.comment).includes(topic))
+                return false;
+            if (!words.length)
+                return true;
+            const text = (0, review_topics_util_1.fold)(r.comment);
+            return words.every((w) => text.includes(w));
+        });
+        const time = (r) => new Date(r.createdAt).getTime() || 0;
+        const sort = options.sort ?? (options.sortBy === 'rating' ? (options.sortOrder === 'asc' ? 'lowest' : 'highest') : 'relevant');
+        const detailed = (r) => (String(r.comment ?? '').trim().length >= 80 ? 1 : 0);
+        matching.sort((a, b) => {
+            if (sort === 'recent')
+                return time(b) - time(a);
+            if (sort === 'highest')
+                return b.rating - a.rating || time(b) - time(a);
+            if (sort === 'lowest')
+                return a.rating - b.rating || time(b) - time(a);
+            return detailed(b) - detailed(a) || time(b) - time(a);
+        });
+        const pageItems = matching.slice((page - 1) * limit, page * limit);
+        await this.attachStays(pageItems);
+        const averageRating = all.length ? Number((all.reduce((s, r) => s + (r.rating || 0), 0) / all.length).toFixed(2)) : 0;
+        return { reviews: pageItems, total: matching.length, page, totalPages: Math.ceil(matching.length / limit), averageRating };
+    }
+    async attachStays(reviews) {
+        const ids = reviews.map((r) => r.bookingId).filter((id) => id && mongoose_2.Types.ObjectId.isValid(String(id)));
+        if (!ids.length)
+            return;
+        try {
+            const bookings = await this.bookingModel.find({ _id: { $in: ids } }).select('nights roomId').lean().exec();
+            const roomIds = bookings.map((b) => b.roomId).filter(Boolean);
+            const rooms = roomIds.length && this.roomModel
+                ? await this.roomModel.find({ _id: { $in: roomIds } }).select('name').lean().exec()
+                : [];
+            const roomName = new Map(rooms.map((x) => [String(x._id), x.name]));
+            const byId = new Map(bookings.map((b) => [String(b._id), b]));
+            for (const r of reviews) {
+                const b = byId.get(String(r.bookingId));
+                if (!b)
+                    continue;
+                r.stay = { nights: b.nights, ...(b.roomId && roomName.get(String(b.roomId)) ? { roomName: roomName.get(String(b.roomId)) } : {}) };
+            }
+        }
+        catch (err) {
+            this.logger.warn(`Stay details for reviews not loaded: ${err?.message}`);
+        }
     }
     async getPropertyReviewStats(propertyId) {
         const reviews = await this.reviewModel
@@ -269,13 +395,22 @@ let ReviewsService = ReviewsService_1 = class ReviewsService {
             isActive: true,
             isPublished: true,
         })
-            .select('rating staySubRatings reviewType')
+            .select('rating staySubRatings reviewType comment')
             .lean()
             .exec();
         const base = this.calculateReviewStats(reviews);
         const stayReviews = reviews.filter((r) => r.reviewType === review_schema_1.ReviewType.STAY);
         const subRatingAverages = this.calculateSubRatingAverages(stayReviews);
-        return { ...base, subRatingAverages };
+        const exact = reviews.length ? reviews.reduce((s, r) => s + (r.rating || 0), 0) / reviews.length : 0;
+        return {
+            ...base,
+            subRatingAverages,
+            average: Number(exact.toFixed(2)),
+            count: base.totalReviews,
+            distribution: base.ratingDistribution,
+            subRatings: subRatingAverages,
+            mentions: (0, review_topics_util_1.countMentions)(reviews.map((r) => r.comment)),
+        };
     }
     async getHostStayReviews(hostId, page = 1, limit = 20, propertyId) {
         if (!mongoose_2.Types.ObjectId.isValid(hostId))
@@ -647,7 +782,14 @@ exports.ReviewsService = ReviewsService = ReviewsService_1 = __decorate([
     __param(1, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(3, (0, mongoose_1.InjectModel)(booking_schema_1.Booking.name)),
+    __param(4, (0, mongoose_1.InjectModel)(appointment_schema_1.Appointment.name)),
+    __param(5, (0, mongoose_1.InjectModel)(digital_lease_schema_1.DigitalLease.name)),
+    __param(6, (0, common_1.Optional)()),
+    __param(6, (0, mongoose_1.InjectModel)(room_schema_1.Room.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
+        mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model])

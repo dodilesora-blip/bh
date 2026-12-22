@@ -105,8 +105,8 @@ let CamerPayService = CamerPayService_1 = class CamerPayService {
     }
     verifyWebhookSignature(rawBody, signature) {
         if (!this.webhookSecret) {
-            this.logger.warn('CAMERPAY_WEBHOOK_SECRET not set — skipping sig check');
-            return true;
+            this.logger.error('CAMERPAY_WEBHOOK_SECRET not set — rejecting webhook');
+            return false;
         }
         try {
             const expected = crypto

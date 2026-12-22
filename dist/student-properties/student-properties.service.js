@@ -21,6 +21,10 @@ const property_schema_1 = require("../properties/schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const notifications_service_1 = require("../notifications/notifications.service");
 const notification_schema_1 = require("../notifications/schemas/notification.schema");
+const escapeRegex = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const ACCENTS = { a: 'aàáâãä', e: 'eèéêë', i: 'iìíîï', o: 'oòóôõö', u: 'uùúûü', c: 'cç', n: 'nñ' };
+const accentBlind = (v) => escapeRegex(String(v).normalize('NFD').replace(/[̀-ͯ]/g, '').trim())
+    .replace(/[aeioucn]/gi, (ch) => `[${ACCENTS[ch.toLowerCase()]}]`);
 let StudentPropertiesService = StudentPropertiesService_1 = class StudentPropertiesService {
     propertyModel;
     userModel;
@@ -41,14 +45,14 @@ let StudentPropertiesService = StudentPropertiesService_1 = class StudentPropert
             availability: property_schema_1.PropertyStatus.ACTIVE,
         };
         if (dto.city) {
-            filter.city = { $regex: dto.city, $options: 'i' };
+            filter.city = { $regex: accentBlind(dto.city), $options: 'i' };
         }
         if (dto.neighborhood) {
-            filter.neighborhood = { $regex: dto.neighborhood, $options: 'i' };
+            filter.neighborhood = { $regex: escapeRegex(dto.neighborhood), $options: 'i' };
         }
         if (dto.nearestCampus) {
             filter['studentDetails.nearestCampus'] = {
-                $regex: dto.nearestCampus,
+                $regex: `^\\s*${escapeRegex(dto.nearestCampus.trim())}\\s*$`,
                 $options: 'i',
             };
         }
@@ -210,6 +214,7 @@ let StudentPropertiesService = StudentPropertiesService_1 = class StudentPropert
             type: notification_schema_1.NotificationType.PROPERTY_UPDATE,
             title: 'Student-Approved badge awarded!',
             message: `Your property "${property.title}" has been awarded the Student-Approved badge and will rank higher in student housing searches.`,
+            fr: { title: 'Badge « Approuvé étudiants » obtenu !', message: `Votre logement « ${property.title} » a obtenu le badge « Approuvé étudiants » et sera mieux classé dans les recherches de logements étudiants.` },
             metadata: { propertyId, action: 'student_approved_granted' },
         }).catch((err) => this.logger.warn(`Notification failed: ${err.message}`));
         this.logger.log(`✅ Student-Approved badge granted to property ${propertyId} by admin ${adminId}`);

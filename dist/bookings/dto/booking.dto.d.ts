@@ -11,7 +11,9 @@ export declare class CreateBookingDto {
     guests: BookingGuestsDto;
     currency?: string;
     guestNote?: string;
+    promoCode?: string;
     roomId?: string;
+    withBreakfast?: boolean;
 }
 export declare class CancelBookingDto {
     reason?: string;

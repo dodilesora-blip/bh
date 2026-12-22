@@ -14,13 +14,18 @@ const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const app_service_1 = require("./app.service");
 const roles_guard_1 = require("./auth/guards/roles.guard");
+const jwt_auth_guard_1 = require("./auth/guards/jwt.auth.guard");
+const user_schema_1 = require("./users/schemas/user.schema");
 let AppController = class AppController {
     appService;
     constructor(appService) {
         this.appService = appService;
     }
-    getHealth() {
-        return this.appService.getHealthStatus();
+    async getHealth() {
+        const health = await this.appService.getHealthStatus();
+        if (health.status !== 'ok')
+            throw new common_1.ServiceUnavailableException(health);
+        return health;
     }
     getHello() {
         return this.appService.getHello();
@@ -69,7 +74,7 @@ __decorate([
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Service is healthy' }),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
-    __metadata("design:returntype", void 0)
+    __metadata("design:returntype", Promise)
 ], AppController.prototype, "getHealth", null);
 __decorate([
     (0, roles_guard_1.Public)(),
@@ -82,6 +87,8 @@ __decorate([
 ], AppController.prototype, "getHello", null);
 __decorate([
     (0, common_1.Get)('test-email'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)

@@ -18,6 +18,7 @@ exports.renderTemplate = renderTemplate;
 exports.dueAt = dueAt;
 exports.dueFor = dueFor;
 const common_1 = require("@nestjs/common");
+const host_plans_service_1 = require("../host-plans/host-plans.service");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const cloudinary_1 = require("cloudinary");
@@ -81,15 +82,17 @@ let HostMessagesService = HostMessagesService_1 = class HostMessagesService {
     bookingModel;
     userModel;
     moduleRef;
+    hostPlans;
     notifications;
     logger = new common_1.Logger(HostMessagesService_1.name);
-    constructor(templateModel, deliveryModel, propertyModel, bookingModel, userModel, moduleRef, notifications) {
+    constructor(templateModel, deliveryModel, propertyModel, bookingModel, userModel, moduleRef, hostPlans, notifications) {
         this.templateModel = templateModel;
         this.deliveryModel = deliveryModel;
         this.propertyModel = propertyModel;
         this.bookingModel = bookingModel;
         this.userModel = userModel;
         this.moduleRef = moduleRef;
+        this.hostPlans = hostPlans;
         this.notifications = notifications;
     }
     async postToChat(b, body) {
@@ -108,7 +111,7 @@ let HostMessagesService = HostMessagesService_1 = class HostMessagesService {
             const message = await chat.sendMessage(hostId, { conversationId, content: body });
             try {
                 const gateway = this.moduleRef.get(chat_gateway_1.ChatGateway, { strict: false });
-                gateway?.broadcastNewMessage(conversationId, message);
+                await gateway?.announce(conversationId, message, hostId, { push: false });
             }
             catch { }
             return true;
@@ -143,6 +146,8 @@ let HostMessagesService = HostMessagesService_1 = class HostMessagesService {
         if (count >= MAX_TEMPLATES)
             throw new common_1.BadRequestException(`You can save up to ${MAX_TEMPLATES} messages`);
         this.checkScheduled(dto.kind, dto.trigger);
+        if (dto.kind === host_message_schema_1.TemplateKind.SCHEDULED)
+            await this.hostPlans?.assertCanAddScheduled(String(user._id));
         await this.assertOwnListings(user, dto.propertyIds);
         const doc = await this.templateModel.create({
             ...dto,
@@ -160,6 +165,8 @@ let HostMessagesService = HostMessagesService_1 = class HostMessagesService {
             throw new common_1.NotFoundException('Message not found');
         const kind = dto.kind ?? current.kind;
         this.checkScheduled(kind, dto.trigger ?? current.trigger);
+        if (kind === host_message_schema_1.TemplateKind.SCHEDULED && current.kind !== host_message_schema_1.TemplateKind.SCHEDULED)
+            await this.hostPlans?.assertCanAddScheduled(String(user._id));
         await this.assertOwnListings(user, dto.propertyIds);
         const set = { ...dto };
         if (dto.propertyIds)
@@ -481,6 +488,7 @@ let HostMessagesService = HostMessagesService_1 = class HostMessagesService {
                 type: notification_schema_1.NotificationType.BOOKING_REMINDER,
                 title: 'Your check-in guide is ready 🔑',
                 message: `Wi-Fi, directions and how to get in at ${p?.title ?? 'your stay'}.`,
+                fr: { title: "Votre guide d'arrivée est prêt 🔑", message: `Wi-Fi, itinéraire et accès à ${p?.title ?? 'votre logement'}.` },
                 link: `/bookings/${idStr(b._id)}`,
                 metadata: { bookingId: idStr(b._id), kind: 'check_in_guide' },
             })
@@ -499,12 +507,14 @@ exports.HostMessagesService = HostMessagesService = HostMessagesService_1 = __de
     __param(3, (0, mongoose_1.InjectModel)(booking_schema_1.Booking.name)),
     __param(4, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(6, (0, common_1.Optional)()),
+    __param(7, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         mongoose_2.Model,
         core_1.ModuleRef,
+        host_plans_service_1.HostPlansService,
         notifications_service_1.NotificationsService])
 ], HostMessagesService);
 //# sourceMappingURL=host-messages.service.js.map

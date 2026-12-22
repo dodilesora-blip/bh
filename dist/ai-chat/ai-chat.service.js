@@ -256,10 +256,6 @@ let AiChatService = AiChatService_1 = class AiChatService {
             filters.listingType = 'rent';
             hasFilters = true;
         }
-        else if (lowerMessage.includes('acheter') || lowerMessage.includes('buy') || lowerMessage.includes('vente')) {
-            filters.listingType = 'sale';
-            hasFilters = true;
-        }
         const cities = ['yaoundé', 'douala', 'bafoussam', 'garoua', 'maroua', 'ngaoundéré', 'bamenda'];
         for (const city of cities) {
             if (lowerMessage.includes(city.toLowerCase())) {
@@ -369,8 +365,8 @@ let AiChatService = AiChatService_1 = class AiChatService {
             }
             const properties = await this.propertyModel
                 .find({ _id: { $in: recommendations } })
-                .populate('ownerId', 'name email phoneNumber profilePicture')
-                .populate('agentId', 'name email phoneNumber profilePicture agency')
+                .populate('ownerId', 'name profilePicture')
+                .populate('agentId', 'name profilePicture agency')
                 .limit(limit)
                 .exec();
             return properties;

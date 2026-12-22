@@ -55,6 +55,7 @@ exports.LeadNote = LeadNote = __decorate([
 ], LeadNote);
 exports.LeadNoteSchema = mongoose_1.SchemaFactory.createForClass(LeadNote);
 let Lead = class Lead {
+    ownerId;
     name;
     email;
     phone;
@@ -71,6 +72,10 @@ let Lead = class Lead {
     notes;
 };
 exports.Lead = Lead;
+__decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', index: true }),
+    __metadata("design:type", mongoose_2.Types.ObjectId)
+], Lead.prototype, "ownerId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, trim: true }),
     __metadata("design:type", String)

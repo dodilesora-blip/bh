@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+require("./instrument");
 const core_1 = require("@nestjs/core");
 const platform_fastify_1 = require("@nestjs/platform-fastify");
 const common_1 = require("@nestjs/common");
@@ -11,6 +12,8 @@ const multipart_1 = require("@fastify/multipart");
 const cookie_1 = require("@fastify/cookie");
 const mongoose_1 = require("mongoose");
 const app_module_1 = require("./app.module");
+const Sentry = require("@sentry/nestjs");
+const sentry_logger_1 = require("./common/sentry-logger");
 const crypto_1 = require("crypto");
 if (!globalThis.crypto) {
     globalThis.crypto = crypto_1.webcrypto;
@@ -54,8 +57,8 @@ const MULTIPART_OPTIONS = {
         fieldNameSize: 100,
         fieldSize: 1024 * 1024 * 10,
         fields: 20,
-        fileSize: 1024 * 1024 * 100,
-        files: 50,
+        fileSize: 1024 * 1024 * 15,
+        files: 20,
         headerPairs: 2000,
     },
 };
@@ -85,13 +88,19 @@ function setupMongoEvents(logger) {
 }
 async function bootstrap() {
     const logger = new common_1.Logger('Bootstrap');
+    const trustHops = Number(process.env.TRUST_PROXY_HOPS ?? (process.env.NODE_ENV === 'production' ? 1 : 0));
     const fastifyAdapter = new platform_fastify_1.FastifyAdapter({
         logger: false,
+        trustProxy: trustHops > 0 ? (_addr, hop) => hop < trustHops : false,
     });
-    const app = await core_1.NestFactory.create(app_module_1.AppModule, fastifyAdapter, { rawBody: true });
+    const app = await core_1.NestFactory.create(app_module_1.AppModule, fastifyAdapter, { rawBody: true, logger: new sentry_logger_1.SentryLogger() });
     const configService = app.get(config_1.ConfigService);
     const port = configService.get('PORT', 3000);
     const isProduction = configService.get('NODE_ENV') === 'production';
+    const jwtSecret = configService.get('JWT_SECRET');
+    if (!jwtSecret && isProduction) {
+        throw new Error('JWT_SECRET is not set: the API will not start without it in production');
+    }
     const customOrigins = configService.get('ALLOWED_ORIGINS');
     const allowedOrigins = getAllowedOrigins(isProduction, customOrigins);
     const corsOptions = {
@@ -105,13 +114,40 @@ async function bootstrap() {
             'Origin',
             'X-Requested-With',
             'X-CamerPay-Signature',
+            'X-Auth-Mode',
         ],
     };
     await app.register(helmet_1.default, HELMET_OPTIONS);
     await app.register(cors_1.default, corsOptions);
     await app.register(multipart_1.default, MULTIPART_OPTIONS);
     await app.register(cookie_1.default, {
-        secret: configService.get('JWT_SECRET', 'horohouse_cookie_secret'),
+        secret: jwtSecret || 'horohouse_dev_cookie_secret',
+    });
+    const hasOperatorKey = (v, depth = 0) => {
+        if (!v || typeof v !== 'object' || depth > 20)
+            return false;
+        for (const [k, val] of Object.entries(v)) {
+            if (k.startsWith('$') || k === '__proto__' || k === 'constructor')
+                return true;
+            if (hasOperatorKey(val, depth + 1))
+                return true;
+        }
+        return false;
+    };
+    app.getHttpAdapter().getInstance().addHook('preValidation', async (req, reply) => {
+        if (hasOperatorKey(req.body) || hasOperatorKey(req.query) || hasOperatorKey(req.params)) {
+            return reply.code(400).send({ statusCode: 400, message: 'Invalid characters in request' });
+        }
+        const q = req.query;
+        if (q && typeof q === 'object' && q.limit !== undefined) {
+            const n = Number(q.limit);
+            if (!Number.isFinite(n))
+                q.limit = '20';
+            else if (n > 1000)
+                q.limit = '1000';
+            else if (n < 1)
+                q.limit = '1';
+        }
     });
     app.useGlobalPipes(new common_1.ValidationPipe({
         whitelist: true,
@@ -130,6 +166,7 @@ async function bootstrap() {
     }
     app.setGlobalPrefix('api/v1');
     setupMongoEvents(logger);
+    app.enableShutdownHooks();
     await app.listen(port, '0.0.0.0');
     logger.log(`🚀 HoroHouse Backend running on port ${port}`);
     logger.log(`🔌 WebSocket ready`);
@@ -137,6 +174,10 @@ async function bootstrap() {
     logger.log(`🔑 JWT Secret configured: ${!!configService.get('JWT_SECRET')}`);
     logger.log(`💳 CamerPay webhook: POST /api/v1/payments/webhook/camerpay`);
 }
+process.on('unhandledRejection', (reason) => {
+    new common_1.Logger('Process').error(`Unhandled promise rejection: ${reason?.message ?? reason}`, reason?.stack);
+    Sentry.captureException(reason);
+});
 bootstrap().catch((error) => {
     console.error('Failed to start server:', error);
     process.exit(1);

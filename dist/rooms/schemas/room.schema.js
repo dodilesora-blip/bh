@@ -46,6 +46,8 @@ let Room = class Room {
     bedType;
     price;
     cleaningFee;
+    sizeSqm;
+    breakfastPrice;
     amenities;
     images;
     unavailableDates;
@@ -110,6 +112,14 @@ __decorate([
     (0, mongoose_1.Prop)({ min: 0 }),
     __metadata("design:type", Number)
 ], Room.prototype, "cleaningFee", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ min: 0, max: 5000 }),
+    __metadata("design:type", Number)
+], Room.prototype, "sizeSqm", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ min: 0 }),
+    __metadata("design:type", Number)
+], Room.prototype, "breakfastPrice", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Object, default: {} }),
     __metadata("design:type", Object)

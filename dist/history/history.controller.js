@@ -20,6 +20,7 @@ const user_schema_1 = require("../users/schemas/user.schema");
 const roles_guard_1 = require("../auth/guards/roles.guard");
 const roles_guard_2 = require("../auth/guards/roles.guard");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
+const team_areas_1 = require("../auth/team-areas");
 let HistoryController = class HistoryController {
     historyService;
     constructor(historyService) {
@@ -114,6 +115,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('user/:userId/activity'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('users'),
     (0, swagger_1.ApiOperation)({ summary: 'Get user activity summary (Admin only)' }),
     (0, swagger_1.ApiQuery)({ name: 'timeframe', required: false, type: Number }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'User activity retrieved successfully' }),
@@ -191,7 +193,7 @@ exports.HistoryController = HistoryController = __decorate([
     (0, swagger_1.ApiTags)('History'),
     (0, swagger_1.ApiBearerAuth)('JWT-auth'),
     (0, common_1.Controller)('history'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     __metadata("design:paramtypes", [history_service_1.HistoryService])
 ], HistoryController);
 //# sourceMappingURL=history.controller.js.map

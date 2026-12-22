@@ -54,6 +54,8 @@ let User = class User {
     email;
     phoneNumber;
     role;
+    staffPermissions;
+    staffAccessMeta;
     profilePicture;
     favorites;
     preferences;
@@ -67,6 +69,10 @@ let User = class User {
     phoneVerified;
     identityVerification;
     googleId;
+    appleId;
+    appleRefreshToken;
+    blockedUsers;
+    deletedAt;
     password;
     averageRating;
     reviewCount;
@@ -98,10 +104,16 @@ let User = class User {
     occupancyRate;
     hostProfile;
     studentProfile;
+    referredByAmbassador;
+    referredAt;
+    referralRewardedAt;
     emailNotifications;
     smsNotifications;
     pushNotifications;
     notificationPrefs;
+    appLanguage;
+    lastListingNudgeAt;
+    lastComebackPushAt;
     pushTokens;
     location;
     address;
@@ -110,6 +122,7 @@ let User = class User {
     onboardingCompleted;
     onboardingStatus;
     agentPreferences;
+    paymentNumbers;
     createdAt;
     updatedAt;
     _id;
@@ -131,6 +144,14 @@ __decorate([
     (0, mongoose_1.Prop)({ type: String, enum: Object.values(UserRole), default: UserRole.REGISTERED_USER }),
     __metadata("design:type", String)
 ], User.prototype, "role", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: [String], default: [] }),
+    __metadata("design:type", Array)
+], User.prototype, "staffPermissions", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Object }),
+    __metadata("design:type", Object)
+], User.prototype, "staffAccessMeta", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: null }),
     __metadata("design:type", String)
@@ -202,6 +223,22 @@ __decorate([
     (0, mongoose_1.Prop)({ unique: true, sparse: true }),
     __metadata("design:type", String)
 ], User.prototype, "googleId", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ unique: true, sparse: true }),
+    __metadata("design:type", String)
+], User.prototype, "appleId", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ select: false }),
+    __metadata("design:type", String)
+], User.prototype, "appleRefreshToken", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: [{ type: mongoose_2.Types.ObjectId, ref: 'User' }], default: [], select: false }),
+    __metadata("design:type", Array)
+], User.prototype, "blockedUsers", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], User.prototype, "deletedAt", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ select: false }),
     __metadata("design:type", String)
@@ -368,6 +405,7 @@ __decorate([
             verificationReviewedAt: { type: Date },
             verificationRejectionReason: { type: String },
             isSuperhost: { type: Boolean, default: false },
+            planBadge: { type: String },
             superhostSince: { type: Date },
             instantBookEnabled: { type: Boolean, default: false },
             minNightsDefault: { type: Number, default: 1 },
@@ -456,6 +494,18 @@ __decorate([
     __metadata("design:type", Object)
 ], User.prototype, "studentProfile", void 0);
 __decorate([
+    (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'StudentProfile', index: true }),
+    __metadata("design:type", mongoose_2.Types.ObjectId)
+], User.prototype, "referredByAmbassador", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], User.prototype, "referredAt", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], User.prototype, "referralRewardedAt", void 0);
+__decorate([
     (0, mongoose_1.Prop)({ default: true }),
     __metadata("design:type", Boolean)
 ], User.prototype, "emailNotifications", void 0);
@@ -471,6 +521,18 @@ __decorate([
     (0, mongoose_1.Prop)({ type: Object, default: {} }),
     __metadata("design:type", Object)
 ], User.prototype, "notificationPrefs", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: String, enum: ['en', 'fr'] }),
+    __metadata("design:type", String)
+], User.prototype, "appLanguage", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], User.prototype, "lastListingNudgeAt", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], User.prototype, "lastComebackPushAt", void 0);
 __decorate([
     (0, mongoose_1.Prop)({
         type: [
@@ -527,6 +589,19 @@ __decorate([
     (0, mongoose_1.Prop)({ type: Object, default: null }),
     __metadata("design:type", Object)
 ], User.prototype, "agentPreferences", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({
+        type: [{
+                phone: { type: String, required: true },
+                provider: { type: String, enum: ['MTN', 'ORANGE'], required: true },
+                label: { type: String },
+                isDefault: { type: Boolean, default: false },
+                addedAt: { type: Date, default: Date.now },
+            }],
+        default: [],
+    }),
+    __metadata("design:type", Array)
+], User.prototype, "paymentNumbers", void 0);
 exports.User = User = __decorate([
     (0, mongoose_1.Schema)({
         timestamps: true,
@@ -552,6 +627,7 @@ exports.UserSchema.index({ 'hostProfile.isSuperhost': 1 });
 exports.UserSchema.index({ 'hostProfile.payoutHistory.status': 1 });
 exports.UserSchema.index({ role: 1, 'hostProfile.operatingCity': 1 });
 exports.UserSchema.index({ 'pushTokens.token': 1 });
+exports.UserSchema.index({ 'recentlyViewed.viewedAt': -1 });
 exports.UserSchema.index({ 'studentProfile.verificationStatus': 1 });
 exports.UserSchema.index({ 'studentProfile.ambassadorCode': 1 }, { sparse: true });
 exports.UserSchema.index({ 'studentProfile.roommateProfileId': 1 }, { sparse: true });
@@ -576,6 +652,8 @@ exports.UserSchema.set('toJSON', {
         delete ret.oauthCodeNewUser;
         delete ret.oauthLinkHash;
         delete ret.oauthLinkExpires;
+        delete ret.appleRefreshToken;
+        delete ret.blockedUsers;
         if (ret.identityVerification?.documentPublicId) {
             delete ret.identityVerification.documentPublicId;
         }

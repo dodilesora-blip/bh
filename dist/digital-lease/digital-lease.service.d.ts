@@ -5,6 +5,7 @@ import { CreateDigitalLeaseDto, SignLeaseDto, AddConditionLogDto, TerminateLease
 import { UserDocument } from '../users/schemas/user.schema';
 import { PropertyDocument } from '../properties/schemas/property.schema';
 import { NotificationsService } from '../notifications/notifications.service';
+import { AmbassadorReferralsService } from '../student-profiles/ambassador-referrals.service';
 import { SplitPaymentsService } from '../split-payments/split-payments.service';
 export declare class DigitalLeaseService {
     private leaseModel;
@@ -13,10 +14,12 @@ export declare class DigitalLeaseService {
     private configService;
     private notificationsService;
     private splitPaymentsService;
+    private ambassadorReferrals?;
     private readonly logger;
     private readonly STANDARD_CLAUSES;
-    constructor(leaseModel: Model<DigitalLeaseDocument>, userModel: Model<UserDocument>, propertyModel: Model<PropertyDocument>, configService: ConfigService, notificationsService: NotificationsService, splitPaymentsService: SplitPaymentsService);
+    constructor(leaseModel: Model<DigitalLeaseDocument>, userModel: Model<UserDocument>, propertyModel: Model<PropertyDocument>, configService: ConfigService, notificationsService: NotificationsService, splitPaymentsService: SplitPaymentsService, ambassadorReferrals?: AmbassadorReferralsService | undefined);
     create(landlordUserId: string, dto: CreateDigitalLeaseDto): Promise<DigitalLease>;
+    findByIdFor(leaseId: string, userId: string, role?: string): Promise<DigitalLease>;
     findById(leaseId: string): Promise<DigitalLease>;
     findByLandlord(landlordUserId: string, status?: LeaseStatus): Promise<DigitalLease[]>;
     findByTenant(tenantUserId: string): Promise<DigitalLease[]>;

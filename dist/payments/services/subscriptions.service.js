@@ -21,15 +21,57 @@ const schedule_1 = require("@nestjs/schedule");
 const subscription_schema_1 = require("../schemas/subscription.schema");
 const subscription_plan_schema_1 = require("../schemas/subscription-plan.schema");
 const transaction_schema_1 = require("../schemas/transaction.schema");
+const host_plans_service_1 = require("../../host-plans/host-plans.service");
+const host_plan_tiers_1 = require("../../host-plans/host-plan-tiers");
+const HOST_PLAN_TEXT = {
+    host_free: { displayName: 'Free', description: 'Everything you need to start hosting', highlights: ['Up to 5 listings', '1 welcome boost', 'Basic insights'], monthly: 0, order: 30 },
+    host_starter: { displayName: 'Starter', description: 'For hosts growing past their first homes', highlights: ['Up to 12 listings', '2 boosts a month', 'Promo codes for your guests'], monthly: 8000, order: 31 },
+    host_growth: { displayName: 'Growth', description: 'Full insights and priority support', highlights: ['Up to 30 listings', '4 boosts a month', 'Full insights'], monthly: 15000, popular: true, order: 32 },
+    host_pro: { displayName: 'Pro', description: 'AI tools and faster payouts', highlights: ['Up to 75 listings', 'AI smart pricing on every listing', 'Payouts 12h after check-in'], monthly: 23000, order: 33 },
+    host_elite: { displayName: 'Elite', description: 'For property managers and big teams', highlights: ['Unlimited listings and boosts', 'Insights export', 'Dedicated support'], monthly: 30000, order: 34 },
+};
+function hostPlanSeeds() {
+    return Object.keys(host_plan_tiers_1.HOST_TIERS).map((name) => {
+        const t = host_plan_tiers_1.HOST_TIERS[name];
+        const x = HOST_PLAN_TEXT[name];
+        return {
+            name: name,
+            displayName: x.displayName,
+            description: x.description,
+            highlights: x.highlights,
+            pricing: { [subscription_schema_1.BillingCycle.MONTHLY]: x.monthly, [subscription_schema_1.BillingCycle.YEARLY]: x.monthly * 10 },
+            features: {
+                role: 'host',
+                ...t,
+                maxProperties: t.maxListings,
+                maxActiveListings: t.maxListings,
+                canBoostListings: t.boostsPerMonth !== 0,
+                smartPricing: t.smartPricingListings !== 0,
+                analytics: t.insights === 'full',
+                prioritySupport: t.support !== 'standard',
+                dedicatedSupport: t.support === 'dedicated',
+                bookingCalendar: true,
+                shortTermRentalSupport: true,
+            },
+            displayOrder: x.order,
+            isActive: true,
+            isPublic: true,
+            isPopular: !!x.popular,
+            metadata: { role: 'host', ...(x.popular ? { badge: 'Most Popular' } : {}) },
+        };
+    });
+}
 let SubscriptionsService = SubscriptionsService_1 = class SubscriptionsService {
     subscriptionModel;
     subscriptionPlanModel;
     transactionModel;
+    hostPlans;
     logger = new common_1.Logger(SubscriptionsService_1.name);
-    constructor(subscriptionModel, subscriptionPlanModel, transactionModel) {
+    constructor(subscriptionModel, subscriptionPlanModel, transactionModel, hostPlans) {
         this.subscriptionModel = subscriptionModel;
         this.subscriptionPlanModel = subscriptionPlanModel;
         this.transactionModel = transactionModel;
+        this.hostPlans = hostPlans;
     }
     async onModuleInit() {
         await this.initializeDefaultPlans();
@@ -299,142 +341,7 @@ let SubscriptionsService = SubscriptionsService_1 = class SubscriptionsService {
                 isPopular: true,
                 metadata: { role: 'landlord', badge: 'Most Popular', pricingSuffix: '/property' },
             },
-            {
-                name: subscription_schema_1.SubscriptionPlan.HOST_FREE,
-                displayName: 'Free',
-                description: 'Try out short-term hosting',
-                highlights: ['1 property', 'Basic booking calendar'],
-                pricing: {
-                    [subscription_schema_1.BillingCycle.MONTHLY]: 0,
-                    [subscription_schema_1.BillingCycle.YEARLY]: 0,
-                },
-                features: {
-                    role: 'host',
-                    maxProperties: 1,
-                    maxListings: 1,
-                    maxActiveListings: 1,
-                    canBoostListings: false,
-                    boostsPerMonth: 0,
-                    bookingCalendar: true,
-                    shortTermRentalSupport: true,
-                    analytics: false,
-                },
-                displayOrder: 30,
-                isActive: true,
-                isPublic: true,
-                isPopular: false,
-                metadata: { role: 'host' },
-            },
-            {
-                name: subscription_schema_1.SubscriptionPlan.HOST_STARTER,
-                displayName: 'Starter',
-                description: 'For part-time hosts',
-                highlights: ['Up to 3 properties', 'Short-term calendar support'],
-                pricing: {
-                    [subscription_schema_1.BillingCycle.MONTHLY]: 10000,
-                    [subscription_schema_1.BillingCycle.YEARLY]: 100000,
-                },
-                features: {
-                    role: 'host',
-                    maxProperties: 3,
-                    maxListings: 3,
-                    maxActiveListings: 3,
-                    canBoostListings: true,
-                    boostsPerMonth: 1,
-                    bookingCalendar: true,
-                    shortTermRentalSupport: true,
-                    analytics: false,
-                },
-                displayOrder: 31,
-                isActive: true,
-                isPublic: true,
-                isPopular: false,
-                metadata: { role: 'host' },
-            },
-            {
-                name: subscription_schema_1.SubscriptionPlan.HOST_GROWTH,
-                displayName: 'Growth',
-                description: 'For scaling short-term operations',
-                highlights: ['Up to 10 properties', 'Analytics dashboard', '2 boosts/month'],
-                pricing: {
-                    [subscription_schema_1.BillingCycle.MONTHLY]: 20000,
-                    [subscription_schema_1.BillingCycle.YEARLY]: 200000,
-                },
-                features: {
-                    role: 'host',
-                    maxProperties: 10,
-                    maxListings: 10,
-                    maxActiveListings: 10,
-                    canBoostListings: true,
-                    boostsPerMonth: 2,
-                    bookingCalendar: true,
-                    shortTermRentalSupport: true,
-                    analytics: true,
-                    prioritySupport: true,
-                },
-                displayOrder: 32,
-                isActive: true,
-                isPublic: true,
-                isPopular: true,
-                metadata: { role: 'host', badge: 'Most Popular' },
-            },
-            {
-                name: subscription_schema_1.SubscriptionPlan.HOST_PRO,
-                displayName: 'Pro',
-                description: 'Advanced tools for superhosts',
-                highlights: ['Up to 25 properties', 'AI smart pricing', '5 boosts/month'],
-                pricing: {
-                    [subscription_schema_1.BillingCycle.MONTHLY]: 30000,
-                    [subscription_schema_1.BillingCycle.YEARLY]: 300000,
-                },
-                features: {
-                    role: 'host',
-                    maxProperties: 25,
-                    maxListings: 25,
-                    maxActiveListings: 25,
-                    canBoostListings: true,
-                    boostsPerMonth: 5,
-                    bookingCalendar: true,
-                    shortTermRentalSupport: true,
-                    analytics: true,
-                    smartPricing: true,
-                    prioritySupport: true,
-                },
-                displayOrder: 33,
-                isActive: true,
-                isPublic: true,
-                isPopular: false,
-                metadata: { role: 'host' },
-            },
-            {
-                name: subscription_schema_1.SubscriptionPlan.HOST_ELITE,
-                displayName: 'Elite',
-                description: 'For vacation rental management companies',
-                highlights: ['Unlimited properties', 'Premium visibility', 'Dedicated support'],
-                pricing: {
-                    [subscription_schema_1.BillingCycle.MONTHLY]: 40000,
-                    [subscription_schema_1.BillingCycle.YEARLY]: 400000,
-                },
-                features: {
-                    role: 'host',
-                    maxProperties: -1,
-                    maxListings: -1,
-                    maxActiveListings: -1,
-                    canBoostListings: true,
-                    boostsPerMonth: -1,
-                    bookingCalendar: true,
-                    shortTermRentalSupport: true,
-                    analytics: true,
-                    smartPricing: true,
-                    premiumVisibility: true,
-                    dedicatedSupport: true,
-                },
-                displayOrder: 34,
-                isActive: true,
-                isPublic: true,
-                isPopular: false,
-                metadata: { role: 'host' },
-            },
+            ...hostPlanSeeds(),
         ];
     }
     async getPlans() {
@@ -444,14 +351,7 @@ let SubscriptionsService = SubscriptionsService_1 = class SubscriptionsService {
             .exec();
     }
     async getUserSubscription(userId) {
-        return this.subscriptionModel
-            .findOne({
-            userId: new mongoose_2.Types.ObjectId(userId),
-            status: subscription_schema_1.SubscriptionStatus.ACTIVE,
-        })
-            .populate('lastPaymentTransactionId')
-            .sort({ createdAt: -1 })
-            .exec();
+        return this.hostPlans.activeSubscription(userId);
     }
     async getPendingSubscription(userId) {
         return this.subscriptionModel
@@ -489,6 +389,22 @@ let SubscriptionsService = SubscriptionsService_1 = class SubscriptionsService {
             if (!plan) {
                 throw new common_1.NotFoundException('Subscription plan not found');
             }
+            if ((0, host_plan_tiers_1.isHostPlanName)(planName)) {
+                const sub = await this.hostPlans.applyPaidPlan({
+                    userId: transaction.userId.toString(),
+                    planName,
+                    cycle: billingCycle,
+                    amountPaid: transaction.amount,
+                    creditClaimed: Number(transaction.metadata?.credit ?? 0) || 0,
+                    transactionId: transaction._id,
+                    currency: transaction.currency,
+                    features: plan.features,
+                });
+                transaction.subscriptionId = sub._id;
+                await transaction.save();
+                this.logger.log(`Host plan ${planName} paid: ${sub._id} (${sub.status})`);
+                return sub;
+            }
             const planPrice = Number(plan.pricing?.[billingCycle] ?? 0);
             if (!(planPrice > 0) || transaction.amount < planPrice) {
                 this.logger.error(`Subscription ${planName}/${billingCycle} paid ${transaction.amount} but costs ${planPrice} (tx ${transactionId})`);
@@ -514,7 +430,7 @@ let SubscriptionsService = SubscriptionsService_1 = class SubscriptionsService {
                 startDate,
                 endDate,
                 nextBillingDate: endDate,
-                autoRenew: true,
+                autoRenew: false,
                 lastPaymentTransactionId: transaction._id,
                 lastPaymentDate: new Date(),
                 previousSubscriptionId: existingSubscription?._id,
@@ -624,16 +540,12 @@ let SubscriptionsService = SubscriptionsService_1 = class SubscriptionsService {
             const expiredSubscriptions = await this.subscriptionModel.find({
                 status: subscription_schema_1.SubscriptionStatus.ACTIVE,
                 endDate: { $lte: new Date() },
+                plan: { $nin: Object.keys(host_plan_tiers_1.HOST_TIERS) },
             });
             for (const subscription of expiredSubscriptions) {
-                if (subscription.autoRenew) {
-                    this.logger.log(`Auto-renewal needed for subscription: ${subscription._id}`);
-                }
-                else {
-                    subscription.status = subscription_schema_1.SubscriptionStatus.EXPIRED;
-                    await subscription.save();
-                    this.logger.log(`Subscription expired: ${subscription._id}`);
-                }
+                subscription.status = subscription_schema_1.SubscriptionStatus.EXPIRED;
+                await subscription.save();
+                this.logger.log(`Subscription expired: ${subscription._id}`);
             }
             this.logger.log(`Processed ${expiredSubscriptions.length} expired subscriptions`);
         }
@@ -690,6 +602,7 @@ exports.SubscriptionsService = SubscriptionsService = SubscriptionsService_1 = _
     __param(2, (0, mongoose_1.InjectModel)(transaction_schema_1.Transaction.name)),
     __metadata("design:paramtypes", [mongoose_2.Model,
         mongoose_2.Model,
-        mongoose_2.Model])
+        mongoose_2.Model,
+        host_plans_service_1.HostPlansService])
 ], SubscriptionsService);
 //# sourceMappingURL=subscriptions.service.js.map

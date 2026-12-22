@@ -1,7 +1,9 @@
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
 import { CamerPayService } from './camerpay.service';
 import { WalletService } from './wallet.service';
+import { HostPayoutsService } from './host-payouts.service';
+import { CoHostsService } from '../../co-hosts/co-hosts.service';
 import { Transaction, TransactionDocument, PaymentMethod } from '../schemas/transaction.schema';
 import { BookingDocument } from '../../bookings/schema/booking.schema';
 import { InitializePaymentDto, VerifyPaymentDto, TransactionQueryDto } from '../dto/payment.dto';
@@ -15,9 +17,11 @@ export declare class PaymentsService {
     private camerPayService;
     private configService;
     private walletService;
+    private hostPayouts;
+    private coHosts;
     private readonly logger;
     private readonly BOOKING_PLATFORM_FEE_RATE;
-    constructor(transactionModel: Model<TransactionDocument>, bookingModel: Model<BookingDocument>, userModel: Model<UserDocument>, notificationsService: NotificationsService, camerPayService: CamerPayService, configService: ConfigService, walletService: WalletService);
+    constructor(transactionModel: Model<TransactionDocument>, bookingModel: Model<BookingDocument>, userModel: Model<UserDocument>, notificationsService: NotificationsService, camerPayService: CamerPayService, configService: ConfigService, walletService: WalletService, hostPayouts: HostPayoutsService, coHosts: CoHostsService);
     private resolveCustomerName;
     initializePayment(dto: InitializePaymentDto, user: User): Promise<{
         transaction: TransactionDocument;
@@ -46,13 +50,23 @@ export declare class PaymentsService {
     }>;
     getTransactionById(transactionId: string, userId: string): Promise<Transaction>;
     processSuccessfulPayment(transaction: TransactionDocument): Promise<void>;
-    processBookingRefund(bookingId: string, refundAmount: number, reason?: string): Promise<void>;
+    processBookingRefund(bookingId: string, refundAmount: number, reason?: string, context?: 'cancellation' | 'stay_issue' | 'date_change'): Promise<boolean>;
     adminRefundBooking(bookingId: string, amount?: number, reason?: string): Promise<{
         success: boolean;
         message: string;
         refundAmount: number;
     }>;
     private confirmBookingPayment;
+    refundableAmount(bookingId: string | Types.ObjectId): Promise<number>;
+    hostShareOf(amount: number): number;
+    recordDateChangePayment(booking: BookingDocument, payment: {
+        amount: number;
+        providerReference?: string;
+        merchantInvoiceId: string;
+        paymentMethod: string;
+        paidAt?: Date;
+        checkoutPaymentId: string;
+    }): Promise<void>;
     private alertRefundFailed;
     private generateTransactionReference;
     private calculateFees;

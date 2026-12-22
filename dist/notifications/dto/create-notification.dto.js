@@ -20,6 +20,7 @@ class CreateNotificationDto {
     message;
     link;
     metadata;
+    fr;
 }
 exports.CreateNotificationDto = CreateNotificationDto;
 __decorate([
@@ -61,4 +62,9 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Object)
 ], CreateNotificationDto.prototype, "metadata", void 0);
+__decorate([
+    (0, class_validator_1.IsObject)(),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", Object)
+], CreateNotificationDto.prototype, "fr", void 0);
 //# sourceMappingURL=create-notification.dto.js.map

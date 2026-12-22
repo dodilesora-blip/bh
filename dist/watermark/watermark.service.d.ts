@@ -1,6 +1,5 @@
 export declare class WatermarkService {
     private readonly logger;
-    private readonly fontBase64;
-    private generateWatermarkSvg;
+    private pattern;
     applyWatermark(imageBuffer: Buffer): Promise<Buffer>;
 }

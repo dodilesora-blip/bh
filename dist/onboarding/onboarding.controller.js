@@ -18,6 +18,9 @@ const swagger_1 = require("@nestjs/swagger");
 const onboarding_service_1 = require("./onboarding.service");
 const onboarding_dto_1 = require("./dto/onboarding.dto");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
+const roles_guard_1 = require("../auth/guards/roles.guard");
+const team_areas_1 = require("../auth/team-areas");
+const user_schema_1 = require("../users/schemas/user.schema");
 let OnboardingController = class OnboardingController {
     onboardingService;
     constructor(onboardingService) {
@@ -51,7 +54,7 @@ let OnboardingController = class OnboardingController {
         const userId = req.user.id;
         return this.onboardingService.resetOnboarding(userId);
     }
-    async getIncompleteOnboardings(req) {
+    async getIncompleteOnboardings() {
         const limit = 10;
         return this.onboardingService.getIncompleteOnboardings(limit);
     }
@@ -137,11 +140,13 @@ __decorate([
 ], OnboardingController.prototype, "resetOnboarding", null);
 __decorate([
     (0, common_1.Get)('admin/incomplete'),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('users'),
     (0, swagger_1.ApiOperation)({ summary: 'Get incomplete onboardings (Admin only)' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Incomplete onboardings retrieved successfully' }),
-    __param(0, (0, common_1.Request)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], OnboardingController.prototype, "getIncompleteOnboardings", null);
 exports.OnboardingController = OnboardingController = __decorate([

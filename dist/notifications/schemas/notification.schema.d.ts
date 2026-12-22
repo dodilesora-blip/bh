@@ -17,7 +17,12 @@ export declare enum NotificationType {
     REVIEW_PUBLISHED = "review_published",
     REVIEW_RESPONSE = "review_response",
     PAYMENT_RECEIVED = "payment_received",
-    REFUND_PROCESSED = "refund_processed"
+    REFUND_PROCESSED = "refund_processed",
+    PAYOUT_RELEASED = "payout_released",
+    BOOKING_ISSUE = "booking_issue",
+    BOOKING_DATE_CHANGE = "booking_date_change",
+    ESSENTIALS = "essentials",
+    VIEWING = "viewing"
 }
 export declare class Notification {
     userId: Types.ObjectId;

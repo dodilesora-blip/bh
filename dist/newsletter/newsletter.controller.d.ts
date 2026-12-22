@@ -6,7 +6,8 @@ export declare class NewsletterController {
     subscribe(dto: SubscribeNewsletterDto): Promise<{
         message: string;
     }>;
-    unsubscribe(email: string): Promise<{
+    unsubscribe(email: string, token: string): Promise<{
         message: string;
     }>;
+    unsubscribeFromEmail(email: string, token: string): Promise<string>;
 }

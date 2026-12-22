@@ -43,6 +43,7 @@ export declare class InquiryService {
     private readonly logger;
     constructor(inquiryModel: Model<InquiryDocument>, propertyModel: Model<PropertyDocument>, userModel: Model<UserDocument>, historyService: HistoryService, notificationsService: NotificationsService);
     create(createInquiryDto: CreateInquiryDto, user: User): Promise<Inquiry>;
+    private scopeFor;
     findAll(filters: InquiryFilters | undefined, options: InquiryOptions | undefined, user: User): Promise<{
         inquiries: Inquiry[];
         total: number;

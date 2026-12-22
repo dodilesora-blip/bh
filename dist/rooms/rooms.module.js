@@ -17,6 +17,7 @@ const rooms_service_1 = require("./rooms.service");
 const rooms_controller_1 = require("./rooms.controller");
 const ical_sync_service_1 = require("./ical-sync.service");
 const bookings_module_1 = require("../bookings/bookings.module");
+const co_hosts_module_1 = require("../co-hosts/co-hosts.module");
 let RoomsModule = class RoomsModule {
 };
 exports.RoomsModule = RoomsModule;
@@ -29,6 +30,7 @@ exports.RoomsModule = RoomsModule = __decorate([
                 { name: property_schema_1.Property.name, schema: property_schema_1.PropertySchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
             ]),
+            co_hosts_module_1.CoHostsModule,
             (0, common_1.forwardRef)(() => bookings_module_1.BookingsModule),
         ],
         controllers: [rooms_controller_1.RoomsController],
