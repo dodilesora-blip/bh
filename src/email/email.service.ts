@@ -150,12 +150,12 @@ export class EmailService {
 
   async sendWelcomeEmail(recipientEmail: string, recipientName?: string): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`Welcome to ${this.brandName}!`, `Bienvenue sur ${this.brandName} !`),
       text: t(
-        `Hi ${displayName},\n\nWelcome to ${this.brandName}! Your account has been created successfully.\n\nGet started here: ${this.frontendUrl}\n\nIf you have any questions, just reply to this email.\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\nWelcome to ${this.brandName}! Your account has been created successfully.\n\nGet started here: ${this.frontendUrl}\n\nIf you have any questions, just reply to this email.\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\nBienvenue sur ${this.brandName} ! Votre compte a bien été créé.\n\nCommencez ici : ${this.frontendUrl}\n\nPour toute question, répondez simplement à cet e-mail.\n\n${this.signoff(t)}`,
       ),
       html: this.buildWelcomeTemplate({ ...this.baseParams(t), recipientName: displayName }),
@@ -168,13 +168,13 @@ export class EmailService {
     resetToken: string,
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     const resetUrl = `${this.frontendUrl}/auth/reset-password?token=${resetToken}`;
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`Reset Your ${this.brandName} Password`, `Réinitialisez votre mot de passe ${this.brandName}`),
       text: t(
-        `Hi ${displayName},\n\nWe received a request to reset your password.\n\nReset link: ${resetUrl}\n\nReset token: ${resetToken}\n\nThis link expires in 1 hour. If you didn't request this, ignore this email.\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\nWe received a request to reset your password.\n\nReset link: ${resetUrl}\n\nReset token: ${resetToken}\n\nThis link expires in 1 hour. If you didn't request this, ignore this email.\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\nNous avons reçu une demande de réinitialisation de votre mot de passe.\n\nLien : ${resetUrl}\n\nCode : ${resetToken}\n\nCe lien expire dans 1 heure. Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.\n\n${this.signoff(t)}`,
       ),
       html: this.buildPasswordResetTemplate({ ...this.baseParams(t), recipientName: displayName, resetUrl, resetToken }),
@@ -193,7 +193,7 @@ export class EmailService {
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
     const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     const title = homeTitle?.trim() || t('your home', 'votre logement');
     const setUrl = resetToken ? `${this.frontendUrl}/auth/reset-password?token=${resetToken}` : null;
     const howToSignIn = setUrl
@@ -227,12 +227,12 @@ export class EmailService {
     recipientName: string,
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`Your ${this.brandName} Password Has Been Reset`, `Votre mot de passe ${this.brandName} a été réinitialisé`),
       text: t(
-        `Hi ${displayName},\n\nYour ${this.brandName} password has been successfully reset.\n\nIf you did not make this change, contact support immediately.\n\nSign in: ${this.frontendUrl}/auth/signin\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\nYour ${this.brandName} password has been successfully reset.\n\nIf you did not make this change, contact support immediately.\n\nSign in: ${this.frontendUrl}/auth/signin\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\nVotre mot de passe ${this.brandName} a bien été réinitialisé.\n\nSi vous n'êtes pas à l'origine de ce changement, contactez immédiatement le support.\n\nConnexion : ${this.frontendUrl}/auth/signin\n\n${this.signoff(t)}`,
       ),
       html: this.buildPasswordResetConfirmationTemplate({ ...this.baseParams(t), recipientName: displayName }),
@@ -243,7 +243,7 @@ export class EmailService {
   async sendAccountDeletedEmail(recipientEmail: string, recipientName?: string, language?: string): Promise<void> {
     const fr = language === 'fr';
     const t: T = (en, frText) => (fr ? frText : en);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     const what = t(
       `Your ${this.brandName} account and personal data have been deleted, as you asked.`,
       `Votre compte ${this.brandName} et vos données personnelles ont été supprimés, comme vous l'avez demandé.`,
@@ -273,13 +273,13 @@ export class EmailService {
     verificationToken: string,
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     const verificationUrl = `${this.apiUrl}/api/v1/auth/verify-email?token=${verificationToken}`;
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`Verify your email address — ${this.brandName}`, `Confirmez votre adresse e-mail — ${this.brandName}`),
       text: t(
-        `Hi ${displayName},\n\nVerify your email: ${verificationUrl}\n\nThis link expires in 24 hours.\n\nIf you didn't create an account, ignore this email.\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\nVerify your email: ${verificationUrl}\n\nThis link expires in 24 hours.\n\nIf you didn't create an account, ignore this email.\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\nConfirmez votre adresse e-mail : ${verificationUrl}\n\nCe lien expire dans 24 heures.\n\nSi vous n'avez pas créé de compte, ignorez cet e-mail.\n\n${this.signoff(t)}`,
       ),
       html: this.buildVerificationTemplate({ ...this.baseParams(t), recipientName: displayName, verificationUrl }),
@@ -292,12 +292,12 @@ export class EmailService {
     onboardingUrl: string,
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`Complete Your ${this.brandName} Profile — Let's Get Started!`, `Complétez votre profil ${this.brandName} — c'est parti !`),
       text: t(
-        `Hi ${displayName},\n\nWelcome to ${this.brandName}! Complete your profile here: ${onboardingUrl}\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\nWelcome to ${this.brandName}! Complete your profile here: ${onboardingUrl}\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\nBienvenue sur ${this.brandName} ! Complétez votre profil ici : ${onboardingUrl}\n\n${this.signoff(t)}`,
       ),
       html: this.buildOnboardingWelcomeTemplate({ ...this.baseParams(t), recipientName: displayName, onboardingUrl }),
@@ -310,12 +310,12 @@ export class EmailService {
     userRole: string,
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`Welcome to ${this.brandName} — You're All Set!`, `Bienvenue sur ${this.brandName} — tout est prêt !`),
       text: t(
-        `Hi ${displayName},\n\nYour ${this.brandName} profile is complete. Get started: ${this.frontendUrl}\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\nYour ${this.brandName} profile is complete. Get started: ${this.frontendUrl}\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\nVotre profil ${this.brandName} est complet. Commencez ici : ${this.frontendUrl}\n\n${this.signoff(t)}`,
       ),
       html: this.buildOnboardingCompleteTemplate({ ...this.baseParams(t), recipientName: displayName, userRole }),
@@ -330,7 +330,7 @@ export class EmailService {
     searchId: string,
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     const count = newProperties.length;
     const searchUrl = `${this.frontendUrl}/saved-searches/${searchId}`;
     const manageSearchesUrl = `${this.frontendUrl}/saved-searches`;
@@ -349,7 +349,7 @@ export class EmailService {
         `${count} ${one ? 'nouveau logement correspond' : 'nouveaux logements correspondent'} à votre recherche « ${searchName} »`,
       ),
       text: t(
-        `Hi ${displayName},\n\nWe found ${count} new ${one ? 'property' : 'properties'} matching "${searchName}"!\n\n${propertyList}\n\nView all: ${searchUrl}\nManage searches: ${manageSearchesUrl}\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\nWe found ${count} new ${one ? 'property' : 'properties'} matching "${searchName}"!\n\n${propertyList}\n\nView all: ${searchUrl}\nManage searches: ${manageSearchesUrl}\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\nNous avons trouvé ${count} ${one ? 'nouveau logement' : 'nouveaux logements'} pour « ${searchName} » !\n\n${propertyList}\n\nTout voir : ${searchUrl}\nGérer mes recherches : ${manageSearchesUrl}\n\n${this.signoff(t)}`,
       ),
       html: this.buildSavedSearchNotificationTemplate({
@@ -369,7 +369,7 @@ export class EmailService {
     propertyTitle: string,
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(
@@ -377,7 +377,7 @@ export class EmailService {
         `Votre annonce « ${propertyTitle} » a été retirée — ${this.brandName}`,
       ),
       text: t(
-        `Hi ${displayName},\n\nYour listing "${propertyTitle}" has been removed following a community guidelines review.\n\nTo appeal, contact: ${this.supportEmail}\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\nYour listing "${propertyTitle}" has been removed following a community guidelines review.\n\nTo appeal, contact: ${this.supportEmail}\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\nVotre annonce « ${propertyTitle} » a été retirée après un examen au regard de nos règles communautaires.\n\nPour contester, écrivez à : ${this.supportEmail}\n\n${this.signoff(t)}`,
       ),
       html: this.buildPropertyRemovedTemplate({
@@ -397,7 +397,7 @@ export class EmailService {
     severity: 'warning' | 'final_warning',
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     const isFinal = severity === 'final_warning';
     await this.safeSendMail({
       to: recipientEmail,
@@ -405,7 +405,7 @@ export class EmailService {
         ? t(`Final Warning: Action required on your ${this.brandName} listing`, `Dernier avertissement : action requise sur votre annonce ${this.brandName}`)
         : t(`Warning regarding your ${this.brandName} listing`, `Avertissement concernant votre annonce ${this.brandName}`),
       text: t(
-        `Hi ${displayName},\n\n${isFinal ? 'Final warning' : 'Warning'} regarding "${propertyTitle}".\n\n${warningMessage}\n\nContact support: ${this.supportEmail}\n\n${this.signoff(t)}`,
+        `${this.hi(t, displayName)}\n\n${isFinal ? 'Final warning' : 'Warning'} regarding "${propertyTitle}".\n\n${warningMessage}\n\nContact support: ${this.supportEmail}\n\n${this.signoff(t)}`,
         `${this.hi(t, displayName)}\n\n${isFinal ? 'Dernier avertissement' : 'Avertissement'} concernant « ${propertyTitle} ».\n\n${warningMessage}\n\nContacter le support : ${this.supportEmail}\n\n${this.signoff(t)}`,
       ),
       html: this.buildPropertyWarningTemplate({
@@ -433,7 +433,7 @@ export class EmailService {
     },
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`Booking confirmed — ${params.propertyTitle}`, `Réservation confirmée — ${params.propertyTitle}`),
@@ -459,7 +459,7 @@ export class EmailService {
     },
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`Complete your payment — ${params.propertyTitle}`, `Finalisez votre paiement — ${params.propertyTitle}`),
@@ -485,7 +485,7 @@ export class EmailService {
     },
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
     await this.safeSendMail({
       to: recipientEmail,
       subject: t(`New booking request — ${params.propertyTitle}`, `Nouvelle demande de réservation — ${params.propertyTitle}`),
@@ -510,7 +510,7 @@ export class EmailService {
       earnings: `${site}${loc}/dashboard/earnings`,
       calendar: `${site}${loc}/dashboard/host/calendar`,
     };
-    const first = (recipientName ?? '').trim().split(/\s+/)[0] ?? '';
+    const first = await this.greetName(recipientEmail, recipientName);
     const mail = hostEmail(kind, data, { t, fr, name: first, links });
     await this.safeSendMail({
       to: recipientEmail,
@@ -592,13 +592,35 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
   }
 
   /** The greeting name; without one, "Hi there" / "Bonjour". */
-  private display(name: string | undefined, t: T): string {
-    return name?.trim() || t('there', '');
+  /**
+   * Who we greet: the person's first name ("Bonjour Danwe,"), never their email address.
+   * Names that are really an address, a phone number or a placeholder are skipped; then the
+   * account's own name is tried, and without one the greeting is just "Hi," / "Bonjour,".
+   */
+  private async greetName(recipientEmail: string, given?: string): Promise<string> {
+    const first = (raw: unknown): string => {
+      const s = String(raw ?? '').trim();
+      if (!s || s.includes('@') || /^[+\d\s()-]{6,}$/.test(s) || /^(there|user|guest|undefined|null)$/i.test(s)) return '';
+      const word = s.split(/\s+/)[0];
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    };
+    const direct = first(given);
+    if (direct) return direct;
+    try {
+      const email = String(recipientEmail ?? '').trim().toLowerCase();
+      if (email && this.userModel) {
+        const user: any = await this.userModel.findOne({ email }).select('name').lean().exec();
+        return first(user?.name);
+      }
+    } catch {
+      // no name then: "Bonjour,"
+    }
+    return '';
   }
 
   /** "Hi Ana," / "Bonjour Ana," — and "Bonjour," with no name. */
   private hi(t: T, name: string): string {
-    return t(`Hi ${name},`, name ? `Bonjour ${name},` : 'Bonjour,');
+    return t(name ? `Hi ${name},` : 'Hi,', name ? `Bonjour ${name},` : 'Bonjour,');
   }
 
   // ─── Templates ───────────────────────────────────────────────────────────────
@@ -609,7 +631,7 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
     const n = escHtml(p.recipientName);
     return this.page(t, {
       art: 'house',
-      title: t(`Welcome, ${n}!`, n ? `Bienvenue, ${n} !` : 'Bienvenue !'),
+      title: t(n ? `Welcome, ${n}!` : 'Welcome!', n ? `Bienvenue, ${n} !` : 'Bienvenue !'),
       intro: t(`We're excited to have you on board. Your ${p.brandName} account is ready.`, `Nous sommes ravis de vous compter parmi nous. Votre compte ${p.brandName} est prêt.`),
       checklist: {
         title: t('What you can do now', 'Ce que vous pouvez faire'),
@@ -863,7 +885,7 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
     link?: string,
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
-    const displayName = this.display(recipientName, t);
+    const displayName = await this.greetName(recipientEmail, recipientName);
 
     await this.safeSendMail({
       to: recipientEmail,

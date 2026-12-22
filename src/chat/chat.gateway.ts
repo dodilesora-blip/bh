@@ -576,15 +576,16 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         const name: string = sender?.name ?? (fr ? 'Quelqu’un' : 'Someone');
         const type = String(message?.type ?? 'text');
         const body =
-          type === 'image' ? (fr ? 'vous a envoyé une photo' : 'sent you a photo')
-          : type === 'audio' ? (fr ? 'vous a envoyé un message vocal' : 'sent you a voice message')
-          : type === 'video' ? (fr ? 'vous a envoyé une vidéo' : 'sent you a video')
-          : type === 'document' ? (fr ? 'vous a envoyé un fichier' : 'sent you a file')
+          type === 'image' ? (fr ? 'Photo' : 'Photo')
+          : type === 'audio' ? (fr ? 'Message vocal' : 'Voice message')
+          : type === 'video' ? (fr ? 'Vidéo' : 'Video')
+          : type === 'document' ? (fr ? 'Fichier' : 'File')
           : null;
+        // Like any chat app: the person as the title, their words as the text, stacked per conversation
         this.pushNotificationsService
           .sendToUser(id, {
-            title: fr ? '💬 Nouveau message' : '💬 New message',
-            body: body ? `${name} ${body}` : `${name}: ${String(message?.content ?? '').slice(0, 100)}`,
+            title: name,
+            body: body ?? String(message?.content ?? ''),
             data: { type: 'new_message', conversationId, route: `/messages/${conversationId}` },
           })
           .catch((err: any) => this.logger.warn(`⚠️ Push notification failed for user ${id}: ${err?.message}`));

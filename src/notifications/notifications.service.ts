@@ -6,6 +6,7 @@ import { CreateNotificationDto } from './dto/create-notification.dto';
 import { AdminSendNotificationDto, AdminNotifTarget, AdminNotifChannel } from './dto/admin-send-notification.dto';
 import { QueryNotificationDto } from './dto/query-notification.dto';
 import { NotificationsGateway } from './notifications.gateway';
+import { pushDates } from './push-copy';
 import { PushNotificationsService } from './push-notifications.service';
 import { EmailService } from '../email/email.service';
 import { User, UserDocument, UserRole } from '../users/schemas/user.schema';
@@ -604,10 +605,9 @@ export class NotificationsService {
         await this.create({
           userId: hostId,
           type: NotificationType.BOOKING_REQUEST,
-          title: 'New booking request 📅',
-          message: `${params.guestName} requested to book ${params.propertyTitle} ` +
-            `from ${params.checkIn} to ${params.checkOut}`,
-          fr: { title: 'Nouvelle demande de réservation 📅', message: `${params.guestName} souhaite réserver ${params.propertyTitle} du ${params.checkIn} au ${params.checkOut}` },
+          title: `${params.guestName} wants to book ${params.propertyTitle}`,
+          message: `${pushDates(params.checkIn, params.checkOut, 'en')} · Reply in the app`,
+          fr: { title: `${params.guestName} veut réserver ${params.propertyTitle}`, message: `${pushDates(params.checkIn, params.checkOut, 'fr')} · Répondez dans l’app` },
           link: `/hosting/bookings/${params.bookingId}`,
           metadata: {
             bookingId: params.bookingId,
@@ -630,9 +630,9 @@ export class NotificationsService {
         await this.create({
           userId: params.guestId,
           type: NotificationType.BOOKING_REQUEST,
-          title: 'Booking request sent 📩',
-          message: `Your request for ${params.propertyTitle} (${params.checkIn} → ${params.checkOut}) has been sent to the host.`,
-          fr: { title: 'Demande de réservation envoyée 📩', message: `Votre demande pour ${params.propertyTitle} (${params.checkIn} → ${params.checkOut}) a bien été transmise à l'hôte.` },
+          title: `Request sent for ${params.propertyTitle}`,
+          message: `${pushDates(params.checkIn, params.checkOut, 'en')} · The host will reply soon`,
+          fr: { title: `Demande envoyée pour ${params.propertyTitle}`, message: `${pushDates(params.checkIn, params.checkOut, 'fr')} · L’hôte vous répond bientôt` },
           link: `/bookings/${params.bookingId}`,
           metadata: {
             bookingId: params.bookingId,
@@ -668,10 +668,9 @@ export class NotificationsService {
     await this.create({
       userId: guestId,
       type: NotificationType.BOOKING_CONFIRMED,
-      title: 'Booking confirmed! 🎉',
-      message: `Your stay at ${params.propertyTitle} has been confirmed ` +
-        `(${params.checkIn} → ${params.checkOut})`,
-      fr: { title: 'Réservation confirmée ! 🎉', message: `Votre séjour à ${params.propertyTitle} est confirmé (${params.checkIn} → ${params.checkOut})` },
+      title: `Confirmed: ${params.propertyTitle}`,
+      message: `${pushDates(params.checkIn, params.checkOut, 'en')} · Your host is expecting you`,
+      fr: { title: `C’est confirmé : ${params.propertyTitle}`, message: `${pushDates(params.checkIn, params.checkOut, 'fr')} · Votre hôte vous attend` },
       link: `/bookings/${params.bookingId}`,
       metadata: {
         bookingId: params.bookingId,
@@ -703,10 +702,9 @@ export class NotificationsService {
     await this.create({
       userId: guestId,
       type: NotificationType.BOOKING_REJECTED,
-      title: 'Booking request declined',
-      message: `Unfortunately, ${params.hostName} could not accommodate your request ` +
-        `for ${params.propertyTitle} (${params.checkIn} → ${params.checkOut})`,
-      fr: { title: 'Demande de réservation refusée', message: `Malheureusement, ${params.hostName} ne peut pas accepter votre demande pour ${params.propertyTitle} (${params.checkIn} → ${params.checkOut})` },
+      title: `Request declined: ${params.propertyTitle}`,
+      message: `${params.hostName} can't host you ${pushDates(params.checkIn, params.checkOut, 'en')}. You weren't charged.`,
+      fr: { title: `Demande refusée : ${params.propertyTitle}`, message: `${params.hostName} ne peut pas vous accueillir du ${pushDates(params.checkIn, params.checkOut, 'fr')}. Vous n’avez rien payé.` },
       link: `/bookings/${params.bookingId}`,
       metadata: {
         bookingId: params.bookingId,
@@ -812,17 +810,15 @@ export class NotificationsService {
     // ── Notify the OTHER party (the one who did NOT cancel) ──────────────────
     const otherPartyId = params.cancelledByGuest ? params.hostId : params.guestId;
     const otherPartyMsg = params.cancelledByGuest
-      ? `${params.guestName} cancelled their booking for ${params.propertyTitle} ` +
-      `(${params.checkIn} → ${params.checkOut})`
-      : `${params.hostName} cancelled your booking for ${params.propertyTitle} ` +
-      `(${params.checkIn} → ${params.checkOut})`;
+      ? `${params.guestName} cancelled · ${pushDates(params.checkIn, params.checkOut, 'en')}`
+      : `${params.hostName} cancelled · ${pushDates(params.checkIn, params.checkOut, 'en')}`;
 
     await this.create({
       userId: otherPartyId,
       type: NotificationType.BOOKING_CANCELLED,
-      title: 'Booking cancelled',
+      title: `Cancelled: ${params.propertyTitle}`,
       message: otherPartyMsg,
-      fr: { title: 'Réservation annulée', message: params.cancelledByGuest ? `${params.guestName} a annulé sa réservation pour ${params.propertyTitle} (${params.checkIn} → ${params.checkOut})` : `${params.hostName} a annulé votre réservation pour ${params.propertyTitle} (${params.checkIn} → ${params.checkOut})` },
+      fr: { title: `Annulée : ${params.propertyTitle}`, message: `${params.cancelledByGuest ? params.guestName : params.hostName} a annulé · ${pushDates(params.checkIn, params.checkOut, 'fr')}` },
       link: `/bookings/${params.bookingId}`,
       metadata: {
         bookingId: params.bookingId,
@@ -925,10 +921,9 @@ export class NotificationsService {
     await this.create({
       userId: guestId,
       type: NotificationType.BOOKING_REMINDER,
-      title: 'Check-in tomorrow! 🏠',
-      message: `Your stay at ${params.propertyTitle} begins tomorrow${timeStr}. ` +
-        `Make sure you have the host's contact details ready.`,
-      fr: { title: 'Arrivée demain ! 🏠', message: `Votre séjour à ${params.propertyTitle} commence demain${params.checkInTime ? ` à ${params.checkInTime}` : ''}. Gardez les coordonnées de votre hôte à portée de main.` },
+      title: `Tomorrow: ${params.propertyTitle}`,
+      message: `Check-in${timeStr || ' tomorrow'}. Your host's details are in the app.`,
+      fr: { title: `Demain : ${params.propertyTitle}`, message: `Arrivée${params.checkInTime ? ` à partir de ${params.checkInTime}` : ' demain'}. Les coordonnées de l’hôte sont dans l’app.` },
       link: `/bookings/${params.bookingId}`,
       metadata: {
         bookingId: params.bookingId,
@@ -1126,9 +1121,8 @@ export class NotificationsService {
     await this.create({
       userId: hostId,
       type: NotificationType.PAYMENT_RECEIVED,
-      title: 'Payment received',
-      message: `Payment of ${params.amount} ${params.currency} received for ` +
-        `${params.guestName}'s booking at ${params.propertyTitle}.${when}`,
+      title: `${Number(params.amount).toLocaleString('en-US')} ${params.currency} received`,
+      message: `${params.guestName} · ${params.propertyTitle}.${when}`,
       link: `/hosting/bookings/${params.bookingId}`,
       metadata: {
         bookingId: params.bookingId,
@@ -1138,9 +1132,8 @@ export class NotificationsService {
         currency: params.currency,
       },
     }, {
-      title: 'Paiement reçu',
-      message: `Paiement de ${params.amount} ${params.currency} reçu pour la réservation de ` +
-        `${params.guestName} à ${params.propertyTitle}.${quand}`,
+      title: `${Number(params.amount).toLocaleString('fr-FR')} ${params.currency} reçus`,
+      message: `${params.guestName} · ${params.propertyTitle}.${quand}`,
     });
     void this.emailHost('booked', params.bookingId, { availableOn: params.availableOn, earnings: params.amount });
   }
@@ -1166,10 +1159,9 @@ export class NotificationsService {
     await this.create({
       userId: guestId,
       type: NotificationType.REFUND_PROCESSED,
-      title: 'Refund processed',
-      message: `A refund of ${params.amount} ${params.currency} has been issued ` +
-        `for your ${params.forStay ? 'stay' : 'cancelled booking'} at ${params.propertyTitle}.`,
-      fr: { title: 'Remboursement effectué', message: `Un remboursement de ${params.amount} ${params.currency} a été effectué pour votre ${params.forStay ? 'séjour' : 'réservation annulée'} à ${params.propertyTitle}.` },
+      title: `Refund of ${Number(params.amount).toLocaleString('en-US')} ${params.currency}`,
+      message: `For your ${params.forStay ? 'stay' : 'cancelled booking'} at ${params.propertyTitle}. It can take a few days to show.`,
+      fr: { title: `Remboursement de ${Number(params.amount).toLocaleString('fr-FR')} ${params.currency}`, message: `Pour votre ${params.forStay ? 'séjour' : 'réservation annulée'} à ${params.propertyTitle}. Il peut mettre quelques jours à apparaître.` },
       link: `/bookings/${params.bookingId}`,
       metadata: {
         bookingId: params.bookingId,
@@ -1254,9 +1246,8 @@ export class NotificationsService {
         if (!email) continue;
 
         try {
-          const displayName = user.firstName
-            ? `${user.firstName}${user.lastName ? ' ' + user.lastName : ''}`
-            : email;
+          // The account's name; the email service greets by first name, never by the address
+          const displayName = user.name ?? '';
 
           await this.emailService.sendAdminNotificationEmail(
             email,
@@ -1293,8 +1284,8 @@ export class NotificationsService {
    */
   private async resolveTargetUsers(
     dto: AdminSendNotificationDto,
-  ): Promise<Array<{ _id: Types.ObjectId; email?: string; firstName?: string; lastName?: string }>> {
-    const projection = { _id: 1, email: 1, firstName: 1, lastName: 1 };
+  ): Promise<Array<{ _id: Types.ObjectId; email?: string; name?: string }>> {
+    const projection = { _id: 1, email: 1, name: 1 };
 
     switch (dto.target) {
       case AdminNotifTarget.ALL:

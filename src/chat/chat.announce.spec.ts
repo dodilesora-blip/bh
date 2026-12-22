@@ -33,13 +33,13 @@ describe('announcing a message', () => {
     const { gw, sent, pushes } = build({ looking: [ME], connected: [ME, OTHER] });
     await gw.announce('c1', { content: 'Hi', type: 'text' }, ME);
     expect(sent).toContainEqual({ to: 'socket-other', event: 'inbox:message' });
-    expect(pushes).toEqual([expect.objectContaining({ id: OTHER, body: 'Awa: Hi', data: expect.objectContaining({ route: '/messages/c1' }) })]);
+    expect(pushes).toEqual([expect.objectContaining({ id: OTHER, title: 'Awa', body: 'Hi', data: expect.objectContaining({ route: '/messages/c1' }) })]);
   });
 
   it('someone away gets a push, in their language, for a photo too', async () => {
     const { gw, pushes } = build({ appLanguage: 'fr' });
     await gw.announce('c1', { type: 'image' }, ME);
-    expect(pushes[0]).toMatchObject({ id: OTHER, title: '💬 Nouveau message', body: 'Awa vous a envoyé une photo' });
+    expect(pushes[0]).toMatchObject({ id: OTHER, title: 'Awa', body: 'Photo' });
   });
 
   it('no push when the caller already tells them', async () => {

@@ -50,13 +50,13 @@ describe('notifications in the app language', () => {
   it('a booking confirmation reaches a French guest in French', async () => {
     const { service, saved } = build('fr');
     await service.notifyBookingConfirmed(USER, { bookingId: 'b', propertyId: 'p', propertyTitle: 'Villa', hostName: 'Jo', checkIn: '2026-12-01', checkOut: '2026-12-03' });
-    expect(saved[0].title).toBe('Réservation confirmée ! 🎉');
-    expect(saved[0].message).toContain('Votre séjour à Villa est confirmé');
+    expect(saved[0].title).toBe('C’est confirmé : Villa');
+    expect(saved[0].message).toContain('1 → 3 déc.');
   });
 
   it('the guest request notice now has English for English apps', async () => {
     const { service, saved } = build('en');
     await service.notifyBookingRequest('', { guestId: USER, bookingId: 'b', propertyId: 'p', propertyTitle: 'Villa', guestName: 'Ana', checkIn: '2026-12-01', checkOut: '2026-12-03' });
-    expect(saved[0].title).toBe('Booking request sent 📩');
+    expect(saved[0].title).toBe('Request sent for Villa');
   });
 });

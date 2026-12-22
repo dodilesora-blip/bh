@@ -1,10 +1,11 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type { Expo as ExpoType, ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { DevicesService } from '../devices/devices.service';
 import { pushImageUrl } from './push-image';
+import { channelFor, cleanTitle, shortBody, threadFor } from './push-copy';
 
 // Forces a genuine runtime dynamic import, bypassing TypeScript's
 // CommonJS transpilation of `import()` into `require()`.
@@ -38,6 +39,33 @@ export class PushNotificationsService implements OnModuleInit {
     this.logger.log(`Expo Push SDK initialised (accessToken: ${accessToken ? 'YES' : 'MISSING'})`);
   }
 
+  /**
+   * Unread notifications + unread chat messages, for the number on the app icon. Reads the
+   * collections through the shared connection (no module import, so no cycle). Undefined if
+   * it can't tell: the push then leaves the badge as it is.
+   */
+  private async unreadTotal(userId: string): Promise<number | undefined> {
+    try {
+      if (!Types.ObjectId.isValid(userId)) return undefined;
+      const id = new Types.ObjectId(userId);
+      const models = this.userModel.db.models;
+      const notifs = models.Notification ? await models.Notification.countDocuments({ userId: id, read: false }) : 0;
+      let chat = 0;
+      if (models.Conversation) {
+        const [row] = await models.Conversation.aggregate([
+          { $match: { 'participants.userId': id } },
+          { $unwind: '$participants' },
+          { $match: { 'participants.userId': id } },
+          { $group: { _id: null, n: { $sum: { $ifNull: ['$participants.unreadCount', 0] } } } },
+        ]);
+        chat = Number(row?.n) || 0;
+      }
+      return notifs + chat;
+    } catch {
+      return undefined;
+    }
+  }
+
  async sendToUser(
   userId: string,
   payload: {
@@ -46,6 +74,8 @@ export class PushNotificationsService implements OnModuleInit {
     data?: Record<string, any>;
     /** Big photo under the text (e.g. the listing's main photo) */
     image?: string;
+    /** Number on the app icon: everything still unread (notifications + messages) */
+    badge?: number;
   },
 ): Promise<void> {
   try {
@@ -83,7 +113,13 @@ export class PushNotificationsService implements OnModuleInit {
       // richContent or data.image. Without the extension the push still
       // arrives, just without the photo.
       const image = pushImageUrl(payload.image);
-      const data = { ...(payload.data ?? {}), ...(image ? { image } : {}) };
+      // Stacks with its conversation / booking: the iPhone extension reads data.threadId
+      const threadId = threadFor(payload.data);
+      const data = { ...(payload.data ?? {}), ...(image ? { image } : {}), ...(threadId ? { threadId } : {}) };
+      const channelId = channelFor(payload.data?.type);
+      const badge = payload.badge ?? (await this.unreadTotal(userStr));
+      const title = cleanTitle(payload.title);
+      const bodyText = shortBody(payload.body);
 
       const messages: ExpoPushMessage[] = [];
       for (const { token } of user.pushTokens) {
@@ -94,11 +130,13 @@ export class PushNotificationsService implements OnModuleInit {
         const message: ExpoPushMessage = {
           to: token,
           sound: 'default',
-          title: payload.title,
-          body: payload.body,
+          title,
+          body: bodyText,
           data,
-          channelId: 'default',
-          priority: 'high',
+          // Older app versions don't have these channels yet: Android then uses the default one
+          channelId,
+          priority: channelId === 'updates' ? 'normal' : 'high',
+          ...(typeof badge === 'number' ? { badge: Math.max(0, Math.floor(badge)) } : {}),
         };
         if (image) {
           // richContent / mutableContent need expo-server-sdk 3.15+; the cast

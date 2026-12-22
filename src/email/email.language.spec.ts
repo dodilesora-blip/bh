@@ -73,4 +73,20 @@ describe('emails in the recipient app language', () => {
     expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;img src=x');
   });
+
+  it('greets by first name, never by the email address', async () => {
+    const { service, sent, userModel } = build('fr');
+    // the name passed is the address: the account's own name is used instead
+    userModel.findOne.mockImplementation(() => ({ select: () => ({ lean: () => ({ exec: () => Promise.resolve({ appLanguage: 'fr', name: 'danwe kamga' }) }) }) }));
+    await service.sendAdminNotificationEmail('danwe@mail.com', 'danwe@mail.com', 'Info', 'Bonjour');
+    expect(sent[0].html).toContain('Bonjour Danwe,');
+    expect(sent[0].html).not.toContain('Bonjour danwe@mail.com');
+  });
+
+  it('with no real name, says just Hi', async () => {
+    const { service, sent } = build('en');
+    await service.sendWelcomeEmail('x@y.co', 'x@y.co');
+    expect(sent[0].text.startsWith('Hi,')).toBe(true);
+    expect(sent[0].html).not.toContain('x@y.co,');
+  });
 });
