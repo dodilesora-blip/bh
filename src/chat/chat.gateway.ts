@@ -330,7 +330,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
           _id: userId,
           name: initiatorUser.name,
           profilePicture: initiatorUser.profilePicture,
-          email: initiatorUser.email,
         },
       };
 
@@ -372,7 +371,6 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
           _id: userId,
           name: answererUser.name,
           profilePicture: answererUser.profilePicture,
-          email: answererUser.email,
         } : null,
       };
 

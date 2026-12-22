@@ -111,7 +111,7 @@ export class ChatService implements OnModuleInit {
         const me = new Types.ObjectId(userId);
         const them = new Types.ObjectId(supportId);
         const populate = (q: any) => q
-            .populate('participants.userId', 'name profilePicture email phoneNumber')
+            .populate('participants.userId', 'name profilePicture')
             .populate('propertyId', 'title images price address city');
 
         const existing = await populate(this.conversationModel.findOne({ 'participants.userId': { $all: [me, them] }, isSupport: true })).exec();
@@ -306,7 +306,7 @@ export class ChatService implements OnModuleInit {
                     propertyId: new Types.ObjectId(propertyId),
                     isSupport: { $ne: true },
                 })
-                .populate('participants.userId', 'name profilePicture email phoneNumber')
+                .populate('participants.userId', 'name profilePicture')
                 .populate('propertyId', 'title images price address city')
                 .exec();
 
@@ -320,7 +320,7 @@ export class ChatService implements OnModuleInit {
                 'participants.userId': { $all: [u1, u2] },
                 isSupport: { $ne: true },
             })
-            .populate('participants.userId', 'name profilePicture email phoneNumber')
+            .populate('participants.userId', 'name profilePicture')
             .populate('propertyId', 'title images price address city')
             .exec();
     }
@@ -375,7 +375,7 @@ export class ChatService implements OnModuleInit {
             const [conversations, total] = await Promise.all([
                 this.conversationModel
                     .find(matchQuery)
-                    .populate('participants.userId', 'name profilePicture email phoneNumber')
+                    .populate('participants.userId', 'name profilePicture')
                     .populate('propertyId', 'title images price address city')
                     .sort({ 'lastMessage.createdAt': -1 })
                     .skip(skip)
@@ -447,7 +447,7 @@ export class ChatService implements OnModuleInit {
         }
         const conversation = await this.conversationModel
             .findById(conversationId)
-            .populate('participants.userId', 'name profilePicture email phoneNumber')
+            .populate('participants.userId', 'name profilePicture')
             .populate('propertyId', 'title images price address city')
             .exec();
 
@@ -859,7 +859,7 @@ export class ChatService implements OnModuleInit {
 
         const updatedConversation = await this.conversationModel
             .findById(conversationId)
-            .populate('participants.userId', 'name profilePicture email phoneNumber')
+            .populate('participants.userId', 'name profilePicture')
             .populate('propertyId', 'title images price address city')
             .exec();
 

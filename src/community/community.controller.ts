@@ -30,6 +30,12 @@ import { RolesGuard, Roles, Public } from '../auth/guards/roles.guard';
 import { UserRole } from '../users/schemas/user.schema';
 import { Area } from '../auth/team-areas';
 
+
+/** Page size from the query: 20 by default, never more than 50 (public lists) */
+const pageSize = (v?: string) => Math.min(Math.max(parseInt(String(v ?? ''), 10) || 20, 1), 50);
+/** Page number from the query, 1 or more */
+const pageNumber = (v?: string) => Math.max(parseInt(String(v ?? ''), 10) || 1, 1);
+
 @ApiTags('Community')
 @Controller('community')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -62,8 +68,8 @@ export class CommunityController {
       search:    query.search,
     };
     const options = {
-      page:      query.page  ? parseInt(query.page)   : 1,
-      limit:     query.limit ? parseInt(query.limit)  : 20,
+      page:      pageNumber(query.page),
+      limit:     pageSize(query.limit),
       sortBy:    query.sortBy    ?? 'default',
       sortOrder: (query.sortOrder ?? 'desc') as 'asc' | 'desc',
     };
@@ -156,8 +162,8 @@ export class CommunityController {
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getReplies(@Param('id') id: string, @Query() query: any) {
     return this.communityService.getPostReplies(id, {
-      page:  query.page  ? parseInt(query.page)  : 1,
-      limit: query.limit ? parseInt(query.limit) : 20,
+      page:  pageNumber(query.page),
+      limit: pageSize(query.limit),
     });
   }
 
@@ -245,8 +251,8 @@ export class CommunityController {
   @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'] })
   async getAuthorPosts(@Param('userId') userId: string, @Query() query: any) {
     return this.communityService.getPostsByAuthor(userId, {
-      page:      query.page  ? parseInt(query.page)  : 1,
-      limit:     query.limit ? parseInt(query.limit) : 20,
+      page:      pageNumber(query.page),
+      limit:     pageSize(query.limit),
       sortOrder: (query.sortOrder ?? 'desc') as 'asc' | 'desc',
     });
   }

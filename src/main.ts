@@ -64,8 +64,10 @@ const MULTIPART_OPTIONS = {
     fieldNameSize: 100,
     fieldSize: 1024 * 1024 * 10,
     fields: 20,
-    fileSize: 1024 * 1024 * 100,
-    files: 50,
+    // Defaults for a route that sets no limits of its own (each upload route sets its
+    // own: 15 MB photos, 100 MB listing videos)
+    fileSize: 1024 * 1024 * 15,
+    files: 20,
     headerPairs: 2000,
   },
 };
