@@ -742,6 +742,10 @@ export class User {
   @Prop({ type: Date })
   lastListingNudgeAt?: Date;
 
+  /** Last "come back" push, sent after 3 days without opening the app (one per absence) */
+  @Prop({ type: Date })
+  lastComebackPushAt?: Date;
+
   @Prop({
   type: [
     {

@@ -8,6 +8,7 @@ import { NotificationsService } from './notifications.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { PushNotificationsService } from './push-notifications.service';
 import { ListingNudgeScheduler } from './listing-nudge.scheduler';
+import { ComebackScheduler } from './comeback.scheduler';
 import { Notification, NotificationSchema } from './schemas/notification.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { Property, PropertySchema } from '../properties/schemas/property.schema';
@@ -58,6 +59,7 @@ import { EmailModule } from '../email/email.module';
     NotificationsGateway,
     PushNotificationsService,
     ListingNudgeScheduler,
+    ComebackScheduler,
   ],
   exports: [
     NotificationsService,
