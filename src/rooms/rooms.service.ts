@@ -236,12 +236,13 @@ export class RoomsService {
             })
         );
 
-        // Append new uploads
-        // @ts-ignore schema defines images as array of objects
-        room.images = [...(room.images || []), ...uploads];
-        await room.save();
+        // Added in the database itself: saving the list read before the upload could undo a deletion
+        const updated = await this.roomModel
+            .findByIdAndUpdate(room._id, { $push: { images: { $each: uploads } } } as any, { new: true })
+            .exec();
+        if (!updated) throw new NotFoundException('Room not found');
         this.logger.log(`Uploaded ${uploads.length} images to room ${roomId}`);
-        return room;
+        return updated;
     }
 
     async deleteImage(roomId: string, imagePublicId: string, user: User): Promise<Room> {
@@ -251,23 +252,23 @@ export class RoomsService {
 
         this.assertCanManage(property, user);
 
-        // Delete from Cloudinary
-        try {
-            await deleteFromCloudinary(imagePublicId);
-        } catch (error) {
-            this.logger.warn(`Failed to delete image ${imagePublicId} from Cloudinary:`, error);
-        }
+        // Only a photo of THIS room, taken off in the database itself, and only then the file.
+        // Before, the file went first, so any host could delete anyone's photo by its id;
+        // and deleting several at once put some of them back on the list.
+        const updated = await this.roomModel
+            .findOneAndUpdate(
+                { _id: room._id, 'images.publicId': imagePublicId },
+                { $pull: { images: { publicId: imagePublicId } } } as any,
+                { new: true },
+            )
+            .exec();
+        if (!updated) throw new NotFoundException('Image not found on this room');
 
-        const initialLength = room.images?.length || 0;
-        room.images = (room.images || []).filter(img => img.publicId !== imagePublicId);
-
-        if (room.images.length === initialLength) {
-            throw new NotFoundException('Image not found on this room');
-        }
-
-        await room.save();
+        await deleteFromCloudinary(imagePublicId).catch((error: any) =>
+            this.logger.warn(`Image ${imagePublicId} left the room but not Cloudinary: ${error?.message}`),
+        );
         this.logger.log(`Deleted image ${imagePublicId} from room ${roomId}`);
-        return room;
+        return updated;
     }
 
     // ════════════════════════════════════════════════════════════════════════════

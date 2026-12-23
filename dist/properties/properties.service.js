@@ -694,9 +694,10 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             });
             return { url: result.secure_url, publicId: result.public_id };
         }));
-        property.images = [...(property.images || []), ...uploads];
-        await property.save();
-        return property;
+        const updated = await this.propertyModel.findByIdAndUpdate(property._id, { $push: { images: { $each: uploads } } }, { new: true });
+        if (!updated)
+            throw new common_1.NotFoundException('Property not found');
+        return updated;
     }
     async deleteImage(propertyId, imagePublicId, user) {
         const property = await this.propertyModel.findById(propertyId);
@@ -704,14 +705,11 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             throw new common_1.NotFoundException('Property not found');
         this.assertCanManage(property, user);
         const wanted = decodeURIComponent(String(imagePublicId ?? ''));
-        const images = (property.images || []);
-        if (!images.some((img) => img.publicId === wanted)) {
+        const updated = await this.propertyModel.findOneAndUpdate({ _id: property._id, 'images.publicId': wanted }, { $pull: { images: { publicId: wanted } } }, { new: true });
+        if (!updated)
             throw new common_1.NotFoundException('Photo not found on this listing');
-        }
-        await (0, cloudinary_1.deleteFromCloudinary)(wanted, 'image');
-        property.images = images.filter((img) => img.publicId !== wanted);
-        await property.save();
-        return property;
+        await (0, cloudinary_1.deleteFromCloudinary)(wanted, 'image').catch((e) => this.logger.warn(`Photo ${wanted} left the listing but not Cloudinary: ${e?.message}`));
+        return updated;
     }
     async uploadVideos(propertyId, files, user) {
         const property = await this.propertyModel.findById(propertyId);
@@ -728,9 +726,10 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             });
             return { url: result.secure_url, publicId: result.public_id };
         }));
-        property.videos = [...((property.videos) || []), ...uploads];
-        await property.save();
-        return property;
+        const updated = await this.propertyModel.findByIdAndUpdate(property._id, { $push: { videos: { $each: uploads } } }, { new: true });
+        if (!updated)
+            throw new common_1.NotFoundException('Property not found');
+        return updated;
     }
     async deleteVideo(propertyId, videoPublicId, user) {
         const property = await this.propertyModel.findById(propertyId);
@@ -738,14 +737,11 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             throw new common_1.NotFoundException('Property not found');
         this.assertCanManage(property, user);
         const wanted = decodeURIComponent(String(videoPublicId ?? ''));
-        const videos = (property.videos || []);
-        if (!videos.some((v) => v.publicId === wanted)) {
+        const updated = await this.propertyModel.findOneAndUpdate({ _id: property._id, 'videos.publicId': wanted }, { $pull: { videos: { publicId: wanted } } }, { new: true });
+        if (!updated)
             throw new common_1.NotFoundException('Video not found on this listing');
-        }
-        await (0, cloudinary_1.deleteFromCloudinary)(wanted, 'video');
-        property.videos = videos.filter((vid) => vid.publicId !== wanted);
-        await property.save();
-        return property;
+        await (0, cloudinary_1.deleteFromCloudinary)(wanted, 'video').catch((e) => this.logger.warn(`Video ${wanted} left the listing but not Cloudinary: ${e?.message}`));
+        return updated;
     }
     async getMostViewed(limit = 10, kind = {}) {
         const byKind = listingKindQuery(kind);

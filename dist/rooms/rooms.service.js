@@ -169,10 +169,13 @@ let RoomsService = RoomsService_1 = class RoomsService {
             });
             return { url: result.secure_url, publicId: result.public_id };
         }));
-        room.images = [...(room.images || []), ...uploads];
-        await room.save();
+        const updated = await this.roomModel
+            .findByIdAndUpdate(room._id, { $push: { images: { $each: uploads } } }, { new: true })
+            .exec();
+        if (!updated)
+            throw new common_1.NotFoundException('Room not found');
         this.logger.log(`Uploaded ${uploads.length} images to room ${roomId}`);
-        return room;
+        return updated;
     }
     async deleteImage(roomId, imagePublicId, user) {
         const room = await this.findRoomOrThrow(roomId);
@@ -180,20 +183,14 @@ let RoomsService = RoomsService_1 = class RoomsService {
         if (!property)
             throw new common_1.NotFoundException('Parent property not found');
         this.assertCanManage(property, user);
-        try {
-            await (0, cloudinary_1.deleteFromCloudinary)(imagePublicId);
-        }
-        catch (error) {
-            this.logger.warn(`Failed to delete image ${imagePublicId} from Cloudinary:`, error);
-        }
-        const initialLength = room.images?.length || 0;
-        room.images = (room.images || []).filter(img => img.publicId !== imagePublicId);
-        if (room.images.length === initialLength) {
+        const updated = await this.roomModel
+            .findOneAndUpdate({ _id: room._id, 'images.publicId': imagePublicId }, { $pull: { images: { publicId: imagePublicId } } }, { new: true })
+            .exec();
+        if (!updated)
             throw new common_1.NotFoundException('Image not found on this room');
-        }
-        await room.save();
+        await (0, cloudinary_1.deleteFromCloudinary)(imagePublicId).catch((error) => this.logger.warn(`Image ${imagePublicId} left the room but not Cloudinary: ${error?.message}`));
         this.logger.log(`Deleted image ${imagePublicId} from room ${roomId}`);
-        return room;
+        return updated;
     }
     async blockRoomDates(roomId, dto, user) {
         const room = await this.findRoomOrThrow(roomId);

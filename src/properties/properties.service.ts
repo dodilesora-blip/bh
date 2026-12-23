@@ -1002,9 +1002,14 @@ export class PropertiesService implements OnModuleInit {
     }),
   );
 
-  (property.images as any) = [...((property.images as any) || []), ...uploads];
-  await property.save();
-  return property;
+  // Added in the database itself: saving the list read before the upload could undo a deletion
+  const updated = await this.propertyModel.findByIdAndUpdate(
+    property._id,
+    { $push: { images: { $each: uploads } } } as any,
+    { new: true },
+  );
+  if (!updated) throw new NotFoundException('Property not found');
+  return updated;
 }
 
   async deleteImage(propertyId: string, imagePublicId: string, user: User): Promise<Property> {
@@ -1015,14 +1020,18 @@ export class PropertiesService implements OnModuleInit {
     // The id arrives URL-encoded (Cloudinary ids contain "/"). Only photos of THIS listing
     // can be deleted — before, any Cloudinary id was accepted, including other hosts' photos.
     const wanted = decodeURIComponent(String(imagePublicId ?? ''));
-    const images = ((property.images as any) || []) as any[];
-    if (!images.some((img) => img.publicId === wanted)) {
-      throw new NotFoundException('Photo not found on this listing');
-    }
-    await deleteFromCloudinary(wanted, 'image');
-    (property.images as any) = images.filter((img: any) => img.publicId !== wanted);
-    await property.save();
-    return property;
+    // Take only this one off the list, in the database itself, and only then delete the file.
+    // The app deletes several at once: saving a whole list read earlier put the others back.
+    const updated = await this.propertyModel.findOneAndUpdate(
+      { _id: property._id, 'images.publicId': wanted },
+      { $pull: { images: { publicId: wanted } } } as any,
+      { new: true },
+    );
+    if (!updated) throw new NotFoundException('Photo not found on this listing');
+    await deleteFromCloudinary(wanted, 'image').catch((e: any) =>
+      this.logger.warn(`Photo ${wanted} left the listing but not Cloudinary: ${e?.message}`),
+    );
+    return updated;
   }
 
   async uploadVideos(
@@ -1047,9 +1056,13 @@ export class PropertiesService implements OnModuleInit {
       }),
     );
 
-    (property as any).videos = [...(((property as any).videos) || []), ...uploads];
-    await property.save();
-    return property;
+    const updated = await this.propertyModel.findByIdAndUpdate(
+      property._id,
+      { $push: { videos: { $each: uploads } } } as any,
+      { new: true },
+    );
+    if (!updated) throw new NotFoundException('Property not found');
+    return updated;
   }
 
   async deleteVideo(propertyId: string, videoPublicId: string, user: User): Promise<Property> {
@@ -1058,14 +1071,18 @@ export class PropertiesService implements OnModuleInit {
     this.assertCanManage(property, user);
 
     const wanted = decodeURIComponent(String(videoPublicId ?? ''));
-    const videos = (((property as any).videos as any[]) || []);
-    if (!videos.some((v) => v.publicId === wanted)) {
-      throw new NotFoundException('Video not found on this listing');
-    }
-    await deleteFromCloudinary(wanted, 'video');
-    (property as any).videos = videos.filter((vid: any) => vid.publicId !== wanted);
-    await property.save();
-    return property;
+    // Take only this one off the list, in the database itself, and only then delete the file.
+    // The app deletes several at once: saving a whole list read earlier put the others back.
+    const updated = await this.propertyModel.findOneAndUpdate(
+      { _id: property._id, 'videos.publicId': wanted },
+      { $pull: { videos: { publicId: wanted } } } as any,
+      { new: true },
+    );
+    if (!updated) throw new NotFoundException('Video not found on this listing');
+    await deleteFromCloudinary(wanted, 'video').catch((e: any) =>
+      this.logger.warn(`Video ${wanted} left the listing but not Cloudinary: ${e?.message}`),
+    );
+    return updated;
   }
 
   // ════════════════════════════════════════════════════════════════════════════
