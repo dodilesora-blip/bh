@@ -189,6 +189,7 @@ class CreatePostDto {
     category;
     tags;
     postType;
+    lang;
     coverImage;
     seo;
     relatedListings;
@@ -238,6 +239,11 @@ __decorate([
     (0, class_validator_1.IsEnum)(post_schema_1.PostType),
     __metadata("design:type", String)
 ], CreatePostDto.prototype, "postType", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(['en', 'fr']),
+    __metadata("design:type", String)
+], CreatePostDto.prototype, "lang", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.ValidateNested)(),

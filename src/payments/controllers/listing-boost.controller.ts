@@ -12,7 +12,7 @@ import {
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { ListingBoostService } from '../services/listing-boost.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt.auth.guard';
-import { Roles } from '../../auth/guards/roles.guard';
+import { Roles, RolesGuard } from '../../auth/guards/roles.guard';
 import { UserRole } from '../../users/schemas/user.schema';
 import { CreateListingBoostDto } from '../dto/payment.dto';
 import { BoostType, BoostStatus } from '../schemas/listing-boost.schema';
@@ -60,7 +60,8 @@ export class ListingBoostController {
   }
 
   @Post('activate/:transactionId')
-  @UseGuards(JwtAuthGuard)
+  // Without RolesGuard the role below was ignored and anyone signed in could call this
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Activate boost after payment (admin)' })
   @ApiResponse({ status: 200, description: 'Boost activated' })
@@ -77,11 +78,14 @@ export class ListingBoostController {
     return this.listingBoostService.getUserBoosts(req.user.id, status);
   }
 
+  // Prices and payment ids: only the person who paid (or an admin) sees them
   @Get('property/:propertyId')
-  @ApiOperation({ summary: 'Get boost history for a property' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Get your boost history for a property' })
   @ApiResponse({ status: 200, description: 'Property boosts returned' })
-  async getPropertyBoosts(@Param('propertyId') propertyId: string) {
-    return this.listingBoostService.getPropertyBoosts(propertyId);
+  async getPropertyBoosts(@Param('propertyId') propertyId: string, @Req() req: any) {
+    return this.listingBoostService.getPropertyBoosts(propertyId, req.user);
   }
 
   @Get('active')

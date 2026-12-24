@@ -132,7 +132,7 @@ export declare class UsersController {
     getAgentReviews(id: string, page?: number, limit?: number): Promise<any>;
     getLandlords(page?: number, limit?: number): Promise<any>;
     getLandlordById(id: string): Promise<any>;
-    getLandlordStats(id: string): Promise<any>;
+    getLandlordStats(id: string, req: any): Promise<any>;
     getLandlordProperties(id: string, status?: string, page?: number, limit?: number): Promise<any>;
     getPendingHostVerifications(page?: number, limit?: number): Promise<any>;
     getHosts(page?: number, limit?: number): Promise<any>;

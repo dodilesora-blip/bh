@@ -29,12 +29,12 @@ function makeCycle(over: Partial<{ status: SplitPaymentStatus; aStatus: TenantSh
   return cycle;
 }
 
-function build(cycle: any, requesterRole = 'landlord') {
+function build(cycle: any, requesterRole = 'landlord', lease: any = null) {
   const query = (value: any) => ({ populate: () => ({ exec: () => Promise.resolve(value) }), exec: () => Promise.resolve(value) });
   const model: any = { findById: jest.fn(() => query(cycle)) };
   const users: any = { findById: jest.fn(() => ({ select: () => ({ exec: () => Promise.resolve({ role: requesterRole }) }) })) };
   const notifications: any = { create: jest.fn().mockResolvedValue(undefined) };
-  const service = new SplitPaymentsService(model, users, notifications, {} as any);
+  const service = new SplitPaymentsService(model, users, notifications, { findById: () => ({ lean: () => ({ exec: () => Promise.resolve(lease) }) }) } as any);
   return { service, notifications };
 }
 
@@ -104,6 +104,33 @@ describe('Rent paid by the tenant through checkout', () => {
   });
 });
 
+describe('Rent asked by the landlord', () => {
+  const ID = '64b000000000000000000001';
+
+  it('only the landlord of the cycle, or an admin, can ask, and only one of its tenants', async () => {
+    const { service } = build(makeCycle());
+    await expect(service.assertCanRequest(ID, TENANT_A, LANDLORD, false)).resolves.toBeUndefined();
+    await expect(service.assertCanRequest(ID, TENANT_A, STRANGER, true)).resolves.toBeUndefined();
+    await expect(service.assertCanRequest(ID, TENANT_A, STRANGER, false)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.assertCanRequest(ID, STRANGER, LANDLORD, false)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('is flagged, not added on top, when cash was recorded while the request was waiting', async () => {
+    const cycle = makeCycle({ aPaid: 30_000 });
+    const { service } = build(cycle);
+    expect(await service.markSharePaidFromCheckout(ID, TENANT_A, { amount: 100_000, checkoutPaymentId: 'p' })).toBe('not_possible');
+    expect(cycle.tenantShares[0].amountPaid).toBe(30_000);
+    expect(cycle.save).not.toHaveBeenCalled();
+  });
+
+  it('settles a partly paid share when the rest is paid', async () => {
+    const cycle = makeCycle({ aPaid: 30_000 });
+    const { service } = build(cycle);
+    expect(await service.markSharePaidFromCheckout(ID, TENANT_A, { amount: 70_000, checkoutPaymentId: 'p' })).toBe('activated');
+    expect(cycle.tenantShares[0]).toMatchObject({ amountPaid: 100_000, status: TenantShareStatus.PAID });
+  });
+});
+
 describe('Recording a rent payment by hand', () => {
   it('is refused for a landlord account that does not own the cycle', async () => {
     const { service } = build(makeCycle(), 'landlord');
@@ -117,5 +144,40 @@ describe('Recording a rent payment by hand', () => {
     const { service } = build(cycle, 'landlord');
     await service.recordPayment(String(cycle._id), { tenantUserId: TENANT_A, amountPaid: 100_000 } as any, LANDLORD);
     expect(cycle.tenantShares[0].status).toBe(TenantShareStatus.PAID);
+  });
+});
+
+describe('Rent recorded and added by hand', () => {
+  it('adds the rest of a partly paid share to what was paid before', async () => {
+    const cycle = makeCycle({ aPaid: 30_000 });
+    const { service } = build(cycle);
+    await service.recordPayment(String(cycle._id), { tenantUserId: TENANT_A, amountPaid: 70_000 } as any, LANDLORD);
+    expect(cycle.tenantShares[0]).toMatchObject({ amountPaid: 100_000, status: TenantShareStatus.PAID });
+    expect(cycle.totalCollected).toBe(100_000);
+  });
+
+  it('refuses a payment recorded by someone else, agents included', async () => {
+    const cycle = makeCycle();
+    const { service } = build(cycle, 'agent');
+    await expect(service.recordPayment(String(cycle._id), { tenantUserId: TENANT_A, amountPaid: 1000 } as any, STRANGER)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  const lease = (over: any = {}) => ({
+    landlordUserId: LANDLORD, propertyId: 'home1', status: 'active', monthlyRent: 200_000, leaseStart: '2026-01-01', leaseEnd: '2026-12-31',
+    tenants: [{ tenantUserId: TENANT_A, tenantName: 'Awa', rentShare: 200_000 }], ...over,
+  });
+  const month: any = { leaseId: '64b000000000000000000001', propertyId: 'other', cycleLabel: 'February 2026', cycleStart: '2026-02-01', cycleEnd: '2026-02-28', totalRent: 5, tenantShares: [{ tenantUserId: STRANGER, tenantName: 'X', amountDue: 5, dueDate: '2026-02-05' }] };
+
+  it('takes the home, the tenants and the amounts from the lease', async () => {
+    const { service } = build(null, 'landlord', lease());
+    const create = jest.spyOn(service, 'createCycle').mockResolvedValue({} as any);
+    await service.createCycleFor(LANDLORD, month);
+    expect(create).toHaveBeenCalledWith(LANDLORD, expect.objectContaining({ propertyId: 'home1', totalRent: 200_000, tenantShares: [expect.objectContaining({ tenantUserId: TENANT_A, amountDue: 200_000 })] }));
+  });
+
+  it("refuses someone else's lease, one not signed yet, and a month outside it", async () => {
+    await expect(build(null, 'landlord', lease()).service.createCycleFor(STRANGER, month)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(build(null, 'landlord', lease({ status: 'draft' })).service.createCycleFor(LANDLORD, month)).rejects.toThrow(/sign/);
+    await expect(build(null, 'landlord', lease()).service.createCycleFor(LANDLORD, { ...month, cycleStart: '2027-01-01' })).rejects.toThrow(/outside/);
   });
 });

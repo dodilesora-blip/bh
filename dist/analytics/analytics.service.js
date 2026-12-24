@@ -39,7 +39,7 @@ let AnalyticsService = AnalyticsService_1 = class AnalyticsService {
         if (!user) {
             throw new Error('User not found');
         }
-        if (user.role === user_schema_1.UserRole.AGENT) {
+        if ([user_schema_1.UserRole.AGENT, user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.HOST].includes(user.role)) {
             return this.getAgentAnalytics(userId, dateRange);
         }
         else {

@@ -35,12 +35,14 @@ let AuthController = AuthController_1 = class AuthController {
     }
     setAuthCookies(res, tokens) {
         const isProd = process.env.NODE_ENV === 'production';
+        const domain = process.env.AUTH_COOKIE_DOMAIN || undefined;
         if (tokens.accessToken) {
             res.setCookie('access_token', tokens.accessToken, {
                 httpOnly: true,
                 secure: isProd,
                 sameSite: 'lax',
                 path: '/',
+                domain,
                 maxAge: 7 * 24 * 60 * 60,
             });
         }
@@ -50,13 +52,15 @@ let AuthController = AuthController_1 = class AuthController {
                 secure: isProd,
                 sameSite: 'lax',
                 path: '/',
+                domain,
                 maxAge: 30 * 24 * 60 * 60,
             });
         }
     }
     clearAuthCookies(res) {
-        res.clearCookie('access_token', { path: '/' });
-        res.clearCookie('refresh_token', { path: '/' });
+        const domain = process.env.AUTH_COOKIE_DOMAIN || undefined;
+        res.clearCookie('access_token', { path: '/', domain });
+        res.clearCookie('refresh_token', { path: '/', domain });
     }
     async sendPhoneCode(dto) {
         return this.authService.sendPhoneVerificationCode(dto);

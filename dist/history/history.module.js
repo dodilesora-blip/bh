@@ -12,6 +12,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 const history_service_1 = require("./history.service");
 const history_controller_1 = require("./history.controller");
 const history_schema_1 = require("./schemas/history.schema");
+const property_schema_1 = require("../properties/schemas/property.schema");
 let HistoryModule = class HistoryModule {
 };
 exports.HistoryModule = HistoryModule;
@@ -20,6 +21,7 @@ exports.HistoryModule = HistoryModule = __decorate([
         imports: [
             mongoose_1.MongooseModule.forFeature([
                 { name: history_schema_1.History.name, schema: history_schema_1.HistorySchema },
+                { name: property_schema_1.Property.name, schema: property_schema_1.PropertySchema },
             ]),
         ],
         controllers: [history_controller_1.HistoryController],

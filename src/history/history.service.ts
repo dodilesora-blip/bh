@@ -4,6 +4,7 @@ import { Model, Types } from 'mongoose';
 
 import { History, HistoryDocument, ActivityType, SearchFilters, DeviceInfo } from './schemas/history.schema';
 import { LogActivityDto } from './dto/log-activity.dto';
+import { Property, PropertyDocument } from '../properties/schemas/property.schema';
 import { escapeRegex } from '../common/regex.util';
 
 @Injectable()
@@ -12,7 +13,15 @@ export class HistoryService {
 
   constructor(
     @InjectModel(History.name) private historyModel: Model<HistoryDocument>,
+    @InjectModel(Property.name) private propertyModel: Model<PropertyDocument>,
   ) { }
+
+  /** Is this person the owner or the agent of the listing? */
+  async managesProperty(userId: string, propertyId: string): Promise<boolean> {
+    if (!Types.ObjectId.isValid(propertyId)) return false;
+    const me = new Types.ObjectId(userId);
+    return !!(await this.propertyModel.exists({ _id: new Types.ObjectId(propertyId), $or: [{ ownerId: me }, { agentId: me }] }));
+  }
 
   /**
    * Log user activity

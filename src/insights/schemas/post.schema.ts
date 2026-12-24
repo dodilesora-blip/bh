@@ -54,6 +54,10 @@ export class Post {
   @Prop({ enum: PostType, default: PostType.ARTICLE, index: true })
   postType: PostType;
 
+  /** The language it is written in. None on older articles: those are in English */
+  @Prop({ enum: ['en', 'fr'] })
+  lang?: 'en' | 'fr';
+
   @Prop({
     type: {
       url: String,

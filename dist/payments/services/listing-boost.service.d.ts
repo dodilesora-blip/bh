@@ -26,7 +26,10 @@ export declare class ListingBoostService {
     }>;
     activateBoost(transactionId: string): Promise<ListingBoost>;
     getUserBoosts(userId: string, status?: BoostStatus): Promise<ListingBoost[]>;
-    getPropertyBoosts(propertyId: string): Promise<ListingBoost[]>;
+    getPropertyBoosts(propertyId: string, user: {
+        id: string;
+        role: string;
+    }): Promise<ListingBoost[]>;
     getActiveBoostedProperties(boostType?: BoostType, limit?: number): Promise<ListingBoost[]>;
     trackImpression(boostId: string): Promise<void>;
     trackClick(boostId: string): Promise<void>;

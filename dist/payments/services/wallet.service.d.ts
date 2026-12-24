@@ -22,6 +22,7 @@ export declare class WalletService {
     holdFunds(userId: string, amount: number): Promise<void>;
     dropHeldFunds(userId: string, amount: number): Promise<void>;
     releaseHeldFunds(userId: string, amount: number, description: string, reference?: string): Promise<void>;
+    creditOnce(userId: string, amount: number, description: string, reference: string): Promise<boolean>;
     addCommission(agentId: string, amount: number, propertyId: string, commissionType: 'sale' | 'rental' | 'referral'): Promise<WalletDocument>;
     private calculateCommission;
     requestWithdrawal(userId: string, amount: number, withdrawalMethod: 'mtn_momo' | 'orange_money' | 'bank_transfer', accountDetails: {

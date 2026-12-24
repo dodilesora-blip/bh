@@ -25,7 +25,7 @@ export declare class EssentialsController {
     }>;
     adminShopStatus(id: string, action: string, dto: ReasonDto): Promise<{
         ok: boolean;
-        status: "rejected" | "approved" | "suspended";
+        status: "approved" | "rejected" | "suspended";
     }>;
     adminCatalogue(): Promise<{
         market: import("./schemas/essentials.schema").EssMarket;

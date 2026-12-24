@@ -18,7 +18,7 @@ export declare class EssentialsAdminService {
     private shopOr404;
     setStatus(id: string, action: 'approve' | 'reject' | 'suspend' | 'reinstate', reason?: string): Promise<{
         ok: boolean;
-        status: "rejected" | "approved" | "suspended";
+        status: "approved" | "rejected" | "suspended";
     }>;
     invite(dto: InviteShopDto): Promise<{
         _id: string;

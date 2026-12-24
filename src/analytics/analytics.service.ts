@@ -104,7 +104,8 @@ export class AnalyticsService {
       throw new Error('User not found');
     }
 
-    if (user.role === UserRole.AGENT) {
+    // Everyone with listings sees how those do (hosts and landlords used to get their own searches)
+    if ([UserRole.AGENT, UserRole.LANDLORD, UserRole.HOST].includes(user.role)) {
       return this.getAgentAnalytics(userId, dateRange);
     } else {
       return this.getRegularUserAnalytics(userId, dateRange);

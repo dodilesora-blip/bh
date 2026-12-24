@@ -166,6 +166,38 @@ let WalletService = WalletService_1 = class WalletService {
         ]);
         this.logger.log(`Wallet hold released: ${userId} — ${amount} XAF`);
     }
+    async creditOnce(userId, amount, description, reference) {
+        if (!(amount > 0))
+            throw new common_1.BadRequestException('Invalid amount');
+        const wallet = await this.getOrCreateWallet(userId);
+        const now = new Date();
+        const res = await this.walletModel.updateOne({ _id: wallet._id, 'transactions.reference': { $ne: reference } }, [
+            {
+                $set: {
+                    balance: { $add: ['$balance', amount] },
+                    availableBalance: { $add: [{ $ifNull: ['$availableBalance', '$balance'] }, amount] },
+                    totalEarned: { $add: [{ $ifNull: ['$totalEarned', 0] }, amount] },
+                    lastTransactionDate: now,
+                    transactions: {
+                        $concatArrays: [
+                            [{
+                                    type: wallet_schema_1.WalletTransactionType.CREDIT,
+                                    amount,
+                                    balance: { $add: ['$balance', amount] },
+                                    description: { $literal: description },
+                                    reference: { $literal: reference },
+                                    createdAt: now,
+                                }],
+                            { $ifNull: ['$transactions', []] },
+                        ],
+                    },
+                },
+            },
+        ]);
+        if (res.modifiedCount)
+            this.logger.log(`Wallet credited: ${userId} — ${amount} XAF (${reference})`);
+        return res.modifiedCount > 0;
+    }
     async addCommission(agentId, amount, propertyId, commissionType) {
         const commissionAmount = this.calculateCommission(amount, commissionType);
         return this.creditWallet(agentId, commissionAmount, `Commission from ${commissionType} — Property ${propertyId}`, `COMM-${Date.now()}`);

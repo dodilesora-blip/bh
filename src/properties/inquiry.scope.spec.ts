@@ -57,3 +57,45 @@ describe('who can list which inquiries', () => {
     expect(str(query[0])).toEqual({ agentId: String(ME) });
   });
 });
+
+describe('answering an inquiry', () => {
+  const ASKER = new Types.ObjectId(); const HOME = new Types.ObjectId();
+  function one() {
+    const doc: any = { _id: new Types.ObjectId(), agentId: ME, userId: ASKER, propertyId: HOME, message: 'Is it free?', status: 'pending', save: jest.fn(async () => doc), populate: jest.fn(async () => doc) };
+    const notify = jest.fn(async () => undefined);
+    const service = new InquiryService({ findById: jest.fn(async () => doc) } as any, {} as any, {} as any, {} as any, {} as any);
+    Object.assign(service as any, { historyService: { logActivity: jest.fn(async () => undefined) }, notificationsService: { createInquiryResponseNotification: notify } });
+    return { doc, notify, service };
+  }
+
+  it('saves the answer and tells the person who asked', async () => {
+    const { doc, notify, service } = one();
+    await service.update('x', { response: '  Yes, it is.  ' } as any, as('agent'));
+    expect(doc).toMatchObject({ response: 'Yes, it is.', status: 'responded' });
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("can't change the question, who asked or the listing", async () => {
+    const { doc, service } = one();
+    await service.update('x', { response: 'Yes', message: 'changed', userId: OTHER, propertyId: OTHER } as any, as('agent'));
+    expect(doc).toMatchObject({ message: 'Is it free?', userId: ASKER, propertyId: HOME });
+  });
+
+  it('closing it is not announced as an answer', async () => {
+    const { doc, notify, service } = one();
+    await service.update('x', { status: 'closed' } as any, as('agent'));
+    expect(doc.status).toBe('closed');
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown status, and anyone but the person asked', async () => {
+    await expect(one().service.update('x', { status: 'RESPONDED' } as any, as('agent'))).rejects.toThrow('Unknown status');
+    await expect(one().service.update('x', { response: 'Yes' } as any, { _id: new Types.ObjectId(), role: 'agent' } as any)).rejects.toThrow('Access denied');
+  });
+
+  it('never sends whole accounts', async () => {
+    const { doc, service } = one();
+    await service.update('x', { status: 'closed' } as any, as('agent'));
+    for (const p of doc.populate.mock.calls[0][0].filter((x: any) => x.path !== 'propertyId')) expect(p.select).toBe('name email phoneNumber profilePicture');
+  });
+});

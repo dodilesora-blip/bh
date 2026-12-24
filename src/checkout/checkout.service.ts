@@ -388,6 +388,21 @@ export class CheckoutService implements OnModuleInit {
     }
   }
 
+  /**
+   * A landlord asks a tenant for their share: the tenant's own Mobile Money payment, for what is
+   * left. Never while another one is waiting: approving both prompts would take the rent twice.
+   */
+  async requestRent(tenantUserId: string, r: { cycleId: string; phone: string; operator: 'orange_money' | 'mtn_momo' }): Promise<CheckoutPaymentView> {
+    const waiting = await this.payments.exists({ purchaseKey: `rent:${r.cycleId}:${tenantUserId}`, status: 'pending', expiresAt: { $gt: new Date() } });
+    if (waiting) {
+      throw new ConflictException({
+        code: 'RENT_REQUEST_WAITING',
+        message: 'Un paiement attend déjà la validation de ce locataire. Réessayez dans quelques minutes.',
+      });
+    }
+    return this.createPurchasePayment(tenantUserId, { purpose: 'rent', cycleId: r.cycleId, method: 'mobile_money', phone: r.phone, operator: r.operator }, 'rent');
+  }
+
   /** Wallet balance or a free plan boost: no CamerPay, paid and activated right away */
   private async payInstantly(
     userId: string,

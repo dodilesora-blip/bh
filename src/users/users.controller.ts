@@ -531,11 +531,15 @@ export class UsersController {
     return this.usersService.getLandlordById(id);
   }
 
+  // Rent income and tenants: only the landlord (or an admin)
   @Get('landlords/:id/stats')
-  @Public()
+  @Roles(UserRole.LANDLORD, UserRole.ADMIN)
   @ApiOperation({ summary: 'Get landlord statistics' })
   @ApiResponse({ status: 200, description: 'Landlord stats retrieved successfully' })
-  async getLandlordStats(@Param('id') id: string) {
+  async getLandlordStats(@Param('id') id: string, @Req() req: any) {
+    if (req.user.role !== UserRole.ADMIN && req.user.id !== id) {
+      throw new ForbiddenException('You can only view your own figures');
+    }
     return this.usersService.getLandlordStats(id);
   }
 

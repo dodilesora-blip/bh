@@ -20,12 +20,21 @@ const mongoose_2 = require("mongoose");
 const history_schema_1 = require("./schemas/history.schema");
 const log_activity_dto_1 = require("./dto/log-activity.dto");
 Object.defineProperty(exports, "LogActivityDto", { enumerable: true, get: function () { return log_activity_dto_1.LogActivityDto; } });
+const property_schema_1 = require("../properties/schemas/property.schema");
 const regex_util_1 = require("../common/regex.util");
 let HistoryService = HistoryService_1 = class HistoryService {
     historyModel;
+    propertyModel;
     logger = new common_1.Logger(HistoryService_1.name);
-    constructor(historyModel) {
+    constructor(historyModel, propertyModel) {
         this.historyModel = historyModel;
+        this.propertyModel = propertyModel;
+    }
+    async managesProperty(userId, propertyId) {
+        if (!mongoose_2.Types.ObjectId.isValid(propertyId))
+            return false;
+        const me = new mongoose_2.Types.ObjectId(userId);
+        return !!(await this.propertyModel.exists({ _id: new mongoose_2.Types.ObjectId(propertyId), $or: [{ ownerId: me }, { agentId: me }] }));
     }
     async logActivity(activityData) {
         try {
@@ -504,6 +513,8 @@ exports.HistoryService = HistoryService;
 exports.HistoryService = HistoryService = HistoryService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(history_schema_1.History.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model])
+    __param(1, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
+    __metadata("design:paramtypes", [mongoose_2.Model,
+        mongoose_2.Model])
 ], HistoryService);
 //# sourceMappingURL=history.service.js.map

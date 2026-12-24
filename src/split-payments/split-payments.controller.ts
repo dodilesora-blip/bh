@@ -23,7 +23,6 @@ import { SplitPaymentsService } from './split-payments.service';
 import {
   CreateSplitPaymentDto,
   RecordTenantPaymentDto,
-  InitiateTenantChargeDto,
   SplitRentCalculatorDto,
 } from './dto/split-payment.dto';
 import { SplitPaymentStatus } from './schemas/split-payment.schema';
@@ -50,18 +49,20 @@ export class SplitPaymentsController {
   // ── Landlord — create and manage cycles ──────────────────────────────────
 
   @Post('cycles')
-  @Roles(UserRole.LANDLORD, UserRole.ADMIN)
+  // Agents make leases too (digital-lease.controller); the service checks each one is theirs
+  @Roles(UserRole.LANDLORD, UserRole.AGENT, UserRole.ADMIN)
   @ApiOperation({ summary: 'Create a billing cycle ledger for a lease' })
   @ApiResponse({ status: 201, description: 'Cycle created — tenants notified' })
   createCycle(
     @Req() req: FastifyRequest & { user: User },
     @Body() dto: CreateSplitPaymentDto,
   ) {
-    return this.splitPaymentsService.createCycle(req.user._id.toString(), dto);
+    return this.splitPaymentsService.createCycleFor(req.user._id.toString(), dto);
   }
 
   @Get('cycles/landlord')
-  @Roles(UserRole.LANDLORD, UserRole.ADMIN)
+  // Agents make leases too (digital-lease.controller); the service checks each one is theirs
+  @Roles(UserRole.LANDLORD, UserRole.AGENT, UserRole.ADMIN)
   @ApiOperation({ summary: 'Get all cycles for the calling landlord' })
   @ApiQuery({ name: 'status', enum: SplitPaymentStatus, required: false })
   getLandlordCycles(
@@ -75,7 +76,8 @@ export class SplitPaymentsController {
   }
 
   @Get('cycles/lease/:leaseId')
-  @Roles(UserRole.LANDLORD, UserRole.ADMIN)
+  // Agents make leases too (digital-lease.controller); the service checks each one is theirs
+  @Roles(UserRole.LANDLORD, UserRole.AGENT, UserRole.ADMIN)
   @ApiOperation({ summary: 'Get all cycles for a specific lease' })
   @ApiParam({ name: 'leaseId' })
   getCyclesByLease(@Param('leaseId') leaseId: string, @Req() req: FastifyRequest & { user: User }) {
@@ -83,25 +85,11 @@ export class SplitPaymentsController {
     return this.splitPaymentsService.findByLease(leaseId, isAdmin ? undefined : req.user._id.toString());
   }
 
-  @Post('cycles/:cycleId/charge')
-  @Roles(UserRole.LANDLORD, UserRole.ADMIN)
-  @ApiOperation({ summary: 'Send a MoMo payment request to a specific tenant' })
-  @ApiParam({ name: 'cycleId' })
-  @ApiResponse({ status: 201, description: 'MoMo prompt sent — reference returned' })
-  initiateCharge(
-    @Param('cycleId') cycleId: string,
-    @Req() req: FastifyRequest & { user: User },
-    @Body() dto: InitiateTenantChargeDto,
-  ) {
-    return this.splitPaymentsService.initiateCharge(
-      cycleId,
-      dto,
-      req.user._id.toString(),
-    );
-  }
+  // POST cycles/:cycleId/charge (ask a tenant for their share) is in checkout/rent-request.controller
 
   @Patch('cycles/:cycleId/payment')
-  @Roles(UserRole.LANDLORD, UserRole.ADMIN)
+  // Agents make leases too (digital-lease.controller); the service checks each one is theirs
+  @Roles(UserRole.LANDLORD, UserRole.AGENT, UserRole.ADMIN)
   @ApiOperation({ summary: 'Record a tenant payment (manual or webhook-triggered)' })
   @ApiParam({ name: 'cycleId' })
   recordPayment(
@@ -129,23 +117,5 @@ export class SplitPaymentsController {
   @ApiParam({ name: 'cycleId' })
   getCycle(@Param('cycleId') cycleId: string, @Req() req: FastifyRequest & { user: User }) {
     return this.splitPaymentsService.findByIdFor(cycleId, req.user._id.toString(), (req.user as any).role === UserRole.ADMIN);
-  }
-
-  // ── Admin — disbursement ──────────────────────────────────────────────────
-
-  @Patch('cycles/:cycleId/disburse')
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Admin: mark a complete cycle as disbursed to landlord' })
-  @ApiParam({ name: 'cycleId' })
-  markDisbursed(
-    @Param('cycleId') cycleId: string,
-    @Req() req: FastifyRequest & { user: User },
-    @Body() body: { disbursementTransactionId?: string },
-  ) {
-    return this.splitPaymentsService.markDisbursed(
-      cycleId,
-      req.user._id.toString(),
-      body.disbursementTransactionId,
-    );
   }
 }

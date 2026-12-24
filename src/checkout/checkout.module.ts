@@ -18,7 +18,9 @@ import { BookingPaymentGateway } from './booking-payment.gateway';
 import { CamerPayClient } from './camerpay.client';
 import { CheckoutExpiryJob } from './checkout-expiry.job';
 import { CheckoutController } from './checkout.controller';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { CheckoutService } from './checkout.service';
+import { RentRequestController } from './rent-request.controller';
 import { CheckoutPayment, CheckoutPaymentSchema } from './schemas/checkout-payment.schema';
 import { StoreVerifyService } from './store-verify.service';
 
@@ -38,6 +40,8 @@ import { StoreVerifyService } from './store-verify.service';
     ]),
     forwardRef(() => BookingChangesModule),
     EssentialsModule,
+    // Tells admins when a payment needs a refund (it was missing: only the server log knew)
+    NotificationsModule,
     // Shared rent: tenants pay their share through checkout
     SplitPaymentsModule,
     forwardRef(() => HallBookingsModule),
@@ -45,7 +49,7 @@ import { StoreVerifyService } from './store-verify.service';
     // Calendar holds: hold the dates while paying, free them when a payment fails
     forwardRef(() => BookingsModule),
   ],
-  controllers: [CheckoutController],
+  controllers: [CheckoutController, RentRequestController],
   providers: [CheckoutService, CamerPayClient, BookingPaymentGateway, PurchaseGateway, CheckoutExpiryJob, StoreVerifyService],
   exports: [CheckoutService],
 })

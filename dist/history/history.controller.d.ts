@@ -8,8 +8,8 @@ export declare class HistoryController {
     getSearchTrends(timeframe?: number, limit?: number): Promise<any[]>;
     getUserActivity(userId: string, timeframe?: number): Promise<any>;
     getMyActivity(req: any, timeframe?: number): Promise<any>;
-    getPropertyAnalytics(propertyId: string, timeframe?: number): Promise<any>;
-    getAgentAnalytics(agentId: string, timeframe?: number): Promise<any>;
+    getPropertyAnalytics(req: any, propertyId: string, timeframe?: number): Promise<any>;
+    getAgentAnalytics(req: any, agentId: string, timeframe?: number): Promise<any>;
     getDashboardStats(timeframe?: number): Promise<any>;
     getAllHistory(query: any): Promise<{
         data: import("./schemas/history.schema").History[];

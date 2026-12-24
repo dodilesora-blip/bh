@@ -182,6 +182,9 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         };
         return this.propertiesService.getAllPropertiesAdmin(filters, options);
     }
+    async adminMap() {
+        return this.propertiesService.getAdminMap();
+    }
     async approveProperty(id, req) {
         return this.propertiesService.approveProperty(id, req.user);
     }
@@ -522,6 +525,16 @@ __decorate([
     __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], PropertiesController.prototype, "adminGetAllProperties", null);
+__decorate([
+    (0, common_1.Get)('admin/map'),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('listings'),
+    (0, swagger_1.ApiOperation)({ summary: 'Admin: every listing, with only what a map pin needs' }),
+    (0, swagger_1.ApiBearerAuth)(),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], PropertiesController.prototype, "adminMap", null);
 __decorate([
     (0, common_1.Patch)(':id/approve'),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),

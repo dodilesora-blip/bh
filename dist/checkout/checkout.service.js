@@ -295,6 +295,16 @@ let CheckoutService = CheckoutService_1 = class CheckoutService {
             throw this.toHttpError(err, method === 'mobile_money' ? operator : undefined);
         }
     }
+    async requestRent(tenantUserId, r) {
+        const waiting = await this.payments.exists({ purchaseKey: `rent:${r.cycleId}:${tenantUserId}`, status: 'pending', expiresAt: { $gt: new Date() } });
+        if (waiting) {
+            throw new common_1.ConflictException({
+                code: 'RENT_REQUEST_WAITING',
+                message: 'Un paiement attend déjà la validation de ce locataire. Réessayez dans quelques minutes.',
+            });
+        }
+        return this.createPurchasePayment(tenantUserId, { purpose: 'rent', cycleId: r.cycleId, method: 'mobile_money', phone: r.phone, operator: r.operator }, 'rent');
+    }
     async payInstantly(userId, dto, purpose, q) {
         const method = dto.method;
         if (method === 'plan_credit' && purpose !== 'boost') {

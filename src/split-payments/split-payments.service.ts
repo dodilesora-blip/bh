@@ -19,13 +19,19 @@ import {
 import {
   CreateSplitPaymentDto,
   RecordTenantPaymentDto,
-  InitiateTenantChargeDto,
   SplitRentCalculatorDto,
 } from './dto/split-payment.dto';
 import { User, UserDocument, UserRole } from '../users/schemas/user.schema';
+import { DigitalLease, DigitalLeaseDocument, LeaseStatus } from '../digital-lease/schemas/digital-lease.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
-import { CamerPayService } from '../payments/services/camerpay.service';
+
+/** HoroHouse's part of rent paid online. Rent paid in cash and recorded by hand has no fee. */
+export const RENT_PLATFORM_FEE_RATE = 0.1;
+export function rentSplit(amount: number): { fee: number; landlordShare: number } {
+  const fee = Math.round(amount * RENT_PLATFORM_FEE_RATE);
+  return { fee, landlordShare: amount - fee };
+}
 
 @Injectable()
 export class SplitPaymentsService {
@@ -37,7 +43,8 @@ export class SplitPaymentsService {
     @InjectModel(User.name)
     private userModel: Model<UserDocument>,
     private notificationsService: NotificationsService,
-    private camerpayService: CamerPayService,
+    @InjectModel(DigitalLease.name)
+    private leaseModel: Model<DigitalLeaseDocument>,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -91,6 +98,33 @@ export class SplitPaymentsService {
   // ══════════════════════════════════════════════════════════════════════════
   // LEDGER — CREATE & READ
   // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * A month added by hand. Only on your own active lease, and the home, the tenants and the
+   * amounts come from the lease: anyone could otherwise ask any account for rent.
+   */
+  async createCycleFor(userId: string, dto: CreateSplitPaymentDto): Promise<SplitPayment> {
+    const lease: any = Types.ObjectId.isValid(dto.leaseId) ? await this.leaseModel.findById(dto.leaseId).lean().exec() : null;
+    if (!lease || String(lease.landlordUserId) !== userId) throw new NotFoundException('Lease not found');
+    if (lease.status !== LeaseStatus.ACTIVE) throw new BadRequestException('Everyone must sign the lease before rent can be asked.');
+    const start = new Date(dto.cycleStart);
+    if (start < new Date(lease.leaseStart) || start >= new Date(lease.leaseEnd)) {
+      throw new BadRequestException('This month is outside the dates of the lease.');
+    }
+    const due = new Map(dto.tenantShares.map((s) => [s.tenantUserId, s.dueDate]));
+    return this.createCycle(userId, {
+      ...dto,
+      propertyId: String(lease.propertyId),
+      totalRent: lease.monthlyRent,
+      tenantShares: lease.tenants.map((t: any) => ({
+        tenantUserId: String(t.tenantUserId),
+        tenantName: t.tenantName,
+        tenantPhone: t.tenantPhone,
+        amountDue: t.rentShare,
+        dueDate: due.get(String(t.tenantUserId)) ?? dto.cycleStart,
+      })),
+    });
+  }
 
   /**
    * Create a billing-cycle ledger for a lease.
@@ -271,10 +305,12 @@ export class SplitPaymentsService {
       throw new BadRequestException('This tenant has already paid for this cycle.');
     }
 
-    // Update the share
-    cycle.tenantShares[shareIndex].amountPaid = dto.amountPaid;
+    // Update the share. What was paid before counts: this used to replace it, so the rest of a
+    // partly paid rent never settled it.
+    const paid = Math.min(share.amountDue, (share.amountPaid ?? 0) + dto.amountPaid);
+    cycle.tenantShares[shareIndex].amountPaid = paid;
     cycle.tenantShares[shareIndex].status =
-      dto.amountPaid >= share.amountDue
+      paid >= share.amountDue
         ? TenantShareStatus.PAID
         : TenantShareStatus.UNPAID; // Partial — stays UNPAID until full
     cycle.tenantShares[shareIndex].paidAt = new Date();
@@ -348,8 +384,13 @@ export class SplitPaymentsService {
       return 'not_possible';
     }
 
-    share.amountPaid = (share.amountPaid ?? 0) + info.amount;
-    share.status = share.amountPaid >= share.amountDue ? TenantShareStatus.PAID : share.status;
+    // Part of it was recorded another way (cash…) after this payment started: adding it all would
+    // silently take too much. Checkout flags it for a refund. (1 XAF: the quote is rounded)
+    const paid = (share.amountPaid ?? 0) + info.amount;
+    if (paid > share.amountDue + 1) return 'not_possible';
+
+    share.amountPaid = paid;
+    share.status = paid >= share.amountDue - 1 ? TenantShareStatus.PAID : share.status;
     share.paidAt = info.paidAt ?? new Date();
     share.checkoutPaymentId = info.checkoutPaymentId;
     share.paymentMethod = info.method;
@@ -360,12 +401,13 @@ export class SplitPaymentsService {
     await cycle.save();
 
     const cid = (cycle._id as Types.ObjectId).toString();
+    const got = rentSplit(info.amount).landlordShare;
     this.notificationsService.create({
       userId: cycle.landlordUserId.toString(),
       type: NotificationType.PAYMENT_RECEIVED,
       title: `${share.tenantName} paid their rent`,
-      message: `${info.amount.toLocaleString()} XAF received for ${cycle.cycleLabel}.`,
-      fr: { title: `${share.tenantName} a payé son loyer`, message: `${info.amount.toLocaleString('fr-FR')} XAF reçus pour ${cycle.cycleLabel}.` },
+      message: `${info.amount.toLocaleString()} XAF paid for ${cycle.cycleLabel}. ${got.toLocaleString()} XAF go to your wallet, after the 10% fee.`,
+      fr: { title: `${share.tenantName} a payé son loyer`, message: `${info.amount.toLocaleString('fr-FR')} XAF payés pour ${cycle.cycleLabel}. ${got.toLocaleString('fr-FR')} XAF vont dans votre portefeuille, après les frais de 10 %.` },
       metadata: { cycleId: cid, amount: info.amount, currency: 'XAF' },
     }).catch((err) => this.logger.warn(`Notification failed: ${err.message}`));
     this.notifyIfComplete(cycle);
@@ -381,8 +423,8 @@ export class SplitPaymentsService {
       userId: cycle.landlordUserId.toString(),
       type: NotificationType.PAYMENT_RECEIVED,
       title: 'All tenants have paid!',
-      message: `Full rent of ${cycle.totalRent.toLocaleString()} XAF collected for ${cycle.cycleLabel}. Ready for disbursement.`,
-      fr: { title: 'Tous les locataires ont payé !', message: `Loyer complet de ${cycle.totalRent.toLocaleString('fr-FR')} XAF encaissé pour ${cycle.cycleLabel}. Prêt pour le versement.` },
+      message: `Full rent of ${cycle.totalRent.toLocaleString()} XAF collected for ${cycle.cycleLabel}.`,
+      fr: { title: 'Tous les locataires ont payé !', message: `Loyer complet de ${cycle.totalRent.toLocaleString('fr-FR')} XAF encaissé pour ${cycle.cycleLabel}.` },
       metadata: {
         cycleId: (cycle._id as Types.ObjectId).toString(),
         amount: cycle.totalRent,
@@ -392,142 +434,39 @@ export class SplitPaymentsService {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // MOMO CHARGE INITIATION (via existing FlutterwaveService)
+  // LANDLORD ASKS A TENANT FOR THEIR SHARE (the payment itself: checkout/rent-request.controller)
   // ══════════════════════════════════════════════════════════════════════════
 
-  /**
-   * Initiates a MoMo payment request to a specific tenant via Flutterwave.
-   * Uses the existing FlutterwaveService — no new gateway integration needed.
-   *
-   * Fluttterwave will call the webhook on payment completion,
-   * which should call recordPayment() with the transaction reference.
-   */
-  async initiateCharge(
-    cycleId: string,
-    dto: InitiateTenantChargeDto,
-    requestingUserId: string,
-  ): Promise<{ message: string; reference: string }> {
-    const cycle = await this.splitPaymentModel.findById(cycleId).exec();
-    if (!cycle) throw new NotFoundException('Payment cycle not found');
-
-    // Only the landlord can initiate charges
-    if (cycle.landlordUserId.toString() !== requestingUserId) {
-      const requestingUser = await this.userModel
-        .findById(requestingUserId)
-        .select('role')
-        .exec();
-      if (requestingUser?.role !== UserRole.ADMIN) {
-        throw new ForbiddenException('Only the landlord can initiate payment charges.');
-      }
-    }
-
-    const share = cycle.tenantShares.find(
-      (s) => s.tenantUserId.toString() === dto.tenantUserId,
-    );
-
-    if (!share) {
-      throw new NotFoundException('Tenant share not found in this cycle.');
-    }
-
-    if (share.status === TenantShareStatus.PAID) {
-      throw new BadRequestException('This tenant has already paid.');
-    }
-
-    // Fetch tenant details for Flutterwave
-    const tenant = await this.userModel
-      .findById(dto.tenantUserId)
-      .select('name email')
-      .exec();
-
-    if (!tenant) throw new NotFoundException('Tenant user not found.');
-
-    // Delegate to existing FlutterwaveService via initializeMobileMoneyPayment
-    // tx_ref is structured so the webhook can identify cycle + tenant on callback
-    const txRef = `SPLIT-${cycleId}-${dto.tenantUserId}-${Date.now()}`;
-
-    await this.camerpayService.initializePayment({
-      merchant_invoice_id: txRef,
-      amount: share.amountDue,
-      currency: 'XAF',
-      payment_method: dto.momoProvider === 'mtn' ? 'mtn_momo' : 'orange_money',
-      customer_name: tenant.name ?? 'Tenant',
-      customer_phone: dto.momoPhone,
-      callback_url: '',   // webhook not needed for split-payment charges
-      return_url: '',
-    });
-
-    // Store the pending transaction reference on the share
-    const shareIndex = cycle.tenantShares.findIndex(
-      (s) => s.tenantUserId.toString() === dto.tenantUserId,
-    );
-    cycle.tenantShares[shareIndex].momoTransactionId = txRef;
-    cycle.tenantShares[shareIndex].momoPhone = dto.momoPhone;
-    cycle.tenantShares[shareIndex].momoProvider = dto.momoProvider;
-    cycle.markModified('tenantShares');
-    await cycle.save();
-
-    this.logger.log(
-      `✅ MoMo charge initiated: ${dto.momoPhone} — ${share.amountDue} XAF (ref: ${txRef})`,
-    );
-
-    return {
-      message: `Payment request sent to ${dto.momoPhone}. The tenant will receive a prompt on their phone.`,
-      reference: txRef,
-    };
+  /** Only the landlord of the cycle (or an admin) may ask, and only a tenant of that cycle */
+  async assertCanRequest(cycleId: string, tenantUserId: string, requesterId: string, isAdmin: boolean): Promise<void> {
+    const cycle = Types.ObjectId.isValid(cycleId) ? await this.splitPaymentModel.findById(cycleId).exec() : null;
+    // Someone else's cycle → same answer as a missing one
+    if (!cycle || (!isAdmin && cycle.landlordUserId.toString() !== requesterId)) throw new NotFoundException('Payment cycle not found');
+    if (!cycle.tenantShares.some((s) => s.tenantUserId.toString() === tenantUserId)) throw new NotFoundException('Tenant share not found in this cycle.');
   }
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // DISBURSEMENT
-  // ══════════════════════════════════════════════════════════════════════════
-
-  /**
-   * Mark a COMPLETE cycle as DISBURSED after the landlord has been paid.
-   * In a future phase this will trigger an automatic Flutterwave payout.
-   */
-  async markDisbursed(
-    cycleId: string,
-    adminUserId: string,
-    disbursementTransactionId?: string,
-  ): Promise<SplitPayment> {
-    const cycle = await this.splitPaymentModel.findById(cycleId).exec();
-    if (!cycle) throw new NotFoundException('Payment cycle not found');
-
-    if (cycle.status !== SplitPaymentStatus.COMPLETE) {
-      throw new BadRequestException(
-        `Cannot disburse a cycle with status "${cycle.status}". All tenants must have paid first.`,
-      );
+  /** The prompt is on the tenant's phone: say who asks and what for, so it isn't mistaken for a scam */
+  async tellTenantRequested(cycleId: string, tenantUserId: string, amount: number): Promise<void> {
+    try {
+      const cycle = await this.splitPaymentModel.findById(cycleId).exec();
+      if (!cycle) return;
+      await this.notificationsService.create({
+        userId: tenantUserId,
+        type: NotificationType.SYSTEM,
+        title: 'Your landlord asks for the rent',
+        message: `Approve ${amount.toLocaleString()} XAF on your phone for ${cycle.cycleLabel}.`,
+        fr: { title: 'Votre propriétaire demande le loyer', message: `Validez ${amount.toLocaleString('fr-FR')} XAF sur votre téléphone pour ${cycle.cycleLabel}.` },
+        metadata: { cycleId, leaseId: String(cycle.leaseId), amount, currency: 'XAF' },
+      });
+    } catch (err: any) {
+      this.logger.warn(`Notification failed: ${err?.message}`);
     }
+  }
 
-    const updated = await this.splitPaymentModel
-      .findByIdAndUpdate(
-        cycleId,
-        {
-          $set: {
-            status: SplitPaymentStatus.DISBURSED,
-            disbursedAt: new Date(),
-            disbursementTransactionId,
-          },
-        },
-        { new: true },
-      )
-      .exec();
-
-    // Notify landlord
-    this.notificationsService.create({
-      userId: cycle.landlordUserId.toString(),
-      type: NotificationType.PAYMENT_RECEIVED,
-      title: 'Rent disbursed',
-      message: `${cycle.totalRent.toLocaleString()} XAF for ${cycle.cycleLabel} has been sent to your account.`,
-      fr: { title: 'Loyer versé', message: `${cycle.totalRent.toLocaleString('fr-FR')} XAF pour ${cycle.cycleLabel} ont été envoyés sur votre compte.` },
-      metadata: {
-        cycleId,
-        amount: cycle.totalRent,
-        currency: 'XAF',
-      },
-    }).catch((err) => this.logger.warn(`Notification failed: ${err.message}`));
-
-    this.logger.log(`✅ Cycle ${cycleId} marked as DISBURSED by admin ${adminUserId}`);
-    return updated!;
+  /** Whose wallet the rent of a cycle goes to */
+  async landlordOf(cycleId: string): Promise<string | null> {
+    const cycle = await this.splitPaymentModel.findById(cycleId).exec();
+    return cycle ? cycle.landlordUserId.toString() : null;
   }
 
   // ══════════════════════════════════════════════════════════════════════════

@@ -40,6 +40,7 @@ let Post = class Post {
     tags;
     status;
     postType;
+    lang;
     coverImage;
     seo;
     relatedListings;
@@ -107,6 +108,10 @@ __decorate([
     (0, mongoose_1.Prop)({ enum: PostType, default: PostType.ARTICLE, index: true }),
     __metadata("design:type", String)
 ], Post.prototype, "postType", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ enum: ['en', 'fr'] }),
+    __metadata("design:type", String)
+], Post.prototype, "lang", void 0);
 __decorate([
     (0, mongoose_1.Prop)({
         type: {

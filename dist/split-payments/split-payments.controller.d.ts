@@ -1,6 +1,6 @@
 import { FastifyRequest } from 'fastify';
 import { SplitPaymentsService } from './split-payments.service';
-import { CreateSplitPaymentDto, RecordTenantPaymentDto, InitiateTenantChargeDto, SplitRentCalculatorDto } from './dto/split-payment.dto';
+import { CreateSplitPaymentDto, RecordTenantPaymentDto, SplitRentCalculatorDto } from './dto/split-payment.dto';
 import { SplitPaymentStatus } from './schemas/split-payment.schema';
 import { User } from '../users/schemas/user.schema';
 export declare class SplitPaymentsController {
@@ -25,12 +25,6 @@ export declare class SplitPaymentsController {
     getCyclesByLease(leaseId: string, req: FastifyRequest & {
         user: User;
     }): Promise<import("./schemas/split-payment.schema").SplitPayment[]>;
-    initiateCharge(cycleId: string, req: FastifyRequest & {
-        user: User;
-    }, dto: InitiateTenantChargeDto): Promise<{
-        message: string;
-        reference: string;
-    }>;
     recordPayment(cycleId: string, req: FastifyRequest & {
         user: User;
     }, dto: RecordTenantPaymentDto): Promise<import("./schemas/split-payment.schema").SplitPayment>;
@@ -39,10 +33,5 @@ export declare class SplitPaymentsController {
     }): Promise<import("./schemas/split-payment.schema").SplitPayment[]>;
     getCycle(cycleId: string, req: FastifyRequest & {
         user: User;
-    }): Promise<import("./schemas/split-payment.schema").SplitPayment>;
-    markDisbursed(cycleId: string, req: FastifyRequest & {
-        user: User;
-    }, body: {
-        disbursementTransactionId?: string;
     }): Promise<import("./schemas/split-payment.schema").SplitPayment>;
 }

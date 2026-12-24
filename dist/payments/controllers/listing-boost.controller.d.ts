@@ -29,7 +29,7 @@ export declare class ListingBoostController {
     }>;
     activateBoost(transactionId: string): Promise<import("../schemas/listing-boost.schema").ListingBoost>;
     getUserBoosts(req: any, status?: BoostStatus): Promise<import("../schemas/listing-boost.schema").ListingBoost[]>;
-    getPropertyBoosts(propertyId: string): Promise<import("../schemas/listing-boost.schema").ListingBoost[]>;
+    getPropertyBoosts(propertyId: string, req: any): Promise<import("../schemas/listing-boost.schema").ListingBoost[]>;
     getActiveBoostedProperties(boostType?: BoostType, limit?: string): Promise<import("../schemas/listing-boost.schema").ListingBoost[]>;
     trackImpression(boostId: string): Promise<{
         status: string;

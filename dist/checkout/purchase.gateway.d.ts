@@ -75,6 +75,7 @@ export declare class PurchaseGateway {
         purchase: CheckoutPurchase;
         reason?: string;
     }>;
+    private payLandlord;
     activeBoostFor(propertyId: string): Promise<{
         endDate?: Date;
     } | null>;

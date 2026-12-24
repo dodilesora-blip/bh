@@ -100,7 +100,7 @@ export class DigitalLease {
   depositAmount: number;
 
   /** Number of months paid in advance */
-  @Prop({ default: 1, min: 1, max: 12 })
+  @Prop({ default: 1, min: 0, max: 12 })
   advanceMonths: number;
 
   @Prop({

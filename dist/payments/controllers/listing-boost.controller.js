@@ -51,8 +51,8 @@ let ListingBoostController = class ListingBoostController {
     async getUserBoosts(req, status) {
         return this.listingBoostService.getUserBoosts(req.user.id, status);
     }
-    async getPropertyBoosts(propertyId) {
-        return this.listingBoostService.getPropertyBoosts(propertyId);
+    async getPropertyBoosts(propertyId, req) {
+        return this.listingBoostService.getPropertyBoosts(propertyId, req.user);
     }
     async getActiveBoostedProperties(boostType, limit) {
         const l = limit ? parseInt(limit, 10) : 10;
@@ -111,7 +111,7 @@ __decorate([
 ], ListingBoostController.prototype, "createBoost", null);
 __decorate([
     (0, common_1.Post)('activate/:transactionId'),
-    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({ summary: 'Activate boost after payment (admin)' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Boost activated' }),
@@ -134,11 +134,14 @@ __decorate([
 ], ListingBoostController.prototype, "getUserBoosts", null);
 __decorate([
     (0, common_1.Get)('property/:propertyId'),
-    (0, swagger_1.ApiOperation)({ summary: 'Get boost history for a property' }),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    (0, swagger_1.ApiBearerAuth)('JWT-auth'),
+    (0, swagger_1.ApiOperation)({ summary: 'Get your boost history for a property' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Property boosts returned' }),
     __param(0, (0, common_1.Param)('propertyId')),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], ListingBoostController.prototype, "getPropertyBoosts", null);
 __decorate([

@@ -27,7 +27,9 @@ const booking_payment_gateway_1 = require("./booking-payment.gateway");
 const camerpay_client_1 = require("./camerpay.client");
 const checkout_expiry_job_1 = require("./checkout-expiry.job");
 const checkout_controller_1 = require("./checkout.controller");
+const notifications_module_1 = require("../notifications/notifications.module");
 const checkout_service_1 = require("./checkout.service");
+const rent_request_controller_1 = require("./rent-request.controller");
 const checkout_payment_schema_1 = require("./schemas/checkout-payment.schema");
 const store_verify_service_1 = require("./store-verify.service");
 let CheckoutModule = class CheckoutModule {
@@ -48,12 +50,13 @@ exports.CheckoutModule = CheckoutModule = __decorate([
             ]),
             (0, common_1.forwardRef)(() => booking_changes_module_1.BookingChangesModule),
             essentials_module_1.EssentialsModule,
+            notifications_module_1.NotificationsModule,
             split_payments_module_1.SplitPaymentsModule,
             (0, common_1.forwardRef)(() => hall_bookings_module_1.HallBookingsModule),
             (0, common_1.forwardRef)(() => payments_module_1.PaymentsModule),
             (0, common_1.forwardRef)(() => bookings_module_1.BookingsModule),
         ],
-        controllers: [checkout_controller_1.CheckoutController],
+        controllers: [checkout_controller_1.CheckoutController, rent_request_controller_1.RentRequestController],
         providers: [checkout_service_1.CheckoutService, camerpay_client_1.CamerPayClient, booking_payment_gateway_1.BookingPaymentGateway, purchase_gateway_1.PurchaseGateway, checkout_expiry_job_1.CheckoutExpiryJob, store_verify_service_1.StoreVerifyService],
         exports: [checkout_service_1.CheckoutService],
     })

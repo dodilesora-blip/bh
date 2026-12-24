@@ -197,6 +197,41 @@ export class WalletService {
     this.logger.log(`Wallet hold released: ${userId} — ${amount} XAF`);
   }
 
+  /**
+   * Withdrawable at once, and never twice for the same reference (a confirmation can be sent
+   * again). One atomic update, so it can't undo a withdrawal made at the same moment.
+   */
+  async creditOnce(userId: string, amount: number, description: string, reference: string): Promise<boolean> {
+    if (!(amount > 0)) throw new BadRequestException('Invalid amount');
+    const wallet = await this.getOrCreateWallet(userId);
+    const now = new Date();
+    const res = await this.walletModel.updateOne({ _id: wallet._id, 'transactions.reference': { $ne: reference } }, [
+      {
+        $set: {
+          balance: { $add: ['$balance', amount] },
+          availableBalance: { $add: [{ $ifNull: ['$availableBalance', '$balance'] }, amount] },
+          totalEarned: { $add: [{ $ifNull: ['$totalEarned', 0] }, amount] },
+          lastTransactionDate: now,
+          transactions: {
+            $concatArrays: [
+              [{
+                type: WalletTransactionType.CREDIT,
+                amount,
+                balance: { $add: ['$balance', amount] },
+                description: { $literal: description },
+                reference: { $literal: reference },
+                createdAt: now,
+              }],
+              { $ifNull: ['$transactions', []] },
+            ],
+          },
+        },
+      },
+    ] as any);
+    if (res.modifiedCount) this.logger.log(`Wallet credited: ${userId} — ${amount} XAF (${reference})`);
+    return res.modifiedCount > 0;
+  }
+
   async addCommission(
     agentId: string,
     amount: number,

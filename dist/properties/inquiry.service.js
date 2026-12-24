@@ -23,6 +23,12 @@ const user_schema_1 = require("../users/schemas/user.schema");
 const history_service_1 = require("../history/history.service");
 const history_schema_1 = require("../history/schemas/history.schema");
 const notifications_service_1 = require("../notifications/notifications.service");
+const PERSON = 'name email phoneNumber profilePicture';
+const SHOWN = [
+    { path: 'propertyId', select: '-externalCalendars' },
+    { path: 'userId', select: PERSON },
+    { path: 'agentId', select: PERSON },
+];
 let InquiryService = InquiryService_1 = class InquiryService {
     inquiryModel;
     propertyModel;
@@ -69,7 +75,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
             createdAt: { $gte: new Date(Date.now() - 7 * 86_400_000) },
         });
         if (open)
-            return open.populate('propertyId userId agentId');
+            return open.populate(SHOWN);
         const inquiry = new this.inquiryModel({
             ...createInquiryDto,
             propertyId: new mongoose_2.Types.ObjectId(createInquiryDto.propertyId),
@@ -96,7 +102,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
         catch (error) {
             this.logger.error(`Failed to create inquiry notification: ${error.message}`);
         }
-        return savedInquiry.populate('propertyId userId agentId');
+        return savedInquiry.populate(SHOWN);
     }
     scopeFor(user, filters) {
         const me = new mongoose_2.Types.ObjectId(String(user._id));
@@ -130,7 +136,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
         const [inquiries, total] = await Promise.all([
             this.inquiryModel
                 .find(query)
-                .populate('propertyId', 'title price type images location')
+                .populate('propertyId', 'title price type listingType city neighborhood images slug')
                 .populate('userId', 'name email phoneNumber profilePicture')
                 .populate('agentId', 'name email phoneNumber profilePicture')
                 .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 })
@@ -149,7 +155,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
     async findOne(id, user) {
         const inquiry = await this.inquiryModel
             .findById(id)
-            .populate('propertyId')
+            .populate('propertyId', '-externalCalendars')
             .populate('userId', 'name email phoneNumber profilePicture')
             .populate('agentId', 'name email phoneNumber profilePicture');
         if (!inquiry) {
@@ -191,13 +197,22 @@ let InquiryService = InquiryService_1 = class InquiryService {
         if (!canUpdate) {
             throw new common_1.ForbiddenException('Access denied');
         }
-        Object.assign(inquiry, updateInquiryDto);
-        if (updateInquiryDto.response) {
+        const response = typeof updateInquiryDto.response === 'string' ? updateInquiryDto.response.trim().slice(0, 2000) : '';
+        if (updateInquiryDto.status) {
+            if (!Object.values(inquiry_schema_1.InquiryStatus).includes(updateInquiryDto.status)) {
+                throw new common_1.BadRequestException('Unknown status');
+            }
+            inquiry.status = updateInquiryDto.status;
+        }
+        if (response) {
+            inquiry.response = response;
             inquiry.respondedAt = new Date();
             inquiry.respondedBy = user._id;
             inquiry.status = inquiry_schema_1.InquiryStatus.RESPONDED;
         }
         const updatedInquiry = await inquiry.save();
+        if (!response)
+            return updatedInquiry.populate(SHOWN);
         await this.historyService.logActivity({
             userId: user._id,
             activityType: history_schema_1.ActivityType.AGENT_CONTACT,
@@ -205,7 +220,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
             metadata: {
                 inquiryId: inquiry._id,
                 action: 'response',
-                response: updateInquiryDto.response?.substring(0, 100) + '...',
+                response: response.substring(0, 100) + '...',
             },
         });
         try {
@@ -218,7 +233,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
                 return u.toString();
             })();
             if (targetUserId) {
-                const snippet = updateInquiryDto.response ? updateInquiryDto.response.substring(0, 120) : undefined;
+                const snippet = response.substring(0, 120);
                 await this.notificationsService.createInquiryResponseNotification(targetUserId, inquiry._id.toString(), inquiry.propertyId.toString(), user.name || 'An agent', snippet);
             }
             else {
@@ -228,7 +243,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
         catch (error) {
             this.logger.error(`Failed to notify user about agent response: ${error.message}`);
         }
-        return updatedInquiry.populate('propertyId userId agentId');
+        return updatedInquiry.populate(SHOWN);
     }
     async remove(id, user) {
         const inquiry = await this.inquiryModel.findById(id);

@@ -26,6 +26,7 @@ export declare class Post {
     tags: Types.ObjectId[];
     status: PostStatus;
     postType: PostType;
+    lang?: 'en' | 'fr';
     coverImage: {
         url: string;
         publicId: string;

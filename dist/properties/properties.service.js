@@ -36,6 +36,7 @@ const history_schema_1 = require("../history/schemas/history.schema");
 const user_interactions_service_1 = require("../user-interactions/user-interactions.service");
 const user_interaction_schema_1 = require("../user-interactions/schemas/user-interaction.schema");
 const regex_util_1 = require("../common/regex.util");
+const city_util_1 = require("../common/city.util");
 const nearby_service_1 = require("../geocoding/nearby.service");
 const calendar_hold_1 = require("../bookings/calendar-hold");
 const event_hall_1 = require("./event-hall");
@@ -254,7 +255,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 maxNights: createPropertyDto.maxNights ?? 365,
                 cleaningFee: createPropertyDto.cleaningFee ?? 0,
                 serviceFee: createPropertyDto.serviceFee ?? 0,
-                city: createPropertyDto.city.trim().toLowerCase(),
+                city: (0, city_util_1.townOf)(createPropertyDto),
                 country: geo_util_1.LISTING_COUNTRY,
                 shortTermAmenities: createPropertyDto.shortTermAmenities ?? {},
                 houseRules: createPropertyDto.houseRules ?? {},
@@ -503,7 +504,13 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
                 });
             }
             if (typeof updatePropertyDto.city === 'string') {
-                updatePropertyDto.city = updatePropertyDto.city.trim().toLowerCase();
+                const [lng, lat] = property.location?.coordinates ?? [];
+                updatePropertyDto.city = (0, city_util_1.townOf)({
+                    city: updatePropertyDto.city,
+                    address: updatePropertyDto.address ?? property.address,
+                    latitude: updatePropertyDto.latitude ?? lat,
+                    longitude: updatePropertyDto.longitude ?? lng,
+                });
             }
             if (updatePropertyDto.listingType !== undefined &&
                 updatePropertyDto.listingType !== property.listingType &&
@@ -586,7 +593,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         if (filters.listingType)
             query.listingType = filters.listingType;
         if (filters.city)
-            query.city = filters.city.trim().toLowerCase();
+            query.city = (0, regex_util_1.cityRegex)(filters.city);
         if (filters.ownerId)
             query.ownerId = new mongoose_2.Types.ObjectId(filters.ownerId);
         if (filters.search) {
@@ -610,6 +617,20 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             this.propertyModel.countDocuments(query),
         ]);
         return { properties: properties, total, page, totalPages: Math.ceil(total / limit) };
+    }
+    async getAdminMap() {
+        const properties = await this.propertyModel
+            .find({}, {
+            title: 1, type: 1, listingType: 1, city: 1, neighborhood: 1, address: 1, price: 1, pricingUnit: 1,
+            location: 1, latitude: 1, longitude: 1, approvalStatus: 1, rejectionReason: 1, isActive: 1,
+            isFeatured: 1, isVerified: 1, isStudentFriendly: 1, ownerId: 1, createdAt: 1, images: { $slice: 1 },
+        })
+            .populate('ownerId', 'name email phoneNumber profilePicture')
+            .sort({ createdAt: -1 })
+            .limit(10_000)
+            .lean()
+            .exec();
+        return { properties, total: properties.length };
     }
     async approveProperty(id, admin) {
         const property = await this.propertyModel.findById(id).select('_id').lean().exec();
@@ -1001,7 +1022,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             if (filters.listingType)
                 query.listingType = filters.listingType;
             if (filters.city)
-                query.city = filters.city.trim().toLowerCase();
+                query.city = (0, regex_util_1.cityRegex)(filters.city);
             if (filters.bedrooms)
                 query['amenities.bedrooms'] = { $gte: filters.bedrooms };
             if (filters.bathrooms)
@@ -1111,7 +1132,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             availability: property_schema_1.PropertyStatus.ACTIVE,
         };
         if (filters.city)
-            query.city = filters.city.trim().toLowerCase();
+            query.city = (0, regex_util_1.cityRegex)(filters.city);
         if (filters.propertyType)
             query.type = filters.propertyType;
         if (filters.pricingUnit)
@@ -1658,7 +1679,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         if (filters.listingType)
             query.listingType = filters.listingType;
         if (filters.city)
-            query.city = filters.city.trim().toLowerCase();
+            query.city = (0, regex_util_1.cityRegex)(filters.city);
         if (filters.neighborhood)
             query.neighborhood = new RegExp((0, regex_util_1.escapeRegex)(filters.neighborhood.trim()), 'i');
         if (filters.bedrooms)
@@ -1726,7 +1747,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         if (filters.listingType)
             query.listingType = filters.listingType;
         if (filters.city)
-            query.city = filters.city.trim().toLowerCase();
+            query.city = (0, regex_util_1.cityRegex)(filters.city);
         if (filters.bedrooms)
             query['amenities.bedrooms'] = { $gte: filters.bedrooms };
         if (filters.bathrooms)

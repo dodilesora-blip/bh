@@ -225,11 +225,13 @@ export class ListingBoostService {
   }
 
   /**
-   * Get property boost history
+   * Boost history of a property: an admin sees all of it, others only the boosts they made
    */
-  async getPropertyBoosts(propertyId: string): Promise<ListingBoost[]> {
+  async getPropertyBoosts(propertyId: string, user: { id: string; role: string }): Promise<ListingBoost[]> {
+    if (!Types.ObjectId.isValid(propertyId)) throw new BadRequestException('Invalid property ID');
+    const mine = user.role === 'admin' ? {} : { userId: new Types.ObjectId(user.id) };
     return this.listingBoostModel
-      .find({ propertyId: new Types.ObjectId(propertyId) })
+      .find({ propertyId: new Types.ObjectId(propertyId), ...mine })
       .sort({ createdAt: -1 })
       .exec();
   }
@@ -253,8 +255,11 @@ export class ListingBoostService {
 
     return this.listingBoostModel
       .find(filter)
+      // Anyone can read this list: no payment details, no private calendar links
+      .select('propertyId boostType status startDate endDate')
       .populate({
         path: 'propertyId',
+        select: '-externalCalendars',
         populate: [
           { path: 'ownerId', select: 'name profilePicture' },
           { path: 'agentId', select: 'name profilePicture agency' },

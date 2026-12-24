@@ -347,6 +347,14 @@ export class PropertiesController {
     return this.propertiesService.getAllPropertiesAdmin(filters, options);
   }
 
+  @Get('admin/map')
+  @Roles(UserRole.ADMIN) @Area('listings')
+  @ApiOperation({ summary: 'Admin: every listing, with only what a map pin needs' })
+  @ApiBearerAuth()
+  async adminMap() {
+    return this.propertiesService.getAdminMap();
+  }
+
   @Patch(':id/approve')
   @Roles(UserRole.ADMIN) @Area('listings')
   @ApiOperation({ summary: 'Admin: Approve a property listing' })

@@ -5,19 +5,17 @@ import { SplitPaymentsService } from './split-payments.service';
 import { SplitPaymentsController } from './split-payments.controller';
 import { SplitPayment, SplitPaymentSchema } from './schemas/split-payment.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
+import { DigitalLease, DigitalLeaseSchema } from '../digital-lease/schemas/digital-lease.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
-// FlutterwaveService lives in PaymentsModule — import the module to access it
-import { PaymentsModule } from '../payments/payments.module';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: SplitPayment.name, schema: SplitPaymentSchema },
       { name: User.name, schema: UserSchema },
+      { name: DigitalLease.name, schema: DigitalLeaseSchema },
     ]),
     NotificationsModule,
-    // Gives us FlutterwaveService via PaymentsModule exports
-    PaymentsModule,
   ],
   controllers: [SplitPaymentsController],
   providers: [SplitPaymentsService],

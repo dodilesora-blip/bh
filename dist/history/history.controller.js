@@ -50,10 +50,16 @@ let HistoryController = class HistoryController {
         }
         return this.historyService.getUserActivity(req.user.id, timeframe ? parseInt(timeframe.toString()) : 30);
     }
-    async getPropertyAnalytics(propertyId, timeframe) {
+    async getPropertyAnalytics(req, propertyId, timeframe) {
+        if (req.user.role !== user_schema_1.UserRole.ADMIN && !(await this.historyService.managesProperty(req.user.id, propertyId))) {
+            throw new common_1.ForbiddenException('Not your listing');
+        }
         return this.historyService.getPropertyAnalytics(propertyId, timeframe ? parseInt(timeframe.toString()) : 30);
     }
-    async getAgentAnalytics(agentId, timeframe) {
+    async getAgentAnalytics(req, agentId, timeframe) {
+        if (req.user.role !== user_schema_1.UserRole.ADMIN && req.user.id !== agentId) {
+            throw new common_1.ForbiddenException('You can only see your own numbers');
+        }
         return this.historyService.getAgentAnalytics(agentId, timeframe ? parseInt(timeframe.toString()) : 30);
     }
     async getDashboardStats(timeframe) {
@@ -142,10 +148,11 @@ __decorate([
     (0, swagger_1.ApiOperation)({ summary: 'Get property analytics' }),
     (0, swagger_1.ApiQuery)({ name: 'timeframe', required: false, type: Number }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Property analytics retrieved successfully' }),
-    __param(0, (0, common_1.Param)('propertyId')),
-    __param(1, (0, common_1.Query)('timeframe')),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('propertyId')),
+    __param(2, (0, common_1.Query)('timeframe')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number]),
+    __metadata("design:paramtypes", [Object, String, Number]),
     __metadata("design:returntype", Promise)
 ], HistoryController.prototype, "getPropertyAnalytics", null);
 __decorate([
@@ -154,10 +161,11 @@ __decorate([
     (0, swagger_1.ApiOperation)({ summary: 'Get agent performance analytics' }),
     (0, swagger_1.ApiQuery)({ name: 'timeframe', required: false, type: Number }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Agent analytics retrieved successfully' }),
-    __param(0, (0, common_1.Param)('agentId')),
-    __param(1, (0, common_1.Query)('timeframe')),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('agentId')),
+    __param(2, (0, common_1.Query)('timeframe')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Number]),
+    __metadata("design:paramtypes", [Object, String, Number]),
     __metadata("design:returntype", Promise)
 ], HistoryController.prototype, "getAgentAnalytics", null);
 __decorate([

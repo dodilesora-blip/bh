@@ -62,6 +62,11 @@ export declare class CheckoutService implements OnModuleInit {
     private releaseBookingHold;
     createPayment(userId: string, dto: CreateCheckoutPaymentDto): Promise<CheckoutPaymentView>;
     private createPurchasePayment;
+    requestRent(tenantUserId: string, r: {
+        cycleId: string;
+        phone: string;
+        operator: 'orange_money' | 'mtn_momo';
+    }): Promise<CheckoutPaymentView>;
     private payInstantly;
     private samePurchase;
     storePurchase(userId: string, dto: StorePurchaseDto): Promise<CheckoutPaymentView>;

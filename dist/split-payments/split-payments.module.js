@@ -13,8 +13,8 @@ const split_payments_service_1 = require("./split-payments.service");
 const split_payments_controller_1 = require("./split-payments.controller");
 const split_payment_schema_1 = require("./schemas/split-payment.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
+const digital_lease_schema_1 = require("../digital-lease/schemas/digital-lease.schema");
 const notifications_module_1 = require("../notifications/notifications.module");
-const payments_module_1 = require("../payments/payments.module");
 let SplitPaymentsModule = class SplitPaymentsModule {
 };
 exports.SplitPaymentsModule = SplitPaymentsModule;
@@ -24,9 +24,9 @@ exports.SplitPaymentsModule = SplitPaymentsModule = __decorate([
             mongoose_1.MongooseModule.forFeature([
                 { name: split_payment_schema_1.SplitPayment.name, schema: split_payment_schema_1.SplitPaymentSchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
+                { name: digital_lease_schema_1.DigitalLease.name, schema: digital_lease_schema_1.DigitalLeaseSchema },
             ]),
             notifications_module_1.NotificationsModule,
-            payments_module_1.PaymentsModule,
         ],
         controllers: [split_payments_controller_1.SplitPaymentsController],
         providers: [split_payments_service_1.SplitPaymentsService],

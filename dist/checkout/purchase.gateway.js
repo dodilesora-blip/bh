@@ -291,6 +291,7 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
             });
             if (result === 'not_possible')
                 return { result, purchase, reason: 'rent_share_not_payable' };
+            await this.payLandlord(payment, purchase);
             return { result, purchase: { ...purchase, endsAt: payment.paidAt ?? new Date() } };
         }
         if (payment.purpose === 'essentials') {
@@ -396,6 +397,32 @@ let PurchaseGateway = PurchaseGateway_1 = class PurchaseGateway {
         const boost = await this.listingBoosts.activateBoost(String(tx._id));
         purchase.endsAt = boost.endDate;
         return { result: 'activated', purchase };
+    }
+    async payLandlord(payment, purchase) {
+        const landlordId = await this.rent.landlordOf(String(purchase.cycleId));
+        if (!landlordId)
+            throw new common_1.NotFoundException('Payment cycle not found');
+        const { fee, landlordShare } = (0, split_payments_service_1.rentSplit)(payment.amount);
+        const reference = `RENT-${payment._id}`;
+        if (landlordShare > 0)
+            await this.walletService.creditOnce(landlordId, landlordShare, `Rent: ${purchase.label ?? ''}`.trim(), reference);
+        if (fee > 0) {
+            await this.transactions.updateOne({ flutterwaveReference: reference, type: transaction_schema_1.TransactionType.COMMISSION }, {
+                $setOnInsert: {
+                    userId: new mongoose_2.Types.ObjectId(landlordId),
+                    amount: fee,
+                    currency: transaction_schema_1.Currency.XAF,
+                    status: transaction_schema_1.TransactionStatus.SUCCESS,
+                    paymentMethod: transaction_schema_1.PaymentMethod.WALLET,
+                    description: `HoroHouse fee (10%) on rent: ${purchase.label ?? ''}`,
+                    metadata: { cycleId: purchase.cycleId, leaseId: purchase.leaseId, rentPaid: payment.amount, landlordShare, checkoutPaymentId: String(payment._id) },
+                    platformFee: fee,
+                    paymentProcessingFee: 0,
+                    netAmount: fee,
+                    completedAt: payment.paidAt ?? new Date(),
+                },
+            }, { upsert: true });
+        }
     }
     async activeBoostFor(propertyId) {
         return this.boosts

@@ -53,6 +53,10 @@ export declare class PropertiesController {
         page: number;
         totalPages: number;
     }>;
+    adminMap(): Promise<{
+        properties: any[];
+        total: number;
+    }>;
     approveProperty(id: string, req: FastifyRequest & {
         user: User;
     }): Promise<import("./schemas/property.schema").Property>;

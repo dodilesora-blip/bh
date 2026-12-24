@@ -31,7 +31,7 @@ import { Property, PropertyDocument } from '../properties/schemas/property.schem
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { BookingChangesService } from '../booking-changes/booking-changes.service';
 import { EssentialsService } from '../essentials/essentials.service';
-import { SplitPaymentsService } from '../split-payments/split-payments.service';
+import { rentSplit, SplitPaymentsService } from '../split-payments/split-payments.service';
 import { normalizeCmPhone } from './momo.util';
 import type { CheckoutPaymentDocument, CheckoutPurchase, CheckoutPurpose } from './schemas/checkout-payment.schema';
 import { HallBookingsService } from '../hall-bookings/hall-bookings.service';
@@ -367,6 +367,9 @@ export class PurchaseGateway {
         paidAt: payment.paidAt,
       });
       if (result === 'not_possible') return { result, purchase, reason: 'rent_share_not_payable' };
+      // Also when 'already_done': the server may have stopped between the rent and the wallet.
+      // An error here makes CamerPay send the confirmation again; nothing is counted twice.
+      await this.payLandlord(payment, purchase);
       return { result, purchase: { ...purchase, endsAt: payment.paidAt ?? new Date() } };
     }
 
@@ -477,6 +480,37 @@ export class PurchaseGateway {
     const boost: any = await this.listingBoosts.activateBoost(String(tx._id));
     purchase.endsAt = boost.endDate;
     return { result: 'activated', purchase };
+  }
+
+  /** Rent paid online: the landlord's part goes to their wallet, HoroHouse keeps its fee */
+  private async payLandlord(payment: CheckoutPaymentDocument, purchase: CheckoutPurchase): Promise<void> {
+    const landlordId = await this.rent.landlordOf(String(purchase.cycleId));
+    if (!landlordId) throw new NotFoundException('Payment cycle not found');
+    const { fee, landlordShare } = rentSplit(payment.amount);
+    const reference = `RENT-${payment._id}`;
+    if (landlordShare > 0) await this.walletService.creditOnce(landlordId, landlordShare, `Rent: ${purchase.label ?? ''}`.trim(), reference);
+    if (fee > 0) {
+      // Counted in HoroHouse's revenue, and shown to the landlord with their payments
+      await this.transactions.updateOne(
+        { flutterwaveReference: reference, type: TransactionType.COMMISSION },
+        {
+          $setOnInsert: {
+            userId: new Types.ObjectId(landlordId),
+            amount: fee,
+            currency: Currency.XAF,
+            status: TransactionStatus.SUCCESS,
+            paymentMethod: PaymentMethod.WALLET,
+            description: `HoroHouse fee (10%) on rent: ${purchase.label ?? ''}`,
+            metadata: { cycleId: purchase.cycleId, leaseId: purchase.leaseId, rentPaid: payment.amount, landlordShare, checkoutPaymentId: String(payment._id) },
+            platformFee: fee,
+            paymentProcessingFee: 0,
+            netAmount: fee,
+            completedAt: payment.paidAt ?? new Date(),
+          },
+        },
+        { upsert: true },
+      );
+    }
   }
 
   /** Whether this listing has a boost running now */

@@ -91,7 +91,7 @@ __decorate([
     __metadata("design:type", Number)
 ], DigitalLease.prototype, "depositAmount", void 0);
 __decorate([
-    (0, mongoose_1.Prop)({ default: 1, min: 1, max: 12 }),
+    (0, mongoose_1.Prop)({ default: 1, min: 0, max: 12 }),
     __metadata("design:type", Number)
 ], DigitalLease.prototype, "advanceMonths", void 0);
 __decorate([

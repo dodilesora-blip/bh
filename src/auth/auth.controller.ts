@@ -62,12 +62,15 @@ export class AuthController {
 
   private setAuthCookies(res: FastifyReply, tokens: AuthTokens) {
     const isProd = process.env.NODE_ENV === 'production';
+    // Set to .horohouse.com once the API is api.horohouse.com, so the website's server sees the session
+    const domain = process.env.AUTH_COOKIE_DOMAIN || undefined;
     if (tokens.accessToken) {
       res.setCookie('access_token', tokens.accessToken, {
         httpOnly: true,
         secure: isProd,
         sameSite: 'lax',
         path: '/',
+        domain,
         maxAge: 7 * 24 * 60 * 60,
       });
     }
@@ -77,14 +80,16 @@ export class AuthController {
         secure: isProd,
         sameSite: 'lax',
         path: '/',
+        domain,
         maxAge: 30 * 24 * 60 * 60,
       });
     }
   }
 
   private clearAuthCookies(res: FastifyReply) {
-    res.clearCookie('access_token', { path: '/' });
-    res.clearCookie('refresh_token', { path: '/' });
+    const domain = process.env.AUTH_COOKIE_DOMAIN || undefined;
+    res.clearCookie('access_token', { path: '/', domain });
+    res.clearCookie('refresh_token', { path: '/', domain });
   }
 
   @Public()

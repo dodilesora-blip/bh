@@ -77,10 +77,10 @@ export class CreateDigitalLeaseDto {
   @Min(0)
   depositAmount?: number;
 
-  @ApiPropertyOptional({ example: 3, description: 'Months paid in advance (1–12)' })
+  @ApiPropertyOptional({ example: 3, description: 'Months paid in advance (0–12, 0 = none)' })
   @IsOptional()
   @IsNumber()
-  @Min(1)
+  @Min(0)
   @Max(12)
   advanceMonths?: number;
 

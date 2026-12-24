@@ -30,7 +30,7 @@ let SplitPaymentsController = class SplitPaymentsController {
         return this.splitPaymentsService.calculateSplit(dto);
     }
     createCycle(req, dto) {
-        return this.splitPaymentsService.createCycle(req.user._id.toString(), dto);
+        return this.splitPaymentsService.createCycleFor(req.user._id.toString(), dto);
     }
     getLandlordCycles(req, status) {
         return this.splitPaymentsService.findByLandlord(req.user._id.toString(), status);
@@ -38,9 +38,6 @@ let SplitPaymentsController = class SplitPaymentsController {
     getCyclesByLease(leaseId, req) {
         const isAdmin = req.user.role === user_schema_1.UserRole.ADMIN;
         return this.splitPaymentsService.findByLease(leaseId, isAdmin ? undefined : req.user._id.toString());
-    }
-    initiateCharge(cycleId, req, dto) {
-        return this.splitPaymentsService.initiateCharge(cycleId, dto, req.user._id.toString());
     }
     recordPayment(cycleId, req, dto) {
         return this.splitPaymentsService.recordPayment(cycleId, dto, req.user._id.toString());
@@ -50,9 +47,6 @@ let SplitPaymentsController = class SplitPaymentsController {
     }
     getCycle(cycleId, req) {
         return this.splitPaymentsService.findByIdFor(cycleId, req.user._id.toString(), req.user.role === user_schema_1.UserRole.ADMIN);
-    }
-    markDisbursed(cycleId, req, body) {
-        return this.splitPaymentsService.markDisbursed(cycleId, req.user._id.toString(), body.disbursementTransactionId);
     }
 };
 exports.SplitPaymentsController = SplitPaymentsController;
@@ -67,7 +61,7 @@ __decorate([
 ], SplitPaymentsController.prototype, "calculate", null);
 __decorate([
     (0, common_1.Post)('cycles'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({ summary: 'Create a billing cycle ledger for a lease' }),
     (0, swagger_1.ApiResponse)({ status: 201, description: 'Cycle created — tenants notified' }),
     __param(0, (0, common_1.Req)()),
@@ -78,7 +72,7 @@ __decorate([
 ], SplitPaymentsController.prototype, "createCycle", null);
 __decorate([
     (0, common_1.Get)('cycles/landlord'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({ summary: 'Get all cycles for the calling landlord' }),
     (0, swagger_1.ApiQuery)({ name: 'status', enum: split_payment_schema_1.SplitPaymentStatus, required: false }),
     __param(0, (0, common_1.Req)()),
@@ -89,7 +83,7 @@ __decorate([
 ], SplitPaymentsController.prototype, "getLandlordCycles", null);
 __decorate([
     (0, common_1.Get)('cycles/lease/:leaseId'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({ summary: 'Get all cycles for a specific lease' }),
     (0, swagger_1.ApiParam)({ name: 'leaseId' }),
     __param(0, (0, common_1.Param)('leaseId')),
@@ -99,21 +93,8 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], SplitPaymentsController.prototype, "getCyclesByLease", null);
 __decorate([
-    (0, common_1.Post)('cycles/:cycleId/charge'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
-    (0, swagger_1.ApiOperation)({ summary: 'Send a MoMo payment request to a specific tenant' }),
-    (0, swagger_1.ApiParam)({ name: 'cycleId' }),
-    (0, swagger_1.ApiResponse)({ status: 201, description: 'MoMo prompt sent — reference returned' }),
-    __param(0, (0, common_1.Param)('cycleId')),
-    __param(1, (0, common_1.Req)()),
-    __param(2, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object, split_payment_dto_1.InitiateTenantChargeDto]),
-    __metadata("design:returntype", void 0)
-], SplitPaymentsController.prototype, "initiateCharge", null);
-__decorate([
     (0, common_1.Patch)('cycles/:cycleId/payment'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.AGENT, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({ summary: 'Record a tenant payment (manual or webhook-triggered)' }),
     (0, swagger_1.ApiParam)({ name: 'cycleId' }),
     __param(0, (0, common_1.Param)('cycleId')),
@@ -141,18 +122,6 @@ __decorate([
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", void 0)
 ], SplitPaymentsController.prototype, "getCycle", null);
-__decorate([
-    (0, common_1.Patch)('cycles/:cycleId/disburse'),
-    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
-    (0, swagger_1.ApiOperation)({ summary: 'Admin: mark a complete cycle as disbursed to landlord' }),
-    (0, swagger_1.ApiParam)({ name: 'cycleId' }),
-    __param(0, (0, common_1.Param)('cycleId')),
-    __param(1, (0, common_1.Req)()),
-    __param(2, (0, common_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object, Object]),
-    __metadata("design:returntype", void 0)
-], SplitPaymentsController.prototype, "markDisbursed", null);
 exports.SplitPaymentsController = SplitPaymentsController = __decorate([
     (0, swagger_1.ApiTags)('Split Payments'),
     (0, swagger_1.ApiBearerAuth)('JWT-auth'),

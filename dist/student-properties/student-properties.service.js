@@ -121,8 +121,9 @@ let StudentPropertiesService = StudentPropertiesService_1 = class StudentPropert
         const [properties, total] = await Promise.all([
             this.propertyModel
                 .find(filter)
-                .populate('ownerId', 'name phoneNumber profilePicture averageRating')
-                .populate('agentId', 'name phoneNumber profilePicture agency')
+                .select('-externalCalendars -contactPhone -publishedBy -hostConfirmedAt -awaitingHostConfirmation')
+                .populate('ownerId', 'name profilePicture averageRating')
+                .populate('agentId', 'name profilePicture agency')
                 .sort(sort)
                 .skip(skip)
                 .limit(limit)

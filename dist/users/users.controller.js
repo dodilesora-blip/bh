@@ -270,7 +270,10 @@ let UsersController = class UsersController {
     async getLandlordById(id) {
         return this.usersService.getLandlordById(id);
     }
-    async getLandlordStats(id) {
+    async getLandlordStats(id, req) {
+        if (req.user.role !== user_schema_1.UserRole.ADMIN && req.user.id !== id) {
+            throw new common_1.ForbiddenException('You can only view your own figures');
+        }
         return this.usersService.getLandlordStats(id);
     }
     async getLandlordProperties(id, status, page, limit) {
@@ -750,12 +753,13 @@ __decorate([
 ], UsersController.prototype, "getLandlordById", null);
 __decorate([
     (0, common_1.Get)('landlords/:id/stats'),
-    (0, roles_guard_2.Public)(),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.LANDLORD, user_schema_1.UserRole.ADMIN),
     (0, swagger_1.ApiOperation)({ summary: 'Get landlord statistics' }),
     (0, swagger_1.ApiResponse)({ status: 200, description: 'Landlord stats retrieved successfully' }),
     __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], UsersController.prototype, "getLandlordStats", null);
 __decorate([

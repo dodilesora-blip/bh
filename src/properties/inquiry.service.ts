@@ -43,6 +43,14 @@ export interface InquiryOptions {
   sortOrder?: 'asc' | 'desc';
 }
 
+// What each side sees of the other. Whole accounts used to go out here, with ID papers and payout details.
+const PERSON = 'name email phoneNumber profilePicture';
+const SHOWN = [
+  { path: 'propertyId', select: '-externalCalendars' },
+  { path: 'userId', select: PERSON },
+  { path: 'agentId', select: PERSON },
+];
+
 @Injectable()
 export class InquiryService {
   private readonly logger = new Logger(InquiryService.name);
@@ -97,7 +105,7 @@ export class InquiryService {
       status: InquiryStatus.PENDING,
       createdAt: { $gte: new Date(Date.now() - 7 * 86_400_000) },
     });
-    if (open) return open.populate('propertyId userId agentId');
+    if (open) return open.populate(SHOWN);
 
     // Create inquiry
     const inquiry = new this.inquiryModel({
@@ -144,7 +152,7 @@ export class InquiryService {
       this.logger.error(`Failed to create inquiry notification: ${error.message}`);
     }
 
-    return savedInquiry.populate('propertyId userId agentId');
+    return savedInquiry.populate(SHOWN);
   }
 
   /**
@@ -194,7 +202,7 @@ export class InquiryService {
     const [inquiries, total] = await Promise.all([
       this.inquiryModel
         .find(query)
-        .populate('propertyId', 'title price type images location')
+        .populate('propertyId', 'title price type listingType city neighborhood images slug')
         .populate('userId', 'name email phoneNumber profilePicture')
         .populate('agentId', 'name email phoneNumber profilePicture')
         .sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1 })
@@ -215,7 +223,7 @@ export class InquiryService {
   async findOne(id: string, user: User): Promise<Inquiry> {
     const inquiry = await this.inquiryModel
       .findById(id)
-      .populate('propertyId')
+      .populate('propertyId', '-externalCalendars')
       .populate('userId', 'name email phoneNumber profilePicture')
       .populate('agentId', 'name email phoneNumber profilePicture');
 
@@ -275,16 +283,27 @@ export class InquiryService {
       throw new ForbiddenException('Access denied');
     }
 
-    // Update inquiry
-    Object.assign(inquiry, updateInquiryDto);
+    // Only the answer and the status: copying the whole body let an agent change who asked,
+    // which listing it was about, or the message itself
+    const response = typeof updateInquiryDto.response === 'string' ? updateInquiryDto.response.trim().slice(0, 2000) : '';
+    if (updateInquiryDto.status) {
+      if (!Object.values(InquiryStatus).includes(updateInquiryDto.status)) {
+        throw new BadRequestException('Unknown status');
+      }
+      inquiry.status = updateInquiryDto.status;
+    }
 
-    if (updateInquiryDto.response) {
+    if (response) {
+      inquiry.response = response;
       inquiry.respondedAt = new Date();
       inquiry.respondedBy = user._id;
       inquiry.status = InquiryStatus.RESPONDED;
     }
 
     const updatedInquiry = await inquiry.save();
+
+    // Nobody replied: closing or reopening an inquiry is not an answer to announce
+    if (!response) return updatedInquiry.populate(SHOWN);
 
     // Log activity
     await this.historyService.logActivity({
@@ -294,7 +313,7 @@ export class InquiryService {
       metadata: {
         inquiryId: inquiry._id,
         action: 'response',
-        response: updateInquiryDto.response?.substring(0, 100) + '...',
+        response: response.substring(0, 100) + '...',
       },
     });
 
@@ -310,7 +329,7 @@ export class InquiryService {
 
       if (targetUserId) {
         // Use a short snippet of the response as the notification message
-        const snippet = updateInquiryDto.response ? updateInquiryDto.response.substring(0, 120) : undefined;
+        const snippet = response.substring(0, 120);
         await this.notificationsService.createInquiryResponseNotification(
           targetUserId,
           (inquiry._id as Types.ObjectId).toString(),
@@ -325,7 +344,7 @@ export class InquiryService {
       this.logger.error(`Failed to notify user about agent response: ${error.message}`);
     }
 
-    return updatedInquiry.populate('propertyId userId agentId');
+    return updatedInquiry.populate(SHOWN);
   }
 
   async remove(id: string, user: User): Promise<void> {

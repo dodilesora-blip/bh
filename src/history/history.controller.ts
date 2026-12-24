@@ -7,6 +7,7 @@ import {
   Param,
   Req,
   UnauthorizedException,
+  ForbiddenException,
   UseGuards
 } from '@nestjs/common';
 import {
@@ -133,9 +134,14 @@ export class HistoryController {
   @ApiQuery({ name: 'timeframe', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'Property analytics retrieved successfully' })
   async getPropertyAnalytics(
+    @Req() req: any,
     @Param('propertyId') propertyId: string,
     @Query('timeframe') timeframe?: number,
   ) {
+    // Anyone can choose the agent role, so the role alone isn't enough: only their own listings
+    if (req.user.role !== UserRole.ADMIN && !(await this.historyService.managesProperty(req.user.id, propertyId))) {
+      throw new ForbiddenException('Not your listing');
+    }
     return this.historyService.getPropertyAnalytics(
       propertyId,
       timeframe ? parseInt(timeframe.toString()) : 30,
@@ -148,9 +154,13 @@ export class HistoryController {
   @ApiQuery({ name: 'timeframe', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'Agent analytics retrieved successfully' })
   async getAgentAnalytics(
+    @Req() req: any,
     @Param('agentId') agentId: string,
     @Query('timeframe') timeframe?: number,
   ) {
+    if (req.user.role !== UserRole.ADMIN && req.user.id !== agentId) {
+      throw new ForbiddenException('You can only see your own numbers');
+    }
     return this.historyService.getAgentAnalytics(
       agentId,
       timeframe ? parseInt(timeframe.toString()) : 30,

@@ -48,7 +48,8 @@ import {
   SetCalendarPricesDto,
   AddExternalCalendarDto,
 } from './dto/property.dto';
-import { escapeRegex } from '../common/regex.util';
+import { cityRegex, escapeRegex } from '../common/regex.util';
+import { townOf } from '../common/city.util';
 import { NearbyService, NearbyPlace, NEARBY_RADIUS } from '../geocoding/nearby.service';
 import { calendarHoldFilter } from '../bookings/calendar-hold';
 import { cleanEventHall, hallFromPrice } from './event-hall';
@@ -394,7 +395,8 @@ export class PropertiesService implements OnModuleInit {
         maxNights: createPropertyDto.maxNights ?? 365,
         cleaningFee: createPropertyDto.cleaningFee ?? 0,
         serviceFee: createPropertyDto.serviceFee ?? 0,
-        city: createPropertyDto.city.trim().toLowerCase(),
+        // The real town, even when the map answered with a district or a region
+        city: townOf(createPropertyDto),
         country: LISTING_COUNTRY,
         shortTermAmenities: createPropertyDto.shortTermAmenities ?? {},
         houseRules: createPropertyDto.houseRules ?? {},
@@ -733,7 +735,13 @@ export class PropertiesService implements OnModuleInit {
 
       if (typeof updatePropertyDto.city === 'string') {
         // Search matches cities in lower case (create already does this)
-        updatePropertyDto.city = updatePropertyDto.city.trim().toLowerCase();
+        const [lng, lat] = (property as any).location?.coordinates ?? [];
+        updatePropertyDto.city = townOf({
+          city: updatePropertyDto.city,
+          address: updatePropertyDto.address ?? (property as any).address,
+          latitude: updatePropertyDto.latitude ?? lat,
+          longitude: updatePropertyDto.longitude ?? lng,
+        });
       }
 
       // Short-term → rent / sale would strand guests who already booked
@@ -854,7 +862,7 @@ export class PropertiesService implements OnModuleInit {
     if (filters.approvalStatus) query.approvalStatus = filters.approvalStatus;
     if (filters.propertyType) query.type = filters.propertyType;
     if (filters.listingType) query.listingType = filters.listingType;
-    if (filters.city) query.city = filters.city.trim().toLowerCase();
+    if (filters.city) query.city = cityRegex(filters.city);
     if (filters.ownerId) query.ownerId = new Types.ObjectId(filters.ownerId);
     if (filters.search) {
       query.$or = [
@@ -880,6 +888,22 @@ export class PropertiesService implements OnModuleInit {
     ]);
 
     return { properties: properties as unknown as Property[], total, page, totalPages: Math.ceil(total / limit) };
+  }
+
+  /** Every listing for the admin's map, whatever its status. Light: one photo, no description or calendar. */
+  async getAdminMap(): Promise<{ properties: any[]; total: number }> {
+    const properties = await this.propertyModel
+      .find({}, {
+        title: 1, type: 1, listingType: 1, city: 1, neighborhood: 1, address: 1, price: 1, pricingUnit: 1,
+        location: 1, latitude: 1, longitude: 1, approvalStatus: 1, rejectionReason: 1, isActive: 1,
+        isFeatured: 1, isVerified: 1, isStudentFriendly: 1, ownerId: 1, createdAt: 1, images: { $slice: 1 },
+      })
+      .populate('ownerId', 'name email phoneNumber profilePicture')
+      .sort({ createdAt: -1 })
+      .limit(10_000)
+      .lean()
+      .exec();
+    return { properties, total: properties.length };
   }
 
   async approveProperty(id: string, admin: User): Promise<Property> {
@@ -1401,7 +1425,7 @@ export class PropertiesService implements OnModuleInit {
       }
       if (filters.propertyType) query.type = filters.propertyType;
       if (filters.listingType) query.listingType = filters.listingType;
-      if (filters.city) query.city = filters.city.trim().toLowerCase();
+      if (filters.city) query.city = cityRegex(filters.city);
       if (filters.bedrooms) query['amenities.bedrooms'] = { $gte: filters.bedrooms };
       if (filters.bathrooms) query['amenities.bathrooms'] = { $gte: filters.bathrooms };
       if (filters.amenities?.length) {
@@ -1560,7 +1584,7 @@ export class PropertiesService implements OnModuleInit {
       availability: PropertyStatus.ACTIVE,
     };
 
-    if (filters.city) query.city = filters.city.trim().toLowerCase();
+    if (filters.city) query.city = cityRegex(filters.city);
     if (filters.propertyType) query.type = filters.propertyType;
     if (filters.pricingUnit) query.pricingUnit = filters.pricingUnit;
     if (filters.cancellationPolicy) query.cancellationPolicy = filters.cancellationPolicy;
@@ -2221,7 +2245,7 @@ export class PropertiesService implements OnModuleInit {
     }
     if (filters.propertyType) query.type = filters.propertyType;
     if (filters.listingType) query.listingType = filters.listingType;
-    if (filters.city) query.city = filters.city.trim().toLowerCase();
+    if (filters.city) query.city = cityRegex(filters.city);
     if (filters.neighborhood) query.neighborhood = new RegExp(escapeRegex(filters.neighborhood.trim()), 'i');
     if (filters.bedrooms) query['amenities.bedrooms'] = { $gte: filters.bedrooms };
     if (filters.bathrooms) query['amenities.bathrooms'] = { $gte: filters.bathrooms };
@@ -2280,7 +2304,7 @@ export class PropertiesService implements OnModuleInit {
     }
     if (filters.propertyType) query.type = filters.propertyType;
     if (filters.listingType) query.listingType = filters.listingType;
-    if (filters.city) query.city = filters.city.trim().toLowerCase();
+    if (filters.city) query.city = cityRegex(filters.city);
     if (filters.bedrooms) query['amenities.bedrooms'] = { $gte: filters.bedrooms };
     if (filters.bathrooms) query['amenities.bathrooms'] = { $gte: filters.bathrooms };
     return query;

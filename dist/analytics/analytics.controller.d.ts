@@ -15,7 +15,7 @@ export declare class AnalyticsController {
             inquiries: number;
             saves: number;
         }[];
-        granularity: "week" | "day" | "month";
+        granularity: "month" | "day" | "week";
     }>;
     getKPIs(req: any, startDate?: string, endDate?: string): Promise<{
         savedProperties: number;

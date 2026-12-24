@@ -169,9 +169,12 @@ let ListingBoostService = ListingBoostService_1 = class ListingBoostService {
             .sort({ createdAt: -1 })
             .exec();
     }
-    async getPropertyBoosts(propertyId) {
+    async getPropertyBoosts(propertyId, user) {
+        if (!mongoose_2.Types.ObjectId.isValid(propertyId))
+            throw new common_1.BadRequestException('Invalid property ID');
+        const mine = user.role === 'admin' ? {} : { userId: new mongoose_2.Types.ObjectId(user.id) };
         return this.listingBoostModel
-            .find({ propertyId: new mongoose_2.Types.ObjectId(propertyId) })
+            .find({ propertyId: new mongoose_2.Types.ObjectId(propertyId), ...mine })
             .sort({ createdAt: -1 })
             .exec();
     }
@@ -186,8 +189,10 @@ let ListingBoostService = ListingBoostService_1 = class ListingBoostService {
         }
         return this.listingBoostModel
             .find(filter)
+            .select('propertyId boostType status startDate endDate')
             .populate({
             path: 'propertyId',
+            select: '-externalCalendars',
             populate: [
                 { path: 'ownerId', select: 'name profilePicture' },
                 { path: 'agentId', select: 'name profilePicture agency' },

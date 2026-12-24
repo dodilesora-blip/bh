@@ -112,6 +112,10 @@ export declare class PropertiesService implements OnModuleInit {
         page: number;
         totalPages: number;
     }>;
+    getAdminMap(): Promise<{
+        properties: any[];
+        total: number;
+    }>;
     approveProperty(id: string, admin: User): Promise<Property>;
     rejectProperty(id: string, reason: string | undefined, admin: User): Promise<Property>;
     remove(id: string, user: User): Promise<void>;

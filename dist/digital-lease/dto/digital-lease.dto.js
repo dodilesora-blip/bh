@@ -99,10 +99,10 @@ __decorate([
     __metadata("design:type", Number)
 ], CreateDigitalLeaseDto.prototype, "depositAmount", void 0);
 __decorate([
-    (0, swagger_1.ApiPropertyOptional)({ example: 3, description: 'Months paid in advance (1–12)' }),
+    (0, swagger_1.ApiPropertyOptional)({ example: 3, description: 'Months paid in advance (0–12, 0 = none)' }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsNumber)(),
-    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Min)(0),
     (0, class_validator_1.Max)(12),
     __metadata("design:type", Number)
 ], CreateDigitalLeaseDto.prototype, "advanceMonths", void 0);
