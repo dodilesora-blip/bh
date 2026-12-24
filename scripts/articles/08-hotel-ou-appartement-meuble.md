@@ -3,7 +3,6 @@ slug: hotel-ou-appartement-meuble
 lang: fr
 category: smart-living-tips
 type: article
-art: hotel sofa suitcase
 tags: Séjour, Hôtel, Appartement meublé
 metaTitle: Hôtel ou appartement meublé : lequel choisir ?
 metaDescription: Durée, budget, cuisine, accueil : comparez hôtel et appartement meublé au Cameroun et choisissez selon votre voyage.

@@ -3,7 +3,6 @@ slug: studio-meuble-yaounde
 lang: fr
 category: smart-living-tips
 type: article
-art: bed house-evening star
 city: Yaoundé
 tags: Yaoundé, Studio meublé, Séjour
 metaTitle: Studio meublé à Yaoundé : prix et conseils

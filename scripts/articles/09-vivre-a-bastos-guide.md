@@ -3,7 +3,6 @@ slug: vivre-a-bastos-guide
 lang: fr
 category: real-estate-guides
 type: neighborhood_guide
-art: building globe pin
 city: Yaoundé
 hood: Bastos
 tags: Yaoundé, Bastos, Quartier

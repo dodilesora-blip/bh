@@ -3,7 +3,6 @@ slug: louer-salle-de-fete-yaounde
 lang: fr
 category: smart-living-tips
 type: article
-art: balloons calendar coins
 city: Yaoundé
 tags: Yaoundé, Salle de fête, Événement
 metaTitle: Louer une salle de fête à Yaoundé : le guide

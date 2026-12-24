@@ -3,7 +3,6 @@ slug: colocation-etudiante
 lang: fr
 category: smart-living-tips
 type: article
-art: people house-day chat
 tags: Étudiants, Colocation, Conseils
 metaTitle: Colocation étudiante au Cameroun : réussir à deux
 metaDescription: Questions à poser, règles à écrire, partage des frais : comment réussir une colocation étudiante au Cameroun.

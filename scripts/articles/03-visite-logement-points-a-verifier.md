@@ -3,7 +3,6 @@ slug: visite-logement-points-a-verifier
 lang: fr
 category: real-estate-guides
 type: article
-art: clipboard search house
 tags: Location, Visite, Conseils
 metaTitle: Visite d’un logement : 15 points à vérifier
 metaDescription: Eau, électricité, murs, voisinage, papiers : la liste simple à garder sur votre téléphone pendant la visite d’un logement au Cameroun.

@@ -3,7 +3,6 @@ slug: moving-to-yaounde
 lang: en
 category: real-estate-guides
 type: neighborhood_guide
-art: box house-day key
 city: Yaoundé
 tags: Yaoundé, Renting, Areas
 metaTitle: Moving to Yaoundé: housing, areas and costs

@@ -3,7 +3,6 @@ slug: appartement-meuble-douala-prix
 lang: fr
 category: smart-living-tips
 type: article
-art: sofa coins house-night
 city: Douala
 tags: Douala, Appartement meublé, Prix
 metaTitle: Appartement meublé à Douala : prix par nuit

@@ -3,7 +3,6 @@ slug: earn-from-furnished-apartment-cameroon
 lang: en
 category: investment-wealth-building
 type: article
-art: house-evening coins chart
 tags: Hosts, Short stays, Advice
 metaTitle: How to earn from a furnished apartment in Cameroon
 metaDescription: Work out your real income, set a nightly price, furnish what guests need and get paid safely: a guide for hosts in Cameroon.

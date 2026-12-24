@@ -3,7 +3,6 @@ slug: avoid-rental-scams-cameroon
 lang: en
 category: real-estate-guides
 type: fraud_alert
-art: shield search phone
 tags: Safety, Renting, Advice
 metaTitle: How to avoid rental scams in Cameroon
 metaDescription: Fake landlords, visit fees and prices too good to be true: how rental scams work in Cameroon and how to protect your money.

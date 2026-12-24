@@ -121,7 +121,7 @@ let InsightsAdminService = class InsightsAdminService {
         const post = await this.postModel.findById(id);
         if (!post)
             throw new common_1.NotFoundException('Article not found');
-        if (dto.title && dto.title !== post.title) {
+        if (dto.title && dto.title !== post.title && !post.publishedAt) {
             post.slug = await this.seoService.generateSlug(dto.title, id);
         }
         if (dto.content) {

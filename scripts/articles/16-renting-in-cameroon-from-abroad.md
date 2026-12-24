@@ -3,7 +3,6 @@ slug: renting-in-cameroon-from-abroad
 lang: en
 category: diaspora-international-buyers
 type: article
-art: plane globe key
 tags: Diaspora, Renting, Advice
 metaTitle: Renting in Cameroon from abroad: diaspora guide
 metaDescription: Coming home for the holidays or for good? How to find, check and pay for a home in Cameroon from abroad without being cheated.

@@ -3,7 +3,6 @@ slug: how-booking-on-horohouse-works
 lang: en
 category: horohouse-updates-innovation
 type: article
-art: calendar phone key
 tags: HoroHouse, Booking, Payment
 metaTitle: How booking on HoroHouse works, step by step
 metaDescription: From search to check-in: how to book a stay on HoroHouse, pay with Mobile Money or card, cancel, and get help if something is wrong.

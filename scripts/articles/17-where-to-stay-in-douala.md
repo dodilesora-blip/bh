@@ -3,7 +3,6 @@ slug: where-to-stay-in-douala
 lang: en
 category: smart-living-tips
 type: neighborhood_guide
-art: suitcase trip-map hotel
 city: Douala
 tags: Douala, Stays, Areas
 metaTitle: Where to stay in Douala: areas and prices

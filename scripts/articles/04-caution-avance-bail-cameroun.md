@@ -3,7 +3,6 @@ slug: caution-avance-bail-cameroun
 lang: fr
 category: real-estate-guides
 type: article
-art: lock coins clipboard
 tags: Location, Bail, Caution
 metaTitle: Caution, avance et bail au Cameroun : le guide
 metaDescription: Différence entre caution et avance, contenu d’un bail, état des lieux et reçus : ce qu’il faut régler avant de signer au Cameroun.

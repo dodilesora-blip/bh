@@ -3,7 +3,6 @@ slug: louer-douala-quartiers-budget
 lang: fr
 category: real-estate-guides
 type: neighborhood_guide
-art: building coins pin
 city: Douala
 tags: Douala, Location, Prix
 metaTitle: Louer à Douala : quel quartier pour quel budget ?

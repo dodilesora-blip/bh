@@ -3,7 +3,6 @@ slug: proprietaires-louer-plus-vite
 lang: fr
 category: investment-wealth-building
 type: article
-art: camera chart house
 tags: Propriétaires, Annonce, Conseils
 metaTitle: Louer plus vite : photos, prix et annonce
 metaDescription: Titre, photos, prix, réponse : les gestes simples qui aident les propriétaires et hôtes au Cameroun à louer plus vite.

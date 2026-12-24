@@ -113,7 +113,8 @@ export class InsightsAdminService {
     const post = await this.postModel.findById(id);
     if (!post) throw new NotFoundException('Article not found');
 
-    if (dto.title && dto.title !== post.title) {
+    // A published article keeps its address: links and Google already point to it
+    if (dto.title && dto.title !== post.title && !post.publishedAt) {
       post.slug = await this.seoService.generateSlug(dto.title, id);
     }
 

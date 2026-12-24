@@ -3,7 +3,6 @@ slug: arnaques-location-signes
 lang: fr
 category: real-estate-guides
 type: fraud_alert
-art: shield phone lock
 tags: Sécurité, Location, Conseils
 metaTitle: Arnaques à la location au Cameroun : 8 signes
 metaDescription: Faux propriétaire, frais de visite, prix trop bas : les 8 signes d’une arnaque à la location et ce qu’il faut faire si vous avez déjà payé.

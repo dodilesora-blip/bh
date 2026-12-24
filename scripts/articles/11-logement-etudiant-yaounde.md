@@ -3,7 +3,6 @@ slug: logement-etudiant-yaounde
 lang: fr
 category: real-estate-guides
 type: article
-art: cap bed key
 city: Yaoundé
 tags: Yaoundé, Étudiants, Location
 metaTitle: Logement étudiant à Yaoundé : prix et conseils

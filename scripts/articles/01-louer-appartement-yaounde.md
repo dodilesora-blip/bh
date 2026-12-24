@@ -3,7 +3,6 @@ slug: louer-appartement-yaounde
 lang: fr
 category: real-estate-guides
 type: neighborhood_guide
-art: house-day key pin
 city: Yaoundé
 tags: Yaoundé, Location, Prix
 metaTitle: Louer un appartement à Yaoundé : quartiers et prix

@@ -3,7 +3,6 @@ slug: ngousso-mfandena-mendong-ou-loger
 lang: fr
 category: smart-living-tips
 type: neighborhood_guide
-art: trip-map house pin
 city: Yaoundé
 tags: Yaoundé, Quartier, Séjour
 metaTitle: Ngousso, Mfandena, Mendong : où loger à Yaoundé ?
