@@ -35,12 +35,4 @@ export declare class ListingBoost {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const ListingBoostSchema: import("mongoose").Schema<ListingBoost, import("mongoose").Model<ListingBoost, any, any, any, Document<unknown, any, ListingBoost, any, {}> & ListingBoost & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, ListingBoost, Document<unknown, {}, import("mongoose").FlatRecord<ListingBoost>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<ListingBoost> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const ListingBoostSchema: mongoose.Schema<TClass>;

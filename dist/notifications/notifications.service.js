@@ -12,13 +12,13 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var NotificationsService_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NotificationsService = void 0;
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const notification_schema_1 = require("./schemas/notification.schema");
-const admin_send_notification_dto_1 = require("./dto/admin-send-notification.dto");
 const notifications_gateway_1 = require("./notifications.gateway");
 const push_copy_1 = require("./push-copy");
 const push_notifications_service_1 = require("./push-notifications.service");
@@ -785,98 +785,6 @@ let NotificationsService = class NotificationsService {
             },
         });
     }
-    async adminSendNotification(adminId, dto) {
-        this.logger.log(`[Admin] Admin ${adminId} sending notification: target=${dto.target}, channel=${dto.channel}`);
-        const users = await this.resolveTargetUsers(dto);
-        if (users.length === 0) {
-            this.logger.warn(`[Admin] No users found for target=${dto.target}`);
-            return { sent: 0, channel: dto.channel ?? 'push', target: dto.target };
-        }
-        const channel = dto.channel ?? admin_send_notification_dto_1.AdminNotifChannel.PUSH;
-        const type = dto.type ?? notification_schema_1.NotificationType.SYSTEM;
-        let sentCount = 0;
-        if (channel === admin_send_notification_dto_1.AdminNotifChannel.PUSH || channel === admin_send_notification_dto_1.AdminNotifChannel.BOTH) {
-            const userIds = users.map(u => u._id.toString());
-            try {
-                await this.createBulk(userIds, {
-                    type,
-                    title: dto.title,
-                    message: dto.message,
-                    link: dto.link,
-                    metadata: {
-                        ...dto.metadata,
-                        sentByAdmin: adminId,
-                    },
-                });
-                sentCount = userIds.length;
-                this.logger.log(`[Admin] Push notifications sent to ${userIds.length} users`);
-            }
-            catch (err) {
-                this.logger.error(`[Admin] Bulk push send failed: ${err?.message}`);
-            }
-            for (const uid of userIds) {
-                try {
-                    await this.pushNotificationsService.sendToUser(uid, {
-                        title: dto.title,
-                        body: dto.message,
-                        data: { route: dto.link },
-                    });
-                }
-                catch (pushErr) {
-                    this.logger.warn(`[Admin] Push to user ${uid} failed: ${pushErr?.message}`);
-                }
-            }
-        }
-        if (channel === admin_send_notification_dto_1.AdminNotifChannel.EMAIL || channel === admin_send_notification_dto_1.AdminNotifChannel.BOTH) {
-            let emailsSent = 0;
-            for (const user of users) {
-                const email = user.email;
-                if (!email)
-                    continue;
-                try {
-                    const displayName = user.name ?? '';
-                    await this.emailService.sendAdminNotificationEmail(email, displayName, dto.title, dto.message, dto.link);
-                    emailsSent++;
-                }
-                catch (emailErr) {
-                    this.logger.warn(`[Admin] Email to ${email} failed: ${emailErr?.message}`);
-                }
-            }
-            this.logger.log(`[Admin] Emails sent: ${emailsSent}/${users.length}`);
-            if (channel === admin_send_notification_dto_1.AdminNotifChannel.EMAIL) {
-                sentCount = emailsSent;
-            }
-        }
-        return {
-            sent: sentCount,
-            channel,
-            target: dto.target === admin_send_notification_dto_1.AdminNotifTarget.ROLE
-                ? `role:${dto.role}`
-                : dto.target === admin_send_notification_dto_1.AdminNotifTarget.USERS
-                    ? `users:${dto.userIds?.length ?? 0}`
-                    : 'all',
-        };
-    }
-    async resolveTargetUsers(dto) {
-        const projection = { _id: 1, email: 1, name: 1 };
-        switch (dto.target) {
-            case admin_send_notification_dto_1.AdminNotifTarget.ALL:
-                return this.userModel.find({}, projection).lean().exec();
-            case admin_send_notification_dto_1.AdminNotifTarget.ROLE:
-                if (!dto.role)
-                    throw new common_1.BadRequestException('Role is required when target is "role"');
-                return this.userModel.find({ role: dto.role }, projection).lean().exec();
-            case admin_send_notification_dto_1.AdminNotifTarget.USERS:
-                if (!dto.userIds?.length)
-                    throw new common_1.BadRequestException('userIds required when target is "users"');
-                const objectIds = dto.userIds
-                    .filter(id => mongoose_2.Types.ObjectId.isValid(id))
-                    .map(id => new mongoose_2.Types.ObjectId(id));
-                return this.userModel.find({ _id: { $in: objectIds } }, projection).lean().exec();
-            default:
-                throw new common_1.BadRequestException(`Unknown target: ${dto.target}`);
-        }
-    }
     async notifyAdmins(params) {
         try {
             const admins = await this.userModel
@@ -902,7 +810,7 @@ let NotificationsService = class NotificationsService {
                 if (a.email) {
                     this.emailService
                         .sendAdminNotificationEmail(a.email, a.name || a.email, params.title, params.message, params.link)
-                        .catch((e) => this.logger.warn(`[AdminAlert] email to ${a.email} failed: ${e?.message}`));
+                        .catch((e) => this.logger.warn(`[AdminAlert] email to ${a._id} failed: ${e?.message}`));
                 }
             }
             this.logger.warn(`[AdminAlert] ${params.title} — sent to ${ids.length} admin(s)`);
@@ -921,10 +829,7 @@ exports.NotificationsService = NotificationsService = NotificationsService_1 = _
     __param(0, (0, mongoose_1.InjectModel)(notification_schema_1.Notification.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(2, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        notifications_gateway_1.NotificationsGateway,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, notifications_gateway_1.NotificationsGateway,
         push_notifications_service_1.PushNotificationsService,
         email_service_1.EmailService])
 ], NotificationsService);

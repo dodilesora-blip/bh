@@ -1,5 +1,5 @@
 import { WalletService } from '../payments/services/wallet.service';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { ModuleRef } from '@nestjs/core';
 import { PropertyDocument } from '../properties/schemas/property.schema';
 import { User } from '../users/schemas/user.schema';
@@ -48,32 +48,12 @@ export declare class HallBookingsService {
         slot: HallSlot;
     }[]>;
     request(input: RequestHallInput, user: User): Promise<HallBooking>;
-    mine(user: User): Promise<(import("mongoose").FlattenMaps<HallBookingDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    })[]>;
-    hosting(user: User): Promise<(import("mongoose").FlattenMaps<HallBookingDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    })[]>;
-    findOne(id: string, user: User): Promise<(import("mongoose").FlattenMaps<HallBookingDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
+    mine(user: User): any;
+    hosting(user: User): any;
+    findOne(id: string, user: User): Promise<any>;
     accept(id: string, user: User): Promise<any>;
-    decline(id: string, reason: string | undefined, user: User): Promise<(import("mongoose").FlattenMaps<HallBookingDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
-    cancel(id: string, reason: string | undefined, user: User): Promise<(import("mongoose").FlattenMaps<HallBookingDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
+    decline(id: string, reason: string | undefined, user: User): Promise<any>;
+    cancel(id: string, reason: string | undefined, user: User): Promise<any>;
     private load;
     private assertHost;
     private assertParty;

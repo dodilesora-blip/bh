@@ -69,8 +69,8 @@ export declare class AdminReviewService {
     }>;
     summary(days?: number): Promise<{
         days: number;
-        paymentsToReview: number;
-        pendingIdentities: number;
+        paymentsToReview: any;
+        pendingIdentities: any;
         platformCommission: number;
         hostPayouts: number;
         paidBookings: any;

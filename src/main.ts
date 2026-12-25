@@ -3,6 +3,7 @@ import './instrument';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { ValidationPipe, Logger, BadRequestException } from '@nestjs/common';
+import { refusedFields } from './common/log-safe';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from '@fastify/helmet';
@@ -193,7 +194,7 @@ async function bootstrap() {
       transform: true,
       transformOptions: { enableImplicitConversion: true },
       exceptionFactory: (errors) => {
-        logger.error('Validation errors:', JSON.stringify(errors, null, 2));
+        logger.warn(`Form refused: ${JSON.stringify(refusedFields(errors))}`);
         const messages = errors.flatMap((err) =>
           err.constraints ? Object.values(err.constraints) : [err.toString()]
         );

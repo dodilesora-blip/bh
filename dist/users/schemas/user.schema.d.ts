@@ -284,12 +284,4 @@ export declare class User {
     updatedAt: Date;
     _id: Types.ObjectId;
 }
-export declare const UserSchema: import("mongoose").Schema<User, import("mongoose").Model<User, any, any, any, Document<unknown, any, User, any, {}> & User & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, User, Document<unknown, {}, import("mongoose").FlatRecord<User>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<User> & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}>;
+export declare const UserSchema: mongoose.Schema<TClass>;

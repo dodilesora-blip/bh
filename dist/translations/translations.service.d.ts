@@ -10,15 +10,7 @@ export declare class Translation {
     createdAt: Date;
 }
 export type TranslationDocument = Translation & Document;
-export declare const TranslationSchema: import("mongoose").Schema<Translation, Model<Translation, any, any, any, Document<unknown, any, Translation, any, {}> & Translation & {
-    _id: import("mongoose").Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Translation, Document<unknown, {}, import("mongoose").FlatRecord<Translation>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Translation> & {
-    _id: import("mongoose").Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const TranslationSchema: mongoose.Schema<TClass>;
 export declare function translationPrompt(target: TranslationLanguage): string;
 export declare function wrapUserText(text: string): string;
 export declare class TranslationsService {
@@ -31,11 +23,11 @@ export declare class TranslationsService {
     constructor(translationModel: Model<TranslationDocument>, messageModel: Model<MessageDocument>, reviewModel: Model<ReviewDocument>, config: ConfigService);
     get enabled(): boolean;
     translateMessage(userId: string, messageId: string, target: TranslationLanguage): Promise<{
-        text: string;
+        text: any;
         sameAsOriginal: boolean;
     }>;
     translateReview(userId: string, reviewId: string, target: TranslationLanguage): Promise<{
-        text: string;
+        text: any;
         sameAsOriginal: boolean;
     }>;
     private translate;

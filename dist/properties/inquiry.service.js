@@ -12,12 +12,14 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var InquiryService_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InquiryService = void 0;
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const inquiry_schema_1 = require("./schemas/inquiry.schema");
+const private_fields_1 = require("./private-fields");
 const property_schema_1 = require("./schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const history_service_1 = require("../history/history.service");
@@ -25,7 +27,7 @@ const history_schema_1 = require("../history/schemas/history.schema");
 const notifications_service_1 = require("../notifications/notifications.service");
 const PERSON = 'name email phoneNumber profilePicture';
 const SHOWN = [
-    { path: 'propertyId', select: '-externalCalendars' },
+    { path: 'propertyId', select: private_fields_1.WITHOUT_PRIVATE },
     { path: 'userId', select: PERSON },
     { path: 'agentId', select: PERSON },
 ];
@@ -155,7 +157,7 @@ let InquiryService = InquiryService_1 = class InquiryService {
     async findOne(id, user) {
         const inquiry = await this.inquiryModel
             .findById(id)
-            .populate('propertyId', '-externalCalendars')
+            .populate('propertyId', private_fields_1.WITHOUT_PRIVATE)
             .populate('userId', 'name email phoneNumber profilePicture')
             .populate('agentId', 'name email phoneNumber profilePicture');
         if (!inquiry) {
@@ -319,10 +321,7 @@ exports.InquiryService = InquiryService = InquiryService_1 = __decorate([
     __param(0, (0, mongoose_1.InjectModel)(inquiry_schema_1.Inquiry.name)),
     __param(1, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        history_service_1.HistoryService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, history_service_1.HistoryService,
         notifications_service_1.NotificationsService])
 ], InquiryService);
 //# sourceMappingURL=inquiry.service.js.map

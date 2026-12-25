@@ -29,12 +29,8 @@ export declare class PropertiesController {
     searchByText(query: any, req: FastifyRequest & {
         user?: User;
     }): Promise<{
-        properties: (import("mongoose").FlattenMaps<import("./schemas/property.schema").PropertyDocument> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        total: number;
+        properties: any;
+        total: any;
         page: number;
         totalPages: number;
     }>;
@@ -88,41 +84,27 @@ export declare class PropertiesController {
     getCalendarSettings(id: string, req: FastifyRequest & {
         user: User;
     }): Promise<{
-        basePrice: number;
-        weekendPrice: number | null;
-        priceOverrides: Record<string, number>;
-        minNights: number;
-        maxNights: number;
-        noticeDays: number;
-        windowMonths: number;
-        externalCalendars: {
-            id: string;
-            name: string;
-            url: string;
-            lastSyncedAt?: Date | null;
-            lastSyncError?: string | null;
-            lastSyncedCount?: number;
-        }[];
+        basePrice: any;
+        weekendPrice: any;
+        priceOverrides: any;
+        minNights: any;
+        maxNights: any;
+        noticeDays: any;
+        windowMonths: any;
+        externalCalendars: any;
         exportUrl: string;
     }>;
     updateCalendarSettings(id: string, dto: UpdateCalendarSettingsDto, req: FastifyRequest & {
         user: User;
     }): Promise<{
-        basePrice: number;
-        weekendPrice: number | null;
-        priceOverrides: Record<string, number>;
-        minNights: number;
-        maxNights: number;
-        noticeDays: number;
-        windowMonths: number;
-        externalCalendars: {
-            id: string;
-            name: string;
-            url: string;
-            lastSyncedAt?: Date | null;
-            lastSyncError?: string | null;
-            lastSyncedCount?: number;
-        }[];
+        basePrice: any;
+        weekendPrice: any;
+        priceOverrides: any;
+        minNights: any;
+        maxNights: any;
+        noticeDays: any;
+        windowMonths: any;
+        externalCalendars: any;
         exportUrl: string;
     }>;
     setCalendarPrices(id: string, dto: SetCalendarPricesDto, req: FastifyRequest & {
@@ -136,7 +118,7 @@ export declare class PropertiesController {
         lastSyncedAt: Date | null;
         lastSyncError: string | null;
         lastSyncedCount: number;
-        id: string;
+        id: any;
         name: string;
         url: string;
     }>;

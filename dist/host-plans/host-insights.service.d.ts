@@ -8,15 +8,7 @@ export declare class ListingViewDay {
     n: number;
 }
 export type ListingViewDayDocument = ListingViewDay & Document;
-export declare const ListingViewDaySchema: import("mongoose").Schema<ListingViewDay, Model<ListingViewDay, any, any, any, Document<unknown, any, ListingViewDay, any, {}> & ListingViewDay & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, ListingViewDay, Document<unknown, {}, import("mongoose").FlatRecord<ListingViewDay>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<ListingViewDay> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const ListingViewDaySchema: mongoose.Schema<TClass>;
 export declare class HostInsightsService {
     private readonly views;
     private readonly properties;
@@ -33,8 +25,8 @@ export declare class HostInsightsService {
         basic: {
             views30: any;
             viewsTotal: any;
-            bookings30: number;
-            earnings30: number;
+            bookings30: any;
+            earnings30: any;
             occupancy30: number;
             rating: number;
             reviews: any;
@@ -53,8 +45,8 @@ export declare class HostInsightsService {
             conversion30: number;
             views30: any;
             viewsTotal: any;
-            bookings30: number;
-            earnings30: number;
+            bookings30: any;
+            earnings30: any;
             occupancy30: number;
             rating: number;
             reviews: any;

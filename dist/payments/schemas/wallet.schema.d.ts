@@ -44,12 +44,4 @@ export declare class Wallet {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const WalletSchema: import("mongoose").Schema<Wallet, import("mongoose").Model<Wallet, any, any, any, Document<unknown, any, Wallet, any, {}> & Wallet & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Wallet, Document<unknown, {}, import("mongoose").FlatRecord<Wallet>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Wallet> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const WalletSchema: mongoose.Schema<TClass>;

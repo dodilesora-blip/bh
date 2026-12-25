@@ -12,9 +12,11 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var EmailService_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EmailService = void 0;
 const unsubscribe_token_1 = require("../newsletter/unsubscribe-token");
+const crypto_1 = require("crypto");
 const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const mongoose_1 = require("@nestjs/mongoose");
@@ -610,18 +612,56 @@ ${this.brandName}`,
     async sendAdminNotificationEmail(recipientEmail, recipientName, title, message, link) {
         const t = await this.translatorFor(recipientEmail);
         const displayName = await this.greetName(recipientEmail, recipientName);
-        await this.safeSendMail({
-            to: recipientEmail,
+        await this.safeSendMail(this.adminMail(t, recipientEmail, displayName, title, message, link));
+    }
+    adminMail(t, to, name, title, message, link) {
+        return {
+            to,
             subject: `${title} — ${this.brandName}`,
-            text: `${this.hi(t, displayName)}\n\n${message}\n\n${link ? `${t('View more', 'En savoir plus')}: ${this.frontendUrl}${link}` : ''}\n\n${this.signoff(t)}`,
+            text: `${this.hi(t, name)}\n\n${message}\n\n${link ? `${t('View more', 'En savoir plus')}: ${this.frontendUrl}${link}` : ''}\n\n${this.signoff(t)}`,
             html: this.buildAdminNotificationTemplate({
                 ...this.baseParams(t),
-                recipientName: displayName,
+                recipientName: name,
                 title,
                 message,
                 link: link ? `${this.frontendUrl}${link}` : undefined,
             }),
-        });
+        };
+    }
+    async sendAdminNotificationBatch(people, mail, key, pause = (ms) => new Promise((r) => setTimeout(r, ms))) {
+        const from = this.configService.get('FROM_EMAIL', 'HoroHouse <onboarding@resend.dev>');
+        const local = /^https?:\/\/(localhost|127\.)/.test(this.frontendUrl) ? this.frontendUrl : '';
+        const fix = (s) => (local && s ? s.split(local).join('https://www.horohouse.com') : s ?? '');
+        const mails = [];
+        for (const p of people) {
+            const t = (en, fr) => (p.appLanguage === 'fr' ? fr : en);
+            const m = this.adminMail(t, p.email, await this.greetName(p.email, p.name), mail.title, mail.message, mail.link);
+            mails.push({ from, to: m.to, subject: m.subject, text: fix(m.text), html: fix(m.html) });
+        }
+        const idempotencyKey = `${key}-${(0, crypto_1.createHash)('sha256').update(JSON.stringify(mails)).digest('hex').slice(0, 40)}`;
+        let why = 'provider';
+        for (let i = 0; i < 4; i++) {
+            try {
+                const { data, error } = await this.getResendClient().batch.send(mails, { idempotencyKey, batchValidation: 'permissive' });
+                if (!error) {
+                    const failed = data?.errors?.length ?? 0;
+                    return { sent: mails.length - failed, failed };
+                }
+                why = error.name;
+                if (why === 'daily_quota_exceeded')
+                    return { sent: 0, failed: 0, wait: 'daily', why };
+                if (why === 'monthly_quota_exceeded')
+                    return { sent: 0, failed: 0, wait: 'monthly', why };
+                this.logger.warn(`Email group refused: ${why}`);
+                if (!['rate_limit_exceeded', 'application_error', 'internal_server_error', 'concurrent_idempotent_requests'].includes(why))
+                    break;
+            }
+            catch (e) {
+                this.logger.warn(`Email group failed: ${e?.message}`);
+            }
+            await pause(1500 * 2 ** i);
+        }
+        return { sent: 0, failed: 0, wait: 'later', why };
     }
     buildAdminNotificationTemplate(p) {
         return this.page(p.t, {
@@ -638,7 +678,6 @@ exports.EmailService = EmailService = EmailService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(1, (0, common_1.Optional)()),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [config_1.ConfigService,
-        mongoose_2.Model])
+    __metadata("design:paramtypes", [config_1.ConfigService, typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object])
 ], EmailService);
 //# sourceMappingURL=email.service.js.map

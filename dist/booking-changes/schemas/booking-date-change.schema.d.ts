@@ -34,12 +34,4 @@ export declare class BookingDateChange {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const BookingDateChangeSchema: import("mongoose").Schema<BookingDateChange, import("mongoose").Model<BookingDateChange, any, any, any, Document<unknown, any, BookingDateChange, any, {}> & BookingDateChange & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, BookingDateChange, Document<unknown, {}, import("mongoose").FlatRecord<BookingDateChange>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<BookingDateChange> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const BookingDateChangeSchema: mongoose.Schema<TClass>;

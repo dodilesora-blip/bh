@@ -11,26 +11,26 @@ export declare class EssentialsController {
         url: any;
     }>;
     adminOverview(): Promise<{
-        pendingShops: number;
-        approvedShops: number;
-        openDisputes: number;
-        lateOrders: number;
-        readyPayouts: number;
-        failedRefunds: number;
+        pendingShops: any;
+        approvedShops: any;
+        openDisputes: any;
+        lateOrders: any;
+        readyPayouts: any;
+        failedRefunds: any;
     }>;
-    adminShops(q: AdminShopsQueryDto): Promise<any[]>;
+    adminShops(q: AdminShopsQueryDto): Promise<any>;
     adminInvite(dto: InviteShopDto): Promise<{
         _id: string;
         inviteCode: string;
     }>;
     adminShopStatus(id: string, action: string, dto: ReasonDto): Promise<{
         ok: boolean;
-        status: "approved" | "rejected" | "suspended";
+        status: any;
     }>;
     adminCatalogue(): Promise<{
-        market: import("./schemas/essentials.schema").EssMarket;
-        templates: any[];
-        itemTypes: any[];
+        market: any;
+        templates: any;
+        itemTypes: any;
     }>;
     adminMarket(dto: MarketDto): Promise<import("./schemas/essentials.schema").EssMarket>;
     adminNewTemplate(dto: TemplateDto): Promise<{
@@ -45,7 +45,7 @@ export declare class EssentialsController {
     adminEditItemType(key: string, dto: ItemTypeDto): Promise<{
         key: string;
     }>;
-    adminOrders(q: AdminOrdersQueryDto): Promise<any[]>;
+    adminOrders(q: AdminOrdersQueryDto): Promise<any>;
     adminResolve(partId: string, dto: ResolveDisputeDto): Promise<{
         ok: boolean;
         refunded: number;
@@ -57,21 +57,13 @@ export declare class EssentialsController {
         ok: boolean;
     }>;
     adminPayouts(): Promise<{
-        ready: {
-            shopId: string;
-            shopName: any;
-            gross: any;
-            commission: any;
-            net: any;
-            count: any;
-            payoutMethod: any;
-        }[];
-        history: any[];
+        ready: any;
+        history: any;
     }>;
     adminSendPayout(req: any, dto: SendPayoutDto): Promise<{
         _id: string;
-        net: number;
-        count: number;
+        net: any;
+        count: any;
     }>;
     adminInsights(): Promise<{
         last30: {
@@ -79,21 +71,9 @@ export declare class EssentialsController {
             sales: any;
             revenue: any;
         };
-        byCity: {
-            city: any;
-            orders: any;
-            total: any;
-        }[];
-        top: {
-            name: any;
-            icon: any;
-            iconKey: any;
-            qty: any;
-        }[];
-        demand: {
-            city: any;
-            count: any;
-        }[];
+        byCity: any;
+        top: any;
+        demand: any;
     }>;
     myShop(req: any): Promise<{
         shop: {
@@ -182,75 +162,20 @@ export declare class EssentialsController {
             approvedAt: any;
         } | null;
     }>;
-    partnerTemplates(req: any): Promise<{
-        _id: string;
-        key: any;
-        name: any;
-        icon: any;
-        lines: any;
-        options: any;
-        offer: {
-            _id: string;
-            price: any;
-            optionPrices: any;
-            removeDiscounts: any;
-            photos: any;
-            available: any;
-            prepHours: any;
-        } | null;
-    }[]>;
-    putKitOffer(req: any, templateId: string, dto: KitOfferDto): Promise<{
-        _id: string;
-        key: any;
-        name: any;
-        icon: any;
-        lines: any;
-        options: any;
-        offer: {
-            _id: string;
-            price: any;
-            optionPrices: any;
-            removeDiscounts: any;
-            photos: any;
-            available: any;
-            prepHours: any;
-        } | null;
-    }[]>;
-    removeKitOffer(req: any, templateId: string): Promise<{
-        _id: string;
-        key: any;
-        name: any;
-        icon: any;
-        lines: any;
-        options: any;
-        offer: {
-            _id: string;
-            price: any;
-            optionPrices: any;
-            removeDiscounts: any;
-            photos: any;
-            available: any;
-            prepHours: any;
-        } | null;
-    }[]>;
-    partnerItemTypes(): Promise<{
-        key: any;
-        name: any;
-        category: any;
-        icon: any;
-        size: any;
-        electrical: any;
-    }[]>;
-    partnerItems(req: any): Promise<any[]>;
-    createItem(req: any, dto: ItemOfferDto): Promise<any[]>;
-    updateItem(req: any, id: string, dto: ItemOfferDto): Promise<any[]>;
-    deleteItem(req: any, id: string): Promise<any[]>;
+    partnerTemplates(req: any): Promise<any>;
+    putKitOffer(req: any, templateId: string, dto: KitOfferDto): Promise<any>;
+    removeKitOffer(req: any, templateId: string): Promise<any>;
+    partnerItemTypes(): Promise<any>;
+    partnerItems(req: any): Promise<any>;
+    createItem(req: any, dto: ItemOfferDto): Promise<any>;
+    updateItem(req: any, id: string, dto: ItemOfferDto): Promise<any>;
+    deleteItem(req: any, id: string): Promise<any>;
     partnerOrders(req: any, tab?: string): Promise<{
         counts: {
             new: any;
             active: any;
         };
-        orders: any[];
+        orders: any;
     }>;
     partnerAct(req: any, partId: string, action: string, dto: PartActionDto): Promise<{
         orderId: string;
@@ -294,83 +219,25 @@ export declare class EssentialsController {
         held: any;
         ready: any;
         paid: any;
-        payoutMethod: {
-            provider: "mtn_momo" | "orange_money";
-            number: string;
-            name: string;
-        } | undefined;
-        payouts: {
-            _id: string;
-            gross: any;
-            commission: any;
-            net: any;
-            reference: any;
-            sentAt: any;
-            orders: any;
-        }[];
+        payoutMethod: any;
+        payouts: any;
     }>;
     home(req: any, q: CityQueryDto): Promise<{
         city: string;
-        currency: string;
-        serviceFee: number;
+        currency: any;
+        serviceFee: any;
         cities: {
             name: string;
             live: boolean;
         }[];
-        shopCount: number;
-        kits: {
-            _id: string;
-            key: any;
-            name: any;
-            description: any;
-            icon: any;
-            image: any;
-            itemCount: any;
-            fromPrice: number | null;
-            shopCount: number;
-            bestValue: boolean;
-        }[];
+        shopCount: any;
+        kits: any;
         categories: {
             key: string;
             count: number;
         }[];
-        popular: {
-            key: any;
-            name: any;
-            icon: any;
-        }[];
-        popularItems: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        popular: any;
+        popularItems: any;
         activeOrder: {
             _id: string;
             number: any;
@@ -379,7 +246,7 @@ export declare class EssentialsController {
             iconKey: any;
             code: string | undefined;
         } | null;
-        cartCount: number;
+        cartCount: any;
         wanted: boolean;
     }>;
     deliveryDefaults(req: any): Promise<{
@@ -402,29 +269,7 @@ export declare class EssentialsController {
             lines: any;
             options: any;
         };
-        offers: {
-            _id: string;
-            price: number;
-            photos: string[];
-            prepHours: number;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        offers: any;
     }>;
     kitOffer(id: string, q: CityQueryDto): Promise<{
         _id: string;
@@ -459,74 +304,12 @@ export declare class EssentialsController {
                 minutes: any;
             } | null;
         };
-        otherShops: number;
-        addOns: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        otherShops: any;
+        addOns: any;
     }>;
     items(q: ItemsQueryDto): Promise<{
         city: string;
-        items: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        items: any;
     }>;
     itemOffer(id: string, q: CityQueryDto): Promise<{
         description: any;
@@ -535,71 +318,9 @@ export declare class EssentialsController {
         warrantyDays: any;
         assembly: boolean;
         available: any;
-        others: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
-        lowest: boolean;
-        together: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        others: any;
+        lowest: any;
+        together: any;
         _id: string;
         itemTypeKey: any;
         typeName: any;
@@ -637,38 +358,7 @@ export declare class EssentialsController {
             name: any;
             icon: any;
         };
-        items: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        items: any;
     }>;
     shopPage(slug: string, q: CityQueryDto): Promise<{
         shop: {
@@ -693,99 +383,14 @@ export declare class EssentialsController {
                 minutes: any;
             } | null;
         };
-        kits: {
-            _id: string;
-            key: any;
-            name: any;
-            icon: any;
-            price: number;
-            photo: string;
-        }[];
-        items: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
-        reviews: {
-            rating: any;
-            review: any;
-            at: any;
-            name: string;
-        }[];
+        kits: any;
+        items: any;
+        reviews: any;
     }>;
     cart(req: any): Promise<{
         city: string;
         currency: string;
-        groups: {
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-            lines: {
-                index: number;
-                kind: "kit" | "item";
-                offerId: string;
-                qty: number;
-                options: Record<string, string>;
-                removed: string[];
-                removedNames: import("./schemas/essentials.schema").Lang2[];
-                ok: boolean;
-                problem: import("./essentials.service").Problem | undefined;
-                stock: number | undefined;
-                name?: import("./schemas/essentials.schema").Lang2 | undefined;
-                icon?: string;
-                iconKey?: string;
-                photo?: string;
-                unitPrice?: number | undefined;
-                total?: number | undefined;
-                choices?: import("./schemas/essentials.schema").Lang2[] | undefined;
-                contents?: import("./schemas/essentials.schema").Lang2[];
-                warrantyDays?: number;
-            }[];
-            subtotal: number;
-            deliveryFee: any;
-            belowMin: boolean;
-        }[];
+        groups: any;
         orphans: {
             index: number;
             kind: "kit" | "item";
@@ -795,7 +400,7 @@ export declare class EssentialsController {
             problem: import("./essentials.service").Problem;
         }[];
         count: number;
-        subtotal: number;
+        subtotal: any;
         deliveryFees: any;
         serviceFee: number;
         total: any;
@@ -804,49 +409,7 @@ export declare class EssentialsController {
     putCart(req: any, dto: PutCartDto): Promise<{
         city: string;
         currency: string;
-        groups: {
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-            lines: {
-                index: number;
-                kind: "kit" | "item";
-                offerId: string;
-                qty: number;
-                options: Record<string, string>;
-                removed: string[];
-                removedNames: import("./schemas/essentials.schema").Lang2[];
-                ok: boolean;
-                problem: import("./essentials.service").Problem | undefined;
-                stock: number | undefined;
-                name?: import("./schemas/essentials.schema").Lang2 | undefined;
-                icon?: string;
-                iconKey?: string;
-                photo?: string;
-                unitPrice?: number | undefined;
-                total?: number | undefined;
-                choices?: import("./schemas/essentials.schema").Lang2[] | undefined;
-                contents?: import("./schemas/essentials.schema").Lang2[];
-                warrantyDays?: number;
-            }[];
-            subtotal: number;
-            deliveryFee: any;
-            belowMin: boolean;
-        }[];
+        groups: any;
         orphans: {
             index: number;
             kind: "kit" | "item";
@@ -856,7 +419,7 @@ export declare class EssentialsController {
             problem: import("./essentials.service").Problem;
         }[];
         count: number;
-        subtotal: number;
+        subtotal: any;
         deliveryFees: any;
         serviceFee: number;
         total: any;
@@ -864,23 +427,12 @@ export declare class EssentialsController {
     }>;
     createOrder(req: any, dto: CreateOrderDto): Promise<{
         _id: string;
-        number: string;
-        total: number;
-        currency: string;
-        expiresAt: Date;
-    }>;
-    myOrders(req: any): Promise<{
-        _id: string;
         number: any;
-        status: any;
         total: any;
         currency: any;
-        createdAt: any;
-        date: any;
-        icons: any;
-        itemCount: any;
-        parts: any;
-    }[]>;
+        expiresAt: any;
+    }>;
+    myOrders(req: any): Promise<any>;
     myOrder(req: any, id: string): Promise<{
         _id: string;
         number: any;

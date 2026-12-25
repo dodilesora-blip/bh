@@ -17,6 +17,8 @@ const notifications_gateway_1 = require("./notifications.gateway");
 const push_notifications_service_1 = require("./push-notifications.service");
 const listing_nudge_scheduler_1 = require("./listing-nudge.scheduler");
 const comeback_scheduler_1 = require("./comeback.scheduler");
+const broadcast_service_1 = require("./broadcast.service");
+const broadcast_schema_1 = require("./schemas/broadcast.schema");
 const notification_schema_1 = require("./schemas/notification.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
@@ -31,6 +33,7 @@ exports.NotificationsModule = NotificationsModule = __decorate([
         imports: [
             mongoose_1.MongooseModule.forFeature([
                 { name: notification_schema_1.Notification.name, schema: notification_schema_1.NotificationSchema },
+                { name: broadcast_schema_1.Broadcast.name, schema: broadcast_schema_1.BroadcastSchema },
                 { name: user_schema_1.User.name, schema: user_schema_1.UserSchema },
                 { name: property_schema_1.Property.name, schema: property_schema_1.PropertySchema },
                 { name: booking_schema_1.Booking.name, schema: booking_schema_1.BookingSchema },
@@ -72,6 +75,7 @@ exports.NotificationsModule = NotificationsModule = __decorate([
             push_notifications_service_1.PushNotificationsService,
             listing_nudge_scheduler_1.ListingNudgeScheduler,
             comeback_scheduler_1.ComebackScheduler,
+            broadcast_service_1.BroadcastService,
         ],
         exports: [
             notifications_service_1.NotificationsService,

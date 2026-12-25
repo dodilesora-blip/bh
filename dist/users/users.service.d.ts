@@ -15,39 +15,15 @@ export declare class UsersService {
     private readonly logger;
     private static readonly MAX_PAYMENT_NUMBERS;
     private static localMomo;
-    listPaymentNumbers(userId: string): Promise<{
-        _id: string;
-        phone: any;
-        provider: any;
-        label: any;
-        isDefault: boolean;
-    }[]>;
+    listPaymentNumbers(userId: string): Promise<any>;
     addPaymentNumber(userId: string, dto: {
         phone: string;
         provider: 'MTN' | 'ORANGE';
         label?: string;
         makeDefault?: boolean;
-    }): Promise<{
-        _id: string;
-        phone: any;
-        provider: any;
-        label: any;
-        isDefault: boolean;
-    }[]>;
-    setDefaultPaymentNumber(userId: string, numberId: string): Promise<{
-        _id: string;
-        phone: any;
-        provider: any;
-        label: any;
-        isDefault: boolean;
-    }[]>;
-    removePaymentNumber(userId: string, numberId: string): Promise<{
-        _id: string;
-        phone: any;
-        provider: any;
-        label: any;
-        isDefault: boolean;
-    }[]>;
+    }): Promise<any>;
+    setDefaultPaymentNumber(userId: string, numberId: string): Promise<any>;
+    removePaymentNumber(userId: string, numberId: string): Promise<any>;
     constructor(userModel: Model<UserDocument>, propertyModel: Model<PropertyDocument>, configService: ConfigService, reviewsService: ReviewsService);
     create(createUserDto: CreateUserDto): Promise<User>;
     findAll(page?: number, limit?: number, role?: UserRole, isActive?: boolean, search?: string): Promise<{

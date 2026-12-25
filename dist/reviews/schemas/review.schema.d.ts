@@ -48,15 +48,7 @@ export declare class Review {
     helpfulCount?: number;
 }
 export type ReviewDocument = Review & Document;
-export declare const ReviewSchema: import("mongoose").Schema<Review, import("mongoose").Model<Review, any, any, any, Document<unknown, any, Review, any, {}> & Review & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Review, Document<unknown, {}, import("mongoose").FlatRecord<Review>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Review> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const ReviewSchema: mongoose.Schema<TClass>;
 export type NotificationDocument = Notification & Document;
 export declare enum NotificationType {
     INQUIRY = "inquiry",
@@ -102,12 +94,4 @@ export declare class Notification {
     createdAt?: Date;
     updatedAt?: Date;
 }
-export declare const NotificationSchema: import("mongoose").Schema<Notification, import("mongoose").Model<Notification, any, any, any, Document<unknown, any, Notification, any, {}> & Notification & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Notification, Document<unknown, {}, import("mongoose").FlatRecord<Notification>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Notification> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const NotificationSchema: mongoose.Schema<TClass>;

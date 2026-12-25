@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c, _d, _e, _f, _g, _h;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NotificationSchema = exports.Notification = exports.NotificationType = exports.ReviewSchema = exports.Review = exports.ReviewerRole = exports.ReviewType = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -54,7 +55,7 @@ let Review = class Review {
 exports.Review = Review;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], Review.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String, required: true }),
@@ -70,23 +71,23 @@ __decorate([
 ], Review.prototype, "reviewerRole", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Property' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], Review.prototype, "propertyId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], Review.prototype, "agentId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Booking' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_d = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _d : Object)
 ], Review.prototype, "bookingId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Post' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_e = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _e : Object)
 ], Review.prototype, "insightId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_f = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _f : Object)
 ], Review.prototype, "reviewedUserId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Number, min: 1, max: 5 }),
@@ -134,7 +135,7 @@ __decorate([
 ], Review.prototype, "response", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_g = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _g : Object)
 ], Review.prototype, "respondedBy", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Date }),
@@ -186,7 +187,7 @@ let Notification = class Notification {
 exports.Notification = Notification;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_h = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _h : Object)
 ], Notification.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({

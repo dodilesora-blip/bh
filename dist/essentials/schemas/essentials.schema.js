@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c, _d, _e, _f, _g, _h, _j;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EssInterestSchema = exports.EssInterest = exports.EssPayoutSchema = exports.EssPayout = exports.EssOrderSchema = exports.EssOrder = exports.EssCartSchema = exports.EssCart = exports.EssItemOfferSchema = exports.EssItemOffer = exports.EssKitOfferSchema = exports.EssKitOffer = exports.EssShopSchema = exports.EssShop = exports.EssKitTemplateSchema = exports.EssKitTemplate = exports.EssItemTypeSchema = exports.EssItemType = exports.ESS_CATEGORIES = exports.EssMarketSchema = exports.EssMarket = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -202,7 +203,7 @@ let EssShop = class EssShop {
 exports.EssShop = EssShop;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], EssShop.prototype, "ownerId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true }),
@@ -322,11 +323,11 @@ let EssKitOffer = class EssKitOffer {
 exports.EssKitOffer = EssKitOffer;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'EssShop', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], EssKitOffer.prototype, "shopId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'EssKitTemplate', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], EssKitOffer.prototype, "templateId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Number, required: true, min: 0 }),
@@ -374,7 +375,7 @@ let EssItemOffer = class EssItemOffer {
 exports.EssItemOffer = EssItemOffer;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'EssShop', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_d = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _d : Object)
 ], EssItemOffer.prototype, "shopId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, index: true }),
@@ -432,7 +433,7 @@ let EssCart = class EssCart {
 exports.EssCart = EssCart;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, unique: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_e = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _e : Object)
 ], EssCart.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: '' }),
@@ -471,7 +472,7 @@ __decorate([
 ], EssOrder.prototype, "number", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_f = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _f : Object)
 ], EssOrder.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Object, required: true }),
@@ -549,7 +550,7 @@ let EssPayout = class EssPayout {
 exports.EssPayout = EssPayout;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'EssShop', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_g = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _g : Object)
 ], EssPayout.prototype, "shopId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: '' }),
@@ -585,7 +586,7 @@ __decorate([
 ], EssPayout.prototype, "to", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_h = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _h : Object)
 ], EssPayout.prototype, "sentBy", void 0);
 __decorate([
     (0, mongoose_1.Prop)(),
@@ -602,7 +603,7 @@ let EssInterest = class EssInterest {
 exports.EssInterest = EssInterest;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_j = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _j : Object)
 ], EssInterest.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, index: true }),

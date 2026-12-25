@@ -46,20 +46,20 @@ export declare class RevenueAnalyticsService {
     getRevenueAnalytics(): Promise<RevenueAnalytics>;
     getMonthlyRevenueChart(months?: number): Promise<MonthlyRevenue[]>;
     getSubscriptionAnalytics(): Promise<{
-        activeSubscriptions: number;
-        expiredSubscriptions: number;
-        cancelledSubscriptions: number;
-        subscriptionsByPlan: any[];
+        activeSubscriptions: any;
+        expiredSubscriptions: any;
+        cancelledSubscriptions: any;
+        subscriptionsByPlan: any;
         churnRate: number;
     }>;
     getBoostAnalytics(): Promise<{
-        totalBoosts: number;
-        activeBoosts: number;
-        boostsByType: any[];
+        totalBoosts: any;
+        activeBoosts: any;
+        boostsByType: any;
         boostRevenue: any;
-        totalImpressions: number;
-        totalClicks: number;
+        totalImpressions: any;
+        totalClicks: any;
         averageCTR: number;
     }>;
-    getTopRevenueUsers(limit?: number): Promise<any[]>;
+    getTopRevenueUsers(limit?: number): Promise<any>;
 }

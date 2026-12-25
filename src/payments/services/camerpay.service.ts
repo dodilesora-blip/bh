@@ -2,6 +2,7 @@ import { Injectable, Logger, BadRequestException, ServiceUnavailableException } 
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
 import * as crypto from 'crypto';
+import { maskPhone } from '../../common/log-safe';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CamerPay (camerpay.biz) API wrapper
@@ -75,13 +76,13 @@ async initializePayment(payload: {
     };
 
     // Log BEFORE the call — if CamerPay errors, we still know exactly what we sent
-    this.logger.log(`CamerPay request body: ${JSON.stringify(body)}`);
+    this.logger.log(`CamerPay request: ${body.merchant_invoice_id} | ${body.amount} XAF | ${body.payment_method} | phone ${maskPhone(body.customer_phone)}`);
 
     // ✅ correct endpoint: /api/payment/initiate
     const response = await this.axiosInstance.post('/api/payment/initiate', body);
 
     const data = response.data;
-    this.logger.log(`CamerPay response: ${JSON.stringify(data)}`);
+    this.logger.log(`CamerPay response: ${payload.merchant_invoice_id} | uuid ${data?.uuid ?? data?.transaction_uuid} | ${data?.status}`);
 
     // ✅ CamerPay returns transaction_uuid (not uuid), pay_url (not checkout_url)
     const uuid = data.uuid ?? data.transaction_uuid;
@@ -107,9 +108,9 @@ async initializePayment(payload: {
 
   this.logger.error(
     `CamerPay initializePayment error | status: ${error.response?.status} | ` +
-    `data: ${JSON.stringify(resData)} | ` +
+    `code: ${resData?.failure_code ?? 'none'} | message: ${rawMsg} | ` +
     `payment_method sent: ${payload.payment_method} | ` +
-    `phone sent: ${this.formatPhone(payload.customer_phone)}`,
+    `phone sent: ${maskPhone(this.formatPhone(payload.customer_phone))}`,
   );
 
   // Operator (Orange/MTN) unreachable, or our own call to CamerPay timed out
@@ -284,8 +285,6 @@ detectOperatorFromPhone(phone: string): 'orange_money' | 'mtn_momo' {
         reason,
       };
 
-      this.logger.log(`CamerPay refund request body: ${JSON.stringify(body)}`);
-
       // Endpoint pattern mirrors GET /api/payment/{uuid}/status
       // Adjust path if CamerPay documentation shows a different route.
       const response = await this.axiosInstance.post(
@@ -294,7 +293,7 @@ detectOperatorFromPhone(phone: string): 'orange_money' | 'mtn_momo' {
       );
 
       const data = response.data;
-      this.logger.log(`CamerPay refund response: ${JSON.stringify(data)}`);
+      this.logger.log(`CamerPay refund response: ${uuid} | refund ${data?.refund_id ?? data?.id} | ${data?.status}`);
 
       return {
         success: true,
@@ -305,7 +304,7 @@ detectOperatorFromPhone(phone: string): 'orange_money' | 'mtn_momo' {
     } catch (error: any) {
       this.logger.error(
         `CamerPay refundPayment error | uuid: ${uuid} | status: ${error.response?.status} | ` +
-          `data: ${JSON.stringify(error.response?.data)} | message: ${error.message}`,
+          `message: ${error.response?.data?.message ?? error.message}`,
       );
       throw new BadRequestException(
         error.response?.data?.message ||

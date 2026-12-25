@@ -374,7 +374,7 @@ export class SavedSearchesService {
               newMatchingProperties: [],
             });
 
-            this.logger.log(`📧 Sent notification for search ${search._id} to ${user.email}`);
+            this.logger.log(`📧 Sent notification for search ${search._id}`);
           }
         } catch (error) {
           this.logger.error(`Error sending notification for search ${search._id}:`, error);

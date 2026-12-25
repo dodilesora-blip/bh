@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var HostMessagesService_1;
+var _a, _b, _c, _d, _e;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HostMessagesService = exports.TEMPLATE_TOKENS = exports.GUIDE_DAYS_BEFORE = void 0;
 exports.renderTemplate = renderTemplate;
@@ -508,12 +509,7 @@ exports.HostMessagesService = HostMessagesService = HostMessagesService_1 = __de
     __param(4, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(6, (0, common_1.Optional)()),
     __param(7, (0, common_1.Optional)()),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        core_1.ModuleRef,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, typeof (_d = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _d : Object, typeof (_e = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _e : Object, core_1.ModuleRef,
         host_plans_service_1.HostPlansService,
         notifications_service_1.NotificationsService])
 ], HostMessagesService);

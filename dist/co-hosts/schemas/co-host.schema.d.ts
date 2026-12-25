@@ -17,12 +17,4 @@ export declare class CoHost {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const CoHostSchema: import("mongoose").Schema<CoHost, import("mongoose").Model<CoHost, any, any, any, Document<unknown, any, CoHost, any, {}> & CoHost & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, CoHost, Document<unknown, {}, import("mongoose").FlatRecord<CoHost>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<CoHost> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const CoHostSchema: mongoose.Schema<TClass>;

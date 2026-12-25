@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PromoCodesService = exports.PromoCodeSchema = exports.PromoCode = void 0;
 const common_1 = require("@nestjs/common");
@@ -33,7 +34,7 @@ let PromoCode = class PromoCode {
 exports.PromoCode = PromoCode;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], PromoCode.prototype, "hostId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String, required: true, unique: true }),
@@ -227,8 +228,6 @@ exports.PromoCodesService = PromoCodesService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(PromoCode.name)),
     __param(1, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        host_plans_service_1.HostPlansService])
+    __metadata("design:paramtypes", [typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, host_plans_service_1.HostPlansService])
 ], PromoCodesService);
 //# sourceMappingURL=promo-codes.service.js.map

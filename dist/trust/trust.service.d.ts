@@ -1,4 +1,4 @@
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { BookingDocument } from '../bookings/schema/booking.schema';
 import { ReviewDocument } from '../reviews/schemas/review.schema';
@@ -25,12 +25,8 @@ export declare class TrustService {
     getMyIdentity(userId: string): Promise<IdentityStatus>;
     submitIdentity(userId: string, buffer: Buffer, documentType: IdDocumentType): Promise<IdentityStatus>;
     listPending(page?: number, limit?: number): Promise<{
-        items: (import("mongoose").FlattenMaps<UserDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        total: number;
+        items: any;
+        total: any;
         page: number;
         totalPages: number;
     }>;
@@ -51,16 +47,10 @@ export declare class TrustService {
             phone: boolean;
             identity: boolean;
         };
-        completedStays: number;
-        guestCancellations12m: number;
+        completedStays: any;
+        guestCancellations12m: any;
         rating: number | null;
         reviewCount: any;
-        reviews: {
-            hostFirstName: string;
-            rating: any;
-            comment: any;
-            subRatings: any;
-            createdAt: any;
-        }[];
+        reviews: any;
     }>;
 }

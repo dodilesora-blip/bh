@@ -15,15 +15,7 @@ export declare class EssMarket {
     isActive: boolean;
 }
 export type EssMarketDocument = HydratedDocument<EssMarket>;
-export declare const EssMarketSchema: import("mongoose").Schema<EssMarket, import("mongoose").Model<EssMarket, any, any, any, import("mongoose").Document<unknown, any, EssMarket, any, {}> & EssMarket & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssMarket, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssMarket>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssMarket> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssMarketSchema: mongoose.Schema<TClass>;
 export declare const ESS_CATEGORIES: readonly ["bedroom", "kitchen", "cleaning", "furniture", "study", "bathroom"];
 export type EssCategory = (typeof ESS_CATEGORIES)[number];
 export declare class EssItemType {
@@ -40,15 +32,7 @@ export declare class EssItemType {
     order: number;
 }
 export type EssItemTypeDocument = HydratedDocument<EssItemType>;
-export declare const EssItemTypeSchema: import("mongoose").Schema<EssItemType, import("mongoose").Model<EssItemType, any, any, any, import("mongoose").Document<unknown, any, EssItemType, any, {}> & EssItemType & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssItemType, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssItemType>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssItemType> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssItemTypeSchema: mongoose.Schema<TClass>;
 export interface KitLine {
     itemTypeKey: string;
     qty: number;
@@ -75,15 +59,7 @@ export declare class EssKitTemplate {
     order: number;
 }
 export type EssKitTemplateDocument = HydratedDocument<EssKitTemplate>;
-export declare const EssKitTemplateSchema: import("mongoose").Schema<EssKitTemplate, import("mongoose").Model<EssKitTemplate, any, any, any, import("mongoose").Document<unknown, any, EssKitTemplate, any, {}> & EssKitTemplate & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssKitTemplate, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssKitTemplate>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssKitTemplate> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssKitTemplateSchema: mongoose.Schema<TClass>;
 export type ShopStatus = 'invited' | 'pending' | 'approved' | 'rejected' | 'suspended';
 export interface ShopZone {
     city: string;
@@ -132,15 +108,7 @@ export declare class EssShop {
     createdAt?: Date;
 }
 export type EssShopDocument = HydratedDocument<EssShop>;
-export declare const EssShopSchema: import("mongoose").Schema<EssShop, import("mongoose").Model<EssShop, any, any, any, import("mongoose").Document<unknown, any, EssShop, any, {}> & EssShop & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssShop, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssShop>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssShop> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssShopSchema: mongoose.Schema<TClass>;
 export declare class EssKitOffer {
     shopId: Types.ObjectId;
     templateId: Types.ObjectId;
@@ -152,15 +120,7 @@ export declare class EssKitOffer {
     prepHours: number;
 }
 export type EssKitOfferDocument = HydratedDocument<EssKitOffer>;
-export declare const EssKitOfferSchema: import("mongoose").Schema<EssKitOffer, import("mongoose").Model<EssKitOffer, any, any, any, import("mongoose").Document<unknown, any, EssKitOffer, any, {}> & EssKitOffer & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssKitOffer, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssKitOffer>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssKitOffer> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssKitOfferSchema: mongoose.Schema<TClass>;
 export interface ItemOption {
     key: string;
     label: string;
@@ -185,15 +145,7 @@ export declare class EssItemOffer {
     isActive: boolean;
 }
 export type EssItemOfferDocument = HydratedDocument<EssItemOffer>;
-export declare const EssItemOfferSchema: import("mongoose").Schema<EssItemOffer, import("mongoose").Model<EssItemOffer, any, any, any, import("mongoose").Document<unknown, any, EssItemOffer, any, {}> & EssItemOffer & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssItemOffer, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssItemOffer>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssItemOffer> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssItemOfferSchema: mongoose.Schema<TClass>;
 export interface CartLine {
     kind: 'kit' | 'item';
     offerId: string;
@@ -207,15 +159,7 @@ export declare class EssCart {
     lines: CartLine[];
 }
 export type EssCartDocument = HydratedDocument<EssCart>;
-export declare const EssCartSchema: import("mongoose").Schema<EssCart, import("mongoose").Model<EssCart, any, any, any, import("mongoose").Document<unknown, any, EssCart, any, {}> & EssCart & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssCart, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssCart>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssCart> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssCartSchema: mongoose.Schema<TClass>;
 export type OrderStatus = 'pending_payment' | 'paid' | 'expired' | 'closed';
 export type PartStatus = 'placed' | 'accepted' | 'packed' | 'out' | 'delivered' | 'cancelled' | 'disputed';
 export interface OrderLine {
@@ -316,15 +260,7 @@ export declare class EssOrder {
     createdAt?: Date;
 }
 export type EssOrderDocument = HydratedDocument<EssOrder>;
-export declare const EssOrderSchema: import("mongoose").Schema<EssOrder, import("mongoose").Model<EssOrder, any, any, any, import("mongoose").Document<unknown, any, EssOrder, any, {}> & EssOrder & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssOrder, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssOrder>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssOrder> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssOrderSchema: mongoose.Schema<TClass>;
 export declare class EssPayout {
     shopId: Types.ObjectId;
     shopName: string;
@@ -348,26 +284,10 @@ export declare class EssPayout {
     createdAt?: Date;
 }
 export type EssPayoutDocument = HydratedDocument<EssPayout>;
-export declare const EssPayoutSchema: import("mongoose").Schema<EssPayout, import("mongoose").Model<EssPayout, any, any, any, import("mongoose").Document<unknown, any, EssPayout, any, {}> & EssPayout & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssPayout, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssPayout>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssPayout> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssPayoutSchema: mongoose.Schema<TClass>;
 export declare class EssInterest {
     userId: Types.ObjectId;
     city: string;
 }
 export type EssInterestDocument = HydratedDocument<EssInterest>;
-export declare const EssInterestSchema: import("mongoose").Schema<EssInterest, import("mongoose").Model<EssInterest, any, any, any, import("mongoose").Document<unknown, any, EssInterest, any, {}> & EssInterest & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, EssInterest, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<EssInterest>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<EssInterest> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const EssInterestSchema: mongoose.Schema<TClass>;

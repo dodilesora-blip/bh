@@ -38,7 +38,7 @@ export declare class ReviewsService {
     private leaseModel;
     private roomModel?;
     private readonly logger;
-    constructor(reviewModel: Model<ReviewDocument>, propertyModel: Model<PropertyDocument>, userModel: Model<UserDocument>, bookingModel: Model<BookingDocument>, appointmentModel: Model<AppointmentDocument>, leaseModel: Model<DigitalLeaseDocument>, roomModel?: Model<RoomDocument> | undefined);
+    constructor(reviewModel: Model<ReviewDocument>, propertyModel: Model<PropertyDocument>, userModel: Model<UserDocument>, bookingModel: Model<BookingDocument>, appointmentModel: Model<AppointmentDocument>, leaseModel: Model<DigitalLeaseDocument>, roomModel?: Model<RoomDocument>);
     create(createReviewDto: CreateReviewDto, user: User): Promise<Review>;
     private createInsightReview;
     private createPropertyReviewFromStay;

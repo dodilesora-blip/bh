@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 
 import { Inquiry, InquiryDocument, InquiryStatus, InquiryType } from './schemas/inquiry.schema';
+import { WITHOUT_PRIVATE } from './private-fields';
 import { Property, PropertyDocument } from './schemas/property.schema';
 import { User, UserDocument, UserRole } from '../users/schemas/user.schema';
 import { HistoryService } from '../history/history.service';
@@ -46,7 +47,7 @@ export interface InquiryOptions {
 // What each side sees of the other. Whole accounts used to go out here, with ID papers and payout details.
 const PERSON = 'name email phoneNumber profilePicture';
 const SHOWN = [
-  { path: 'propertyId', select: '-externalCalendars' },
+  { path: 'propertyId', select: WITHOUT_PRIVATE },
   { path: 'userId', select: PERSON },
   { path: 'agentId', select: PERSON },
 ];
@@ -223,7 +224,7 @@ export class InquiryService {
   async findOne(id: string, user: User): Promise<Inquiry> {
     const inquiry = await this.inquiryModel
       .findById(id)
-      .populate('propertyId', '-externalCalendars')
+      .populate('propertyId', WITHOUT_PRIVATE)
       .populate('userId', 'name email phoneNumber profilePicture')
       .populate('agentId', 'name email phoneNumber profilePicture');
 

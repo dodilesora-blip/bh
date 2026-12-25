@@ -38,11 +38,11 @@ export declare class AdminWithdrawalsController {
     }[]>;
     markSent(id: string, dto: MarkSentDto, req: any): Promise<{
         id: string;
-        status: import("../schemas/transaction.schema").TransactionStatus;
+        status: any;
     }>;
     giveBack(id: string, dto: GiveBackDto, req: any): Promise<{
         id: string;
-        status: import("../schemas/transaction.schema").TransactionStatus;
+        status: any;
     }>;
 }
 export {};

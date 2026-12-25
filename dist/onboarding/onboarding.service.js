@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var OnboardingService_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.OnboardingService = void 0;
 const common_1 = require("@nestjs/common");
@@ -194,8 +195,7 @@ exports.OnboardingService = OnboardingService;
 exports.OnboardingService = OnboardingService = OnboardingService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(onboarding_schema_1.Onboarding.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        email_service_1.EmailService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, email_service_1.EmailService,
         users_service_1.UsersService,
         config_1.ConfigService])
 ], OnboardingService);

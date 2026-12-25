@@ -1,7 +1,7 @@
 import { OnModuleInit } from '@nestjs/common';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
-import { LanguageCourse, LanguageCourseDocument, LanguageFollowDocument, LanguageMemoryDocument, LanguageProfileDocument } from './schemas/language.schemas';
+import { LanguageCourseDocument, LanguageFollowDocument, LanguageMemoryDocument, LanguageProfileDocument } from './schemas/language.schemas';
 import { SubscriptionDocument } from '../payments/schemas/subscription.schema';
 import { UserDocument } from '../users/schemas/user.schema';
 import { CompleteLessonDto, CourseDto, DraftDto, ExplainDto, LessonDto, ResultsDto, StoryCompleteDto, UnitDto, UpdateCourseDto, UpdateLanguageProfileDto, UpdateLessonDto } from './dto/languages.dto';
@@ -22,78 +22,67 @@ export declare class LanguagesService implements OnModuleInit {
     private profileOf;
     private fresh;
     me(userId: string): Promise<{
-        streak: number;
-        freezes: number;
+        streak: any;
+        freezes: any;
         freezeUsedOnNext: number;
-        stars: number;
+        stars: any;
         lives: number;
         livesMax: number;
         unlimitedLives: boolean;
         nextLifeAt: string | null;
-        division: number;
-        badges: number;
-        longestStreak: number;
-        dailyGoal: number;
-        todayXp: number;
-        weekXp: number;
-        totalXp: number;
-        reminders: boolean;
+        division: any;
+        badges: any;
+        longestStreak: any;
+        dailyGoal: any;
+        todayXp: any;
+        weekXp: any;
+        totalXp: any;
+        reminders: any;
         doneToday: boolean;
     }>;
     private livesNow;
     private livesPatch;
     private hasPlan;
     updateMe(userId: string, dto: UpdateLanguageProfileDto): Promise<{
-        streak: number;
-        freezes: number;
+        streak: any;
+        freezes: any;
         freezeUsedOnNext: number;
-        stars: number;
+        stars: any;
         lives: number;
         livesMax: number;
         unlimitedLives: boolean;
         nextLifeAt: string | null;
-        division: number;
-        badges: number;
-        longestStreak: number;
-        dailyGoal: number;
-        todayXp: number;
-        weekXp: number;
-        totalXp: number;
-        reminders: boolean;
+        division: any;
+        badges: any;
+        longestStreak: any;
+        dailyGoal: any;
+        todayXp: any;
+        weekXp: any;
+        totalXp: any;
+        reminders: any;
         doneToday: boolean;
     }>;
     courses(userId: string, uiLang?: string): Promise<{
         profile: {
-            streak: number;
-            freezes: number;
+            streak: any;
+            freezes: any;
             freezeUsedOnNext: number;
-            stars: number;
+            stars: any;
             lives: number;
             livesMax: number;
             unlimitedLives: boolean;
             nextLifeAt: string | null;
-            division: number;
-            badges: number;
-            longestStreak: number;
-            dailyGoal: number;
-            todayXp: number;
-            weekXp: number;
-            totalXp: number;
-            reminders: boolean;
+            division: any;
+            badges: any;
+            longestStreak: any;
+            dailyGoal: any;
+            todayXp: any;
+            weekXp: any;
+            totalXp: any;
+            reminders: any;
             doneToday: boolean;
         };
-        courses: {
-            _id: string;
-            slug: any;
-            targetLang: any;
-            baseLang: any;
-            title: any;
-            description: any;
-            lessons: any;
-            completed: any;
-            xp: number;
-            started: boolean;
-        }[];
+        courses: any;
     }>;
     private lessonsOf;
     path(userId: string, courseId: string, uiLang?: string): Promise<{
@@ -105,27 +94,27 @@ export declare class LanguagesService implements OnModuleInit {
         };
         units: any;
         profile: {
-            streak: number;
-            freezes: number;
+            streak: any;
+            freezes: any;
             freezeUsedOnNext: number;
-            stars: number;
+            stars: any;
             lives: number;
             livesMax: number;
             unlimitedLives: boolean;
             nextLifeAt: string | null;
-            division: number;
-            badges: number;
-            longestStreak: number;
-            dailyGoal: number;
-            todayXp: number;
-            weekXp: number;
-            totalXp: number;
-            reminders: boolean;
+            division: any;
+            badges: any;
+            longestStreak: any;
+            dailyGoal: any;
+            todayXp: any;
+            weekXp: any;
+            totalXp: any;
+            reminders: any;
             doneToday: boolean;
         };
-        dueCount: number;
-        mistakesCount: number;
-        bestMock: number;
+        dueCount: any;
+        mistakesCount: any;
+        bestMock: any;
         finished: number;
     }>;
     lesson(userId: string, courseId: string, lessonId: string): Promise<{
@@ -140,11 +129,11 @@ export declare class LanguagesService implements OnModuleInit {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -162,8 +151,8 @@ export declare class LanguagesService implements OnModuleInit {
     private remember;
     private finishedExercises;
     practice(userId: string, courseId: string, kind?: 'review' | 'mistakes'): Promise<{
-        dueCount: number;
-        exercises: any[];
+        dueCount: any;
+        exercises: any;
         targetLang: any;
         baseLang: any;
     }>;
@@ -171,11 +160,11 @@ export declare class LanguagesService implements OnModuleInit {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -187,7 +176,7 @@ export declare class LanguagesService implements OnModuleInit {
         }[];
         lives: any;
     }>;
-    dueCount(userId: string, courseId: any): Promise<number>;
+    dueCount(userId: string, courseId: any): Promise<any>;
     placement(userId: string, courseId: string): Promise<{
         questions: any[];
         targetLang: any;
@@ -202,11 +191,11 @@ export declare class LanguagesService implements OnModuleInit {
     league(userId: string): Promise<{
         scope: string;
         campus: string | null;
-        division: number;
+        division: any;
         promoteTop: number;
         relegateBottom: number;
         groupSize: number;
-        myXp: number;
+        myXp: any;
         myRank: number | null;
         people: {
             id: string;
@@ -227,25 +216,9 @@ export declare class LanguagesService implements OnModuleInit {
         }[];
         endsAt: string;
     }>;
-    adminCourses(): import("mongoose").Query<(import("mongoose").FlattenMaps<LanguageCourseDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    })[], import("mongoose").Document<unknown, {}, LanguageCourseDocument, {}, {}> & LanguageCourse & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }, {}, LanguageCourseDocument, "find", {}>;
-    createCourse(dto: CourseDto): Promise<import("mongoose").Document<unknown, {}, LanguageCourseDocument, {}, {}> & LanguageCourse & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    updateCourse(id: string, dto: UpdateCourseDto): Promise<import("mongoose").FlattenMaps<LanguageCourseDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    adminCourses(): any;
+    createCourse(dto: CourseDto): Promise<any>;
+    updateCourse(id: string, dto: UpdateCourseDto): Promise<any>;
     deleteCourse(id: string): Promise<{
         deleted: boolean;
     }>;
@@ -268,11 +241,11 @@ export declare class LanguagesService implements OnModuleInit {
     settleDivisions(): Promise<void>;
     weeklyReports(): Promise<void>;
     shop(userId: string): Promise<{
-        stars: number;
+        stars: any;
         items: ({
             id: string;
             price: 50;
-            owned: number;
+            owned: any;
             max: number;
             available: boolean;
         } | {
@@ -284,11 +257,11 @@ export declare class LanguagesService implements OnModuleInit {
         })[];
     }>;
     buy(userId: string, item: 'freeze' | 'refill'): Promise<{
-        stars: number;
+        stars: any;
         items: ({
             id: string;
             price: 50;
-            owned: number;
+            owned: any;
             max: number;
             available: boolean;
         } | {
@@ -305,7 +278,7 @@ export declare class LanguagesService implements OnModuleInit {
         lives: number;
     }>;
     badges(userId: string): Promise<{
-        earnedAt: Date | null;
+        earnedAt: {} | null;
         emoji: string;
         name: string;
         description: string;
@@ -325,11 +298,11 @@ export declare class LanguagesService implements OnModuleInit {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -353,11 +326,11 @@ export declare class LanguagesService implements OnModuleInit {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -374,7 +347,7 @@ export declare class LanguagesService implements OnModuleInit {
         word: any;
         romanization: any;
         meaning: any;
-        strength: number;
+        strength: {};
     }[]>;
     explain(dto: ExplainDto): Promise<{
         text: string;
@@ -392,11 +365,11 @@ export declare class LanguagesService implements OnModuleInit {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -415,19 +388,12 @@ export declare class LanguagesService implements OnModuleInit {
         following: boolean;
     }>;
     friends(userId: string): Promise<{
-        friends: {
-            id: string;
-            name: string;
-            picture: any;
-            weekXp: any;
-            streak: any;
-            activeToday: boolean;
-        }[];
+        friends: any;
         quest: {
             target: number;
             total: any;
             done: boolean;
         };
-        myXp: number;
+        myXp: any;
     }>;
 }

@@ -1,7 +1,7 @@
 import { OnModuleInit } from '@nestjs/common';
 import { HostPlansService } from '../host-plans/host-plans.service';
 import { ModuleRef } from '@nestjs/core';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { Conversation, ConversationDocument } from './schemas/conversation.schema';
 import { Message, MessageAttachment, MessageDocument, MessageStatus } from './schemas/message.schema';
 import { PropertyDocument } from '../properties/schemas/property.schema';
@@ -50,12 +50,8 @@ export declare class ChatService implements OnModuleInit {
     private havePaidBooking;
     private noteOffPlatform;
     getMessages(conversationId: string, userId: string, query: GetMessagesQueryDto): Promise<{
-        messages: (import("mongoose").FlattenMaps<MessageDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        total: number;
+        messages: any;
+        total: any;
         page: number;
         totalPages: number;
         hasMore: boolean;

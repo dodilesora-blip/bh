@@ -9,18 +9,10 @@ export declare class WishlistsService {
     constructor(wishlistModel: Model<WishlistDocument>, propertyModel: Model<PropertyDocument>, userModel: Model<UserDocument>);
     private webBase;
     private shareLink;
-    myLists(userId: string): Promise<{
-        id: string;
-        name: string;
-        count: number;
-        coverUrls: any[];
-        propertyIds: string[];
-        shareLink: string | null;
-        updatedAt: Date | undefined;
-    }[]>;
+    myLists(userId: string): Promise<any>;
     create(userId: string, name: string, propertyId?: string): Promise<{
         id: string;
-        name: string;
+        name: any;
         count: number;
     }>;
     rename(userId: string, id: string, name: string): Promise<{
@@ -38,25 +30,25 @@ export declare class WishlistsService {
         removed: boolean;
     }>;
     private unsaveOrphans;
-    listsContaining(userId: string, propertyId: string): Promise<string[]>;
+    listsContaining(userId: string, propertyId: string): Promise<any>;
     private cards;
     detail(userId: string, id: string): Promise<{
         id: string;
-        name: string;
+        name: any;
         shareLink: string | null;
-        properties: any[];
+        properties: unknown[];
     }>;
     share(userId: string, id: string): Promise<{
         shareLink: string | null;
-        token: string;
+        token: any;
     }>;
     stopSharing(userId: string, id: string): Promise<{
         shareLink: null;
     }>;
     shared(token: string): Promise<{
-        name: string;
+        name: any;
         ownerFirstName: string | null;
         ownerPicture: any;
-        properties: any[];
+        properties: unknown[];
     }>;
 }

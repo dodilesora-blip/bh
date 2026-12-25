@@ -52,7 +52,7 @@ export declare class UpdateUserDto extends UpdateUserDto_base {
     propertiesListed?: number;
     propertiesSold?: number;
 }
-declare const UpdateOwnProfileDto_base: import("@nestjs/common").Type<Omit<UpdateUserDto, "role" | "profilePicture" | "isActive" | "emailVerified" | "phoneVerified" | "googleId" | "propertiesListed" | "propertiesSold" | "firebaseUid">>;
+declare const UpdateOwnProfileDto_base: import("@nestjs/common").Type<Omit<UpdateUserDto, "isActive" | "emailVerified" | "phoneVerified" | "propertiesListed" | "propertiesSold" | "role" | "firebaseUid" | "googleId" | "profilePicture">>;
 export declare class UpdateOwnProfileDto extends UpdateOwnProfileDto_base {
 }
 export declare class UpdatePreferencesDto extends UserPreferencesDto {

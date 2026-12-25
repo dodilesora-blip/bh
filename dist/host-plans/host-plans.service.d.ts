@@ -107,41 +107,41 @@ export declare class HostPlansService {
         tier: HostTier;
         subscription: {
             id: string;
-            plan: import("../payments/schemas/subscription.schema").SubscriptionPlan;
-            billingCycle: import("../payments/schemas/subscription.schema").BillingCycle;
-            startDate: Date | undefined;
-            endDate: Date | undefined;
-            price: number;
+            plan: any;
+            billingCycle: any;
+            startDate: any;
+            endDate: any;
+            price: any;
             kind: any;
         } | null;
         next: {
-            plan: import("../payments/schemas/subscription.schema").SubscriptionPlan;
-            billingCycle: import("../payments/schemas/subscription.schema").BillingCycle;
-            startDate: Date | undefined;
-            endDate: Date | undefined;
+            plan: any;
+            billingCycle: any;
+            startDate: any;
+            endDate: any;
         } | null;
         usage: {
             listings: {
-                used: number;
+                used: any;
                 limit: number;
             };
             boosts: {
-                used: number;
+                used: any;
                 limit: number;
-                welcomeLeft: boolean;
+                welcomeLeft: any;
             };
             coHosts: {
-                used: number;
+                used: any;
                 limit: number;
             };
             scheduledMessages: {
-                used: number;
+                used: any;
                 limit: number;
             };
             aiWriter: {
                 used: any;
                 limit: number;
-                period: "month" | "lifetime";
+                period: "lifetime" | "month";
             };
             smartPricing: {
                 limit: number;
@@ -151,19 +151,10 @@ export declare class HostPlansService {
             error: string;
         }>>;
         offers: {
-            trial: {
-                eligible: boolean;
-                days: number;
-                plans: HostPlanName[];
-            };
-            founding: {
-                eligible: boolean;
-                spotsLeft: number;
-                reason?: "claimed" | "full" | "no_listing" | "on_plan";
-                days: number;
-            };
+            trial: any;
+            founding: any;
             referral: {
-                code: string;
+                code: any;
                 rewards: any;
                 maxRewards: number;
                 days: number;

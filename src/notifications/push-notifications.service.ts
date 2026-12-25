@@ -66,6 +66,89 @@ export class PushNotificationsService implements OnModuleInit {
     }
   }
 
+  /**
+   * One message to many phones, a hundred at a time. `unreachable`: Expo couldn't be reached and
+   * nothing at all went out, so the caller can try the same phones again later.
+   */
+  async sendMany(
+    phones: { userId: string; token: string }[],
+    payload: { title: string; body: string; data?: Record<string, any> },
+    pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+  ): Promise<{ tickets: { id: string; token: string }[]; failed: number; gone: number; why?: string; unreachable?: boolean }> {
+    const out = { tickets: [] as { id: string; token: string }[], failed: 0, gone: 0 } as { tickets: { id: string; token: string }[]; failed: number; gone: number; why?: string; unreachable?: boolean };
+    const good = phones.filter((p) => this.ExpoClass.isExpoPushToken(p.token));
+    out.failed += phones.length - good.length;
+    const title = cleanTitle(payload.title) || payload.title;
+    const body = shortBody(payload.body);
+
+    // The number on each app icon, ten people at a time
+    const badges = new Map<string, number | undefined>();
+    const people = [...new Set(good.map((p) => p.userId))];
+    for (let i = 0; i < people.length; i += 10) {
+      await Promise.all(people.slice(i, i + 10).map(async (id) => { badges.set(id, await this.unreadTotal(id)); }));
+    }
+    const messages = good.map(({ userId, token }): ExpoPushMessage => {
+      const badge = badges.get(userId);
+      return {
+        to: token, sound: 'default', title, body, data: payload.data ?? {}, channelId: channelFor(payload.data?.type),
+        // "normal" waits for the phone to wake up: a message to everyone should arrive now
+        priority: 'high',
+        ...(typeof badge === 'number' ? { badge } : {}),
+      };
+    });
+
+    const goneTokens: string[] = [];
+    const read = (tickets: ExpoPushTicket[], sent: ExpoPushMessage[]) => tickets.forEach((t, i) => {
+      const token = sent[i].to as string;
+      if (t.status === 'ok') out.tickets.push({ id: t.id, token });
+      else if (t.details?.error === 'DeviceNotRegistered') { out.gone += 1; goneTokens.push(token); }
+      else { out.failed += 1; out.why = t.details?.error ?? 'refused'; }
+    });
+    const passing = (e: any) => !e?.statusCode || e.statusCode === 429 || e.statusCode >= 500;
+    let blocked = 0;
+    for (const chunk of this.expo.chunkPushNotifications(messages)) {
+      let err: any;
+      for (let i = 0; i < 3; i++) {
+        try { read(await this.expo.sendPushNotificationsAsync(chunk), chunk); err = undefined; break; } catch (e) {
+          err = e;
+          if (!passing(e)) break;
+          await pause(2000 * (i + 1));
+        }
+      }
+      if (!err) continue;
+      this.logger.warn(`Push group refused: ${err?.code ?? err?.statusCode ?? err?.message}`);
+      if (passing(err)) { blocked += chunk.length; out.why = 'provider'; continue; }
+      // One bad phone (say, from a test build) refuses the whole group: then each goes alone
+      for (const one of chunk) {
+        try { read(await this.expo.sendPushNotificationsAsync([one]), [one]); } catch (e: any) { out.failed += 1; out.why = e?.code ?? 'refused'; }
+      }
+    }
+    if (goneTokens.length) await this.devicesService.removeInvalidTokens(goneTokens);
+    if (blocked && blocked === messages.length) return { ...out, unreachable: true };
+    out.failed += blocked;
+    return out;
+  }
+
+  /** What Apple and Google answered. Phones where the app was removed are forgotten. */
+  async receipts(tickets: { id: string; token: string }[]): Promise<{ failed: number; gone: number; why?: string; unknown: { id: string; token: string }[] }> {
+    const out = { failed: 0, gone: 0, unknown: [] as { id: string; token: string }[] } as { failed: number; gone: number; why?: string; unknown: { id: string; token: string }[] };
+    const byId = new Map(tickets.map((t) => [t.id, t]));
+    const goneTokens: string[] = [];
+    for (const ids of this.expo.chunkPushNotificationReceiptIds(tickets.map((t) => t.id))) {
+      let got: Record<string, any> = {};
+      try { got = await this.expo.getPushNotificationReceiptsAsync(ids); } catch (e: any) { this.logger.warn(`Receipts: ${e?.message}`); }
+      for (const id of ids) {
+        const r = got[id];
+        if (!r) out.unknown.push(byId.get(id)!);
+        else if (r.status === 'error') {
+          if (r.details?.error === 'DeviceNotRegistered') { out.gone += 1; goneTokens.push(byId.get(id)!.token); } else { out.failed += 1; out.why = r.details?.error ?? 'refused'; }
+        }
+      }
+    }
+    if (goneTokens.length) await this.devicesService.removeInvalidTokens(goneTokens);
+    return out;
+  }
+
  async sendToUser(
   userId: string,
   payload: {

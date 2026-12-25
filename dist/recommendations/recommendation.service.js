@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var RecommendationService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RecommendationService = void 0;
 const common_1 = require("@nestjs/common");
@@ -228,9 +229,7 @@ exports.RecommendationService = RecommendationService = RecommendationService_1 
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        user_interactions_service_1.UserInteractionsService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, user_interactions_service_1.UserInteractionsService,
         flask_ml_service_1.FlaskMLService])
 ], RecommendationService);
 //# sourceMappingURL=recommendation.service.js.map

@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var EssentialsService_1;
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EssentialsService = void 0;
 const common_1 = require("@nestjs/common");
@@ -1025,19 +1026,7 @@ exports.EssentialsService = EssentialsService = EssentialsService_1 = __decorate
     __param(9, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(10, (0, mongoose_1.InjectModel)(digital_lease_schema_1.DigitalLease.name)),
     __param(11, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        notifications_service_1.NotificationsService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, typeof (_d = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _d : Object, typeof (_e = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _e : Object, typeof (_f = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _f : Object, typeof (_g = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _g : Object, typeof (_h = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _h : Object, typeof (_j = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _j : Object, typeof (_k = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _k : Object, typeof (_l = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _l : Object, typeof (_m = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _m : Object, notifications_service_1.NotificationsService,
         core_1.ModuleRef,
         config_1.ConfigService])
 ], EssentialsService);

@@ -12,13 +12,13 @@ export declare class SubscriptionsController {
         subscription: null;
         plan: string;
     } | {
-        subscription: import("../schemas/subscription.schema").SubscriptionDocument;
+        subscription: any;
         message?: undefined;
         plan?: undefined;
     }>;
     subscribe(createSubscriptionDto: CreateSubscriptionDto, req: any): Promise<{
         message: string;
-        transaction: import("../schemas/transaction.schema").TransactionDocument;
+        transaction: any;
         paymentLink: string;
         plan: {
             name: string;
@@ -32,29 +32,29 @@ export declare class SubscriptionsController {
         subscription?: undefined;
     } | {
         message: string;
-        subscription: import("../schemas/subscription.schema").SubscriptionDocument;
+        subscription: any;
         status?: undefined;
     }>;
     cancelSubscription(cancelDto: CancelSubscriptionDto, req: any): Promise<{
         message: string;
-        subscription: import("../schemas/subscription.schema").SubscriptionDocument;
-        endsAt: Date | undefined;
+        subscription: any;
+        endsAt: any;
     }>;
     getUsage(req: any): Promise<{
         subscription: {
-            plan: import("../schemas/subscription.schema").SubscriptionPlan;
-            status: import("../schemas/subscription.schema").SubscriptionStatus;
-            endDate: Date | undefined;
+            plan: any;
+            status: any;
+            endDate: any;
         };
         usage: {
             listings: {
-                used: number;
-                limit: number;
+                used: any;
+                limit: any;
                 remaining: string | number;
             };
             boosts: {
-                used: number;
-                limit: number;
+                used: any;
+                limit: any;
                 remaining: string | number;
             };
         };

@@ -1,4 +1,4 @@
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { Appointment, AppointmentDocument, AppointmentType } from './schemas/appointment.schema';
 import { PropertyDocument } from '../properties/schemas/property.schema';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -27,26 +27,10 @@ export declare class ViewingsService {
     constructor(appointmentModel: Model<AppointmentDocument>, propertyModel: Model<PropertyDocument>, notifications: NotificationsService);
     book(input: BookViewingInput, user: Actor): Promise<Appointment>;
     mine(user: Actor): Promise<Appointment[]>;
-    confirm(id: string, user: Actor): Promise<import("mongoose").Document<unknown, {}, AppointmentDocument, {}, {}> & Appointment & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    reschedule(id: string, startsAt: string, user: Actor, reason?: string): Promise<import("mongoose").Document<unknown, {}, AppointmentDocument, {}, {}> & Appointment & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    cancel(id: string, user: Actor, reason?: string): Promise<import("mongoose").Document<unknown, {}, AppointmentDocument, {}, {}> & Appointment & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    finish(id: string, user: Actor, outcome: 'completed' | 'no-show'): Promise<import("mongoose").Document<unknown, {}, AppointmentDocument, {}, {}> & Appointment & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    confirm(id: string, user: Actor): Promise<any>;
+    reschedule(id: string, startsAt: string, user: Actor, reason?: string): Promise<any>;
+    cancel(id: string, user: Actor, reason?: string): Promise<any>;
+    finish(id: string, user: Actor, outcome: 'completed' | 'no-show'): Promise<any>;
     sendReminders(now?: number): Promise<number>;
     private remind;
     private startOf;

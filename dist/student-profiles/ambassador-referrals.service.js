@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var AmbassadorReferralsService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AmbassadorReferralsService = void 0;
 const common_1 = require("@nestjs/common");
@@ -130,9 +131,7 @@ exports.AmbassadorReferralsService = AmbassadorReferralsService = AmbassadorRefe
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(student_profile_schema_1.StudentProfile.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        student_profiles_service_1.StudentProfilesService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, student_profiles_service_1.StudentProfilesService,
         wallet_service_1.WalletService,
         notifications_service_1.NotificationsService,
         config_1.ConfigService])

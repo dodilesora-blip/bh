@@ -5,22 +5,22 @@ export declare class RevenueAnalyticsController {
     getRevenueOverview(): Promise<import("../services/revenue-analytics.service").RevenueAnalytics>;
     getMonthlyRevenueChart(months: number): Promise<import("../services/revenue-analytics.service").MonthlyRevenue[]>;
     getSubscriptionAnalytics(): Promise<{
-        activeSubscriptions: number;
-        expiredSubscriptions: number;
-        cancelledSubscriptions: number;
-        subscriptionsByPlan: any[];
+        activeSubscriptions: any;
+        expiredSubscriptions: any;
+        cancelledSubscriptions: any;
+        subscriptionsByPlan: any;
         churnRate: number;
     }>;
     getBoostAnalytics(): Promise<{
-        totalBoosts: number;
-        activeBoosts: number;
-        boostsByType: any[];
+        totalBoosts: any;
+        activeBoosts: any;
+        boostsByType: any;
         boostRevenue: any;
-        totalImpressions: number;
-        totalClicks: number;
+        totalImpressions: any;
+        totalClicks: any;
         averageCTR: number;
     }>;
-    getTopRevenueUsers(limit: number): Promise<any[]>;
+    getTopRevenueUsers(limit: number): Promise<any>;
     getAnalyticsSummary(): Promise<{
         revenue: {
             total: number;
@@ -40,20 +40,20 @@ export declare class RevenueAnalyticsController {
             averageValue: number;
         };
         subscriptions: {
-            active: number;
-            expired: number;
-            cancelled: number;
+            active: any;
+            expired: any;
+            cancelled: any;
             churnRate: number;
-            byPlan: any[];
+            byPlan: any;
         };
         boosts: {
-            total: number;
-            active: number;
+            total: any;
+            active: any;
             revenue: any;
-            impressions: number;
-            clicks: number;
+            impressions: any;
+            clicks: any;
             ctr: number;
-            byType: any[];
+            byType: any;
         };
         revenueBreakdown: {
             subscriptions: number;

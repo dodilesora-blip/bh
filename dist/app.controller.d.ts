@@ -10,8 +10,8 @@ export declare class AppController {
         database: {
             status: string;
             details: {
-                name: string;
-                host: string;
+                name: any;
+                host: any;
             };
         };
         system: {

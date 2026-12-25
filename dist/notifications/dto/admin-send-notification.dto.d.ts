@@ -19,4 +19,10 @@ export declare class AdminSendNotificationDto {
     link?: string;
     channel?: AdminNotifChannel;
     metadata?: Record<string, any>;
+    requestId?: string;
+}
+export declare class AdminAudienceDto {
+    target: AdminNotifTarget;
+    role?: string;
+    userIds?: string[];
 }

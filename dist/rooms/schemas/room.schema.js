@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RoomSchema = exports.Room = exports.BedType = exports.RoomType = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -62,7 +63,7 @@ let Room = class Room {
 exports.Room = Room;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Property', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], Room.prototype, "propertyId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, trim: true }),

@@ -13,8 +13,8 @@ export declare class AdminReviewController {
     constructor(review: AdminReviewService);
     summary(days?: string): Promise<{
         days: number;
-        paymentsToReview: number;
-        pendingIdentities: number;
+        paymentsToReview: any;
+        pendingIdentities: any;
         platformCommission: number;
         hostPayouts: number;
         paidBookings: any;

@@ -9,12 +9,8 @@ export declare class TrustController {
     myIdentity(req: any): Promise<import("./trust.service").IdentityStatus>;
     submitIdentity(req: any, documentType?: string): Promise<import("./trust.service").IdentityStatus>;
     pending(page?: string, limit?: string): Promise<{
-        items: (import("mongoose").FlattenMaps<import("../users/schemas/user.schema").UserDocument> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        total: number;
+        items: any;
+        total: any;
         page: number;
         totalPages: number;
     }>;
@@ -33,17 +29,11 @@ export declare class TrustController {
             phone: boolean;
             identity: boolean;
         };
-        completedStays: number;
-        guestCancellations12m: number;
+        completedStays: any;
+        guestCancellations12m: any;
         rating: number | null;
         reviewCount: any;
-        reviews: {
-            hostFirstName: string;
-            rating: any;
-            comment: any;
-            subRatings: any;
-            createdAt: any;
-        }[];
+        reviews: any;
     }>;
 }
 export {};

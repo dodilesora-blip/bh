@@ -9,11 +9,11 @@ export declare class TranslationsController {
         enabled: boolean;
     };
     message(id: string, dto: TranslateDto, req: any): Promise<{
-        text: string;
+        text: any;
         sameAsOriginal: boolean;
     }>;
     review(id: string, dto: TranslateDto, req: any): Promise<{
-        text: string;
+        text: any;
         sameAsOriginal: boolean;
     }>;
 }

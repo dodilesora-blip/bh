@@ -31,12 +31,4 @@ export declare class SubscriptionPlanModel {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const SubscriptionPlanSchema: import("mongoose").Schema<SubscriptionPlanModel, import("mongoose").Model<SubscriptionPlanModel, any, any, any, Document<unknown, any, SubscriptionPlanModel, any, {}> & SubscriptionPlanModel & {
-    _id: import("mongoose").Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, SubscriptionPlanModel, Document<unknown, {}, import("mongoose").FlatRecord<SubscriptionPlanModel>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<SubscriptionPlanModel> & {
-    _id: import("mongoose").Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const SubscriptionPlanSchema: mongoose.Schema<TClass>;

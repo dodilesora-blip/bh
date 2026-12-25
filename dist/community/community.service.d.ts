@@ -1,5 +1,5 @@
-import { Model, Types } from 'mongoose';
-import { CommunityPost, CommunityPostDocument, PostCategory } from './schemas/community-post.schema';
+import { Model } from 'mongoose';
+import { CommunityPostDocument, PostCategory } from './schemas/community-post.schema';
 import { UserDocument } from '../users/schemas/user.schema';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
@@ -21,13 +21,9 @@ export declare class CommunityService {
         sortBy: string;
         sortOrder: 'asc' | 'desc';
     }): Promise<{
-        data: (import("mongoose").FlattenMaps<CommunityPostDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        data: any;
         meta: {
-            total: number;
+            total: any;
             page: number;
             limit: number;
             totalPages: number;
@@ -39,15 +35,11 @@ export declare class CommunityService {
         page: number;
         limit: number;
     }): Promise<{
-        data: (import("mongoose").FlattenMaps<CommunityPostDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        data: any;
         meta: {
-            total: number;
+            total: any;
             page: number;
-            limit: number;
+            limit: any;
             totalPages: number;
         };
     }>;
@@ -56,26 +48,18 @@ export declare class CommunityService {
         limit: number;
         sortOrder: 'asc' | 'desc';
     }): Promise<{
-        data: (import("mongoose").FlattenMaps<CommunityPostDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        data: any;
         meta: {
-            total: number;
+            total: any;
             page: number;
             limit: number;
             totalPages: number;
         };
     }>;
     getAuthorProfile(userId: string): Promise<{
-        user: import("mongoose").FlattenMaps<UserDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        };
+        user: any;
         communityStats: {
-            totalPosts: number;
+            totalPosts: any;
             totalLikes: any;
         };
     }>;
@@ -89,8 +73,8 @@ export declare class CommunityService {
     deletePost(id: string, reqUser: any): Promise<void>;
     hardDelete(id: string): Promise<void>;
     getStats(): Promise<{
-        totalUsers: number;
-        totalPosts: number;
+        totalUsers: any;
+        totalPosts: any;
         topContributors: any;
     }>;
     flagPost(postId: string, reqUser: any): Promise<{
@@ -100,18 +84,14 @@ export declare class CommunityService {
         page?: number;
         limit?: number;
     }): Promise<{
-        data: (import("mongoose").Document<unknown, {}, CommunityPostDocument, {}, {}> & CommunityPost & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        data: any;
         meta: {
-            total: number;
+            total: any;
             page: number;
             limit: number;
             totalPages: number;
         };
     }>;
-    unflagPost(postId: string): Promise<CommunityPostDocument>;
+    unflagPost(postId: string): Promise<any>;
     private assertOwnerOrAdmin;
 }

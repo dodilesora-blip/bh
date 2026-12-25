@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var BookingPaymentGateway_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BookingPaymentGateway = void 0;
 const common_1 = require("@nestjs/common");
@@ -145,10 +146,7 @@ exports.BookingPaymentGateway = BookingPaymentGateway = BookingPaymentGateway_1 
     __param(3, (0, common_1.Inject)((0, common_1.forwardRef)(() => payments_service_1.PaymentsService))),
     __param(4, (0, common_1.Optional)()),
     __param(4, (0, common_1.Inject)((0, common_1.forwardRef)(() => bookings_service_1.BookingsService))),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        payments_service_1.PaymentsService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, payments_service_1.PaymentsService,
         bookings_service_1.BookingsService])
 ], BookingPaymentGateway);
 //# sourceMappingURL=booking-payment.gateway.js.map

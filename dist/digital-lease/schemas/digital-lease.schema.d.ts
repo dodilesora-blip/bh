@@ -62,12 +62,4 @@ export declare class DigitalLease {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const DigitalLeaseSchema: import("mongoose").Schema<DigitalLease, import("mongoose").Model<DigitalLease, any, any, any, Document<unknown, any, DigitalLease, any, {}> & DigitalLease & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, DigitalLease, Document<unknown, {}, import("mongoose").FlatRecord<DigitalLease>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<DigitalLease> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const DigitalLeaseSchema: mongoose.Schema<TClass>;

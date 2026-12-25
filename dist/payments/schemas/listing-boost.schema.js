@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ListingBoostSchema = exports.ListingBoost = exports.BoostStatus = exports.BoostType = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -52,11 +53,11 @@ let ListingBoost = class ListingBoost {
 exports.ListingBoost = ListingBoost;
 __decorate([
     (0, mongoose_1.Prop)({ required: true, type: mongoose_2.Types.ObjectId, ref: 'User' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], ListingBoost.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, type: mongoose_2.Types.ObjectId, ref: 'Property' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], ListingBoost.prototype, "propertyId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, type: String, enum: BoostType }),
@@ -92,7 +93,7 @@ __decorate([
 ], ListingBoost.prototype, "paymentDate", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Transaction' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], ListingBoost.prototype, "transactionId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: 0 }),

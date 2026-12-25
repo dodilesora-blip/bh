@@ -1,7 +1,6 @@
 import { Model } from 'mongoose';
 import { Notification, NotificationDocument } from './schemas/notification.schema';
 import { CreateNotificationDto } from './dto/create-notification.dto';
-import { AdminSendNotificationDto } from './dto/admin-send-notification.dto';
 import { QueryNotificationDto } from './dto/query-notification.dto';
 import { NotificationsGateway } from './notifications.gateway';
 import { PushNotificationsService } from './push-notifications.service';
@@ -158,12 +157,6 @@ export declare class NotificationsService {
         currency: string;
         forStay?: boolean;
     }): Promise<void>;
-    adminSendNotification(adminId: string, dto: AdminSendNotificationDto): Promise<{
-        sent: number;
-        channel: string;
-        target: string;
-    }>;
-    private resolveTargetUsers;
     notifyAdmins(params: {
         title: string;
         message: string;

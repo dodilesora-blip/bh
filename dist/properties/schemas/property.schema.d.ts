@@ -308,12 +308,4 @@ export declare class Property {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const PropertySchema: import("mongoose").Schema<Property, import("mongoose").Model<Property, any, any, any, Document<unknown, any, Property, any, {}> & Property & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Property, Document<unknown, {}, import("mongoose").FlatRecord<Property>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Property> & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}>;
+export declare const PropertySchema: mongoose.Schema<TClass>;

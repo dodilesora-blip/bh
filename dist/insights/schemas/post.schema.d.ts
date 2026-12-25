@@ -90,12 +90,4 @@ export declare class Post {
     reviewedBy: Types.ObjectId;
     publishedBy: Types.ObjectId;
 }
-export declare const PostSchema: import("mongoose").Schema<Post, import("mongoose").Model<Post, any, any, any, Document<unknown, any, Post, any, {}> & Post & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Post, Document<unknown, {}, import("mongoose").FlatRecord<Post>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Post> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const PostSchema: mongoose.Schema<TClass>;

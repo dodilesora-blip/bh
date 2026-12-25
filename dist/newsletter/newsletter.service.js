@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var NewsletterService_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NewsletterService = void 0;
 const common_1 = require("@nestjs/common");
@@ -51,7 +52,6 @@ exports.NewsletterService = NewsletterService;
 exports.NewsletterService = NewsletterService = NewsletterService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(newsletter_schema_1.Newsletter.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        email_service_1.EmailService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, email_service_1.EmailService])
 ], NewsletterService);
 //# sourceMappingURL=newsletter.service.js.map

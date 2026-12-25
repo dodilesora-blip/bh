@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var ComparisonService_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ComparisonService = void 0;
 const common_1 = require("@nestjs/common");
@@ -23,6 +24,8 @@ const property_schema_1 = require("./schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const history_service_1 = require("../history/history.service");
 const history_schema_1 = require("../history/schemas/history.schema");
+const COMPARED = 'title price type images location amenities';
+const ONLINE = { isActive: true, approvalStatus: property_schema_1.ApprovalStatus.APPROVED };
 let ComparisonService = ComparisonService_1 = class ComparisonService {
     comparisonModel;
     propertyModel;
@@ -41,7 +44,7 @@ let ComparisonService = ComparisonService_1 = class ComparisonService {
             throw new common_1.BadRequestException('You can compare 1-3 properties');
         }
         const properties = await this.propertyModel.find({
-            _id: { $in: propertyIds.map(id => new mongoose_2.Types.ObjectId(id)) }
+            _id: { $in: propertyIds.map(id => new mongoose_2.Types.ObjectId(id)) }, ...ONLINE,
         });
         if (properties.length !== propertyIds.length) {
             throw new common_1.BadRequestException('One or more properties not found');
@@ -64,7 +67,7 @@ let ComparisonService = ComparisonService_1 = class ComparisonService {
             },
         });
         this.logger.log(`Comparison created: ${savedComparison._id} by user ${user._id}`);
-        return savedComparison.populate('propertyIds');
+        return savedComparison.populate('propertyIds', COMPARED);
     }
     async findAll(user) {
         return this.comparisonModel
@@ -76,14 +79,14 @@ let ComparisonService = ComparisonService_1 = class ComparisonService {
     async findOne(id, user) {
         const comparison = await this.comparisonModel
             .findById(id)
-            .populate('propertyIds')
+            .populate('propertyIds', COMPARED)
             .populate('userId', 'name');
         if (!comparison) {
             throw new common_1.NotFoundException('Comparison not found');
         }
         const canAccess = !user ||
             comparison.isPublic ||
-            comparison.userId.toString() === user._id.toString() ||
+            String(comparison.userId?._id ?? comparison.userId) === user._id.toString() ||
             user.role === user_schema_1.UserRole.ADMIN;
         if (!canAccess) {
             throw new common_1.ForbiddenException('Access denied');
@@ -119,16 +122,22 @@ let ComparisonService = ComparisonService_1 = class ComparisonService {
                 throw new common_1.BadRequestException('You can compare 1-3 properties');
             }
             const properties = await this.propertyModel.find({
-                _id: { $in: updateComparisonDto.propertyIds.map(id => new mongoose_2.Types.ObjectId(id)) }
+                _id: { $in: updateComparisonDto.propertyIds.map(id => new mongoose_2.Types.ObjectId(id)) }, ...ONLINE,
             });
             if (properties.length !== updateComparisonDto.propertyIds.length) {
                 throw new common_1.BadRequestException('One or more properties not found');
             }
             updateComparisonDto.propertyIds = updateComparisonDto.propertyIds.map(id => new mongoose_2.Types.ObjectId(id));
         }
-        Object.assign(comparison, updateComparisonDto);
+        const { name, propertyIds, isPublic } = updateComparisonDto;
+        if (name !== undefined)
+            comparison.name = name;
+        if (propertyIds !== undefined)
+            comparison.propertyIds = propertyIds;
+        if (isPublic !== undefined)
+            comparison.isPublic = isPublic;
         const updatedComparison = await comparison.save();
-        return updatedComparison.populate('propertyIds');
+        return updatedComparison.populate('propertyIds', COMPARED);
     }
     async remove(id, user) {
         const comparison = await this.comparisonModel.findById(id);
@@ -178,9 +187,6 @@ exports.ComparisonService = ComparisonService = ComparisonService_1 = __decorate
     __param(0, (0, mongoose_1.InjectModel)(comparison_schema_1.Comparison.name)),
     __param(1, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        history_service_1.HistoryService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, history_service_1.HistoryService])
 ], ComparisonService);
 //# sourceMappingURL=comparison.service.js.map

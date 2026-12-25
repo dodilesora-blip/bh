@@ -24,12 +24,4 @@ export declare class AuthorProfile {
     publishedPostCount: number;
     totalViewCount: number;
 }
-export declare const AuthorProfileSchema: import("mongoose").Schema<AuthorProfile, import("mongoose").Model<AuthorProfile, any, any, any, Document<unknown, any, AuthorProfile, any, {}> & AuthorProfile & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, AuthorProfile, Document<unknown, {}, import("mongoose").FlatRecord<AuthorProfile>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<AuthorProfile> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const AuthorProfileSchema: mongoose.Schema<TClass>;

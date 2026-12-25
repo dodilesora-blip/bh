@@ -55,12 +55,4 @@ export declare class Call {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const CallSchema: import("mongoose").Schema<Call, import("mongoose").Model<Call, any, any, any, Document<unknown, any, Call, any, {}> & Call & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Call, Document<unknown, {}, import("mongoose").FlatRecord<Call>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Call> & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}>;
+export declare const CallSchema: mongoose.Schema<TClass>;

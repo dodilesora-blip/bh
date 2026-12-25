@@ -25,15 +25,7 @@ export declare class HostMessageTemplate {
     createdAt?: Date;
     updatedAt?: Date;
 }
-export declare const HostMessageTemplateSchema: import("mongoose").Schema<HostMessageTemplate, import("mongoose").Model<HostMessageTemplate, any, any, any, Document<unknown, any, HostMessageTemplate, any, {}> & HostMessageTemplate & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, HostMessageTemplate, Document<unknown, {}, import("mongoose").FlatRecord<HostMessageTemplate>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<HostMessageTemplate> & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}>;
+export declare const HostMessageTemplateSchema: mongoose.Schema<TClass>;
 export type HostMessageDeliveryDocument = HostMessageDelivery & Document;
 export declare class HostMessageDelivery {
     _id: Types.ObjectId;
@@ -46,12 +38,4 @@ export declare class HostMessageDelivery {
     sentAt: Date;
     createdAt?: Date;
 }
-export declare const HostMessageDeliverySchema: import("mongoose").Schema<HostMessageDelivery, import("mongoose").Model<HostMessageDelivery, any, any, any, Document<unknown, any, HostMessageDelivery, any, {}> & HostMessageDelivery & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, HostMessageDelivery, Document<unknown, {}, import("mongoose").FlatRecord<HostMessageDelivery>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<HostMessageDelivery> & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}>;
+export declare const HostMessageDeliverySchema: mongoose.Schema<TClass>;

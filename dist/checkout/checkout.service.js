@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var CheckoutService_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CheckoutService = void 0;
 const common_1 = require("@nestjs/common");
@@ -739,8 +740,7 @@ exports.CheckoutService = CheckoutService = CheckoutService_1 = __decorate([
     __param(0, (0, mongoose_1.InjectModel)(checkout_payment_schema_1.CheckoutPayment.name)),
     __param(5, (0, common_1.Optional)()),
     __param(6, (0, common_1.Optional)()),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        camerpay_client_1.CamerPayClient,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, camerpay_client_1.CamerPayClient,
         booking_payment_gateway_1.BookingPaymentGateway,
         purchase_gateway_1.PurchaseGateway,
         config_1.ConfigService,

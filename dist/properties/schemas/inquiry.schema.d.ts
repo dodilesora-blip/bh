@@ -34,12 +34,4 @@ export declare class Inquiry {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const InquirySchema: import("mongoose").Schema<Inquiry, import("mongoose").Model<Inquiry, any, any, any, Document<unknown, any, Inquiry, any, {}> & Inquiry & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Inquiry, Document<unknown, {}, import("mongoose").FlatRecord<Inquiry>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Inquiry> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const InquirySchema: mongoose.Schema<TClass>;

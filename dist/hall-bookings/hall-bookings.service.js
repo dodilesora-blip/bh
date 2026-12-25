@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var HallBookingsService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HallBookingsService = exports.HALL_PLATFORM_FEE_RATE = void 0;
 const common_1 = require("@nestjs/common");
@@ -466,9 +467,7 @@ exports.HallBookingsService = HallBookingsService = HallBookingsService_1 = __de
     __param(3, (0, common_1.Optional)()),
     __param(3, (0, common_1.Inject)((0, common_1.forwardRef)(() => wallet_service_1.WalletService))),
     __param(4, (0, common_1.Optional)()),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        notifications_service_1.NotificationsService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, notifications_service_1.NotificationsService,
         wallet_service_1.WalletService,
         core_1.ModuleRef])
 ], HallBookingsService);

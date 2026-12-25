@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var NotificationsGateway_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NotificationsGateway = void 0;
 const websockets_1 = require("@nestjs/websockets");
@@ -305,7 +306,6 @@ exports.NotificationsGateway = NotificationsGateway = NotificationsGateway_1 = _
     }),
     __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __metadata("design:paramtypes", [jwt_1.JwtService,
-        config_1.ConfigService,
-        mongoose_2.Model])
+        config_1.ConfigService, typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object])
 ], NotificationsGateway);
 //# sourceMappingURL=notifications.gateway.js.map

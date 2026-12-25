@@ -6,25 +6,9 @@ declare class MoveDto {
 export declare class LanguagesController {
     private readonly service;
     constructor(service: LanguagesService);
-    adminCourses(): import("mongoose").Query<(import("mongoose").FlattenMaps<import("./schemas/language.schemas").LanguageCourseDocument> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    })[], import("mongoose").Document<unknown, {}, import("./schemas/language.schemas").LanguageCourseDocument, {}, {}> & import("./schemas/language.schemas").LanguageCourse & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }, {}, import("./schemas/language.schemas").LanguageCourseDocument, "find", {}>;
-    createCourse(dto: CourseDto): Promise<import("mongoose").Document<unknown, {}, import("./schemas/language.schemas").LanguageCourseDocument, {}, {}> & import("./schemas/language.schemas").LanguageCourse & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    updateCourse(id: string, dto: UpdateCourseDto): Promise<import("mongoose").FlattenMaps<import("./schemas/language.schemas").LanguageCourseDocument> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    adminCourses(): any;
+    createCourse(dto: CourseDto): Promise<any>;
+    updateCourse(id: string, dto: UpdateCourseDto): Promise<any>;
     deleteCourse(id: string): Promise<{
         deleted: boolean;
     }>;
@@ -39,49 +23,49 @@ export declare class LanguagesController {
         exercises: any[];
     }>;
     me(req: any): Promise<{
-        streak: number;
-        freezes: number;
+        streak: any;
+        freezes: any;
         freezeUsedOnNext: number;
-        stars: number;
+        stars: any;
         lives: number;
         livesMax: number;
         unlimitedLives: boolean;
         nextLifeAt: string | null;
-        division: number;
-        badges: number;
-        longestStreak: number;
-        dailyGoal: number;
-        todayXp: number;
-        weekXp: number;
-        totalXp: number;
-        reminders: boolean;
+        division: any;
+        badges: any;
+        longestStreak: any;
+        dailyGoal: any;
+        todayXp: any;
+        weekXp: any;
+        totalXp: any;
+        reminders: any;
         doneToday: boolean;
     }>;
     updateMe(req: any, dto: UpdateLanguageProfileDto): Promise<{
-        streak: number;
-        freezes: number;
+        streak: any;
+        freezes: any;
         freezeUsedOnNext: number;
-        stars: number;
+        stars: any;
         lives: number;
         livesMax: number;
         unlimitedLives: boolean;
         nextLifeAt: string | null;
-        division: number;
-        badges: number;
-        longestStreak: number;
-        dailyGoal: number;
-        todayXp: number;
-        weekXp: number;
-        totalXp: number;
-        reminders: boolean;
+        division: any;
+        badges: any;
+        longestStreak: any;
+        dailyGoal: any;
+        todayXp: any;
+        weekXp: any;
+        totalXp: any;
+        reminders: any;
         doneToday: boolean;
     }>;
     shop(req: any): Promise<{
-        stars: number;
+        stars: any;
         items: ({
             id: string;
             price: 50;
-            owned: number;
+            owned: any;
             max: number;
             available: boolean;
         } | {
@@ -93,11 +77,11 @@ export declare class LanguagesController {
         })[];
     }>;
     buy(req: any, dto: BuyDto): Promise<{
-        stars: number;
+        stars: any;
         items: ({
             id: string;
             price: 50;
-            owned: number;
+            owned: any;
             max: number;
             available: boolean;
         } | {
@@ -114,27 +98,20 @@ export declare class LanguagesController {
         lives: number;
     }>;
     badges(req: any): Promise<{
-        earnedAt: Date | null;
+        earnedAt: {} | null;
         emoji: string;
         name: string;
         description: string;
         id: string;
     }[]>;
     friends(req: any): Promise<{
-        friends: {
-            id: string;
-            name: string;
-            picture: any;
-            weekXp: any;
-            streak: any;
-            activeToday: boolean;
-        }[];
+        friends: any;
         quest: {
             target: number;
             total: any;
             done: boolean;
         };
-        myXp: number;
+        myXp: any;
     }>;
     follow(req: any, followId: string): Promise<{
         following: boolean;
@@ -148,11 +125,11 @@ export declare class LanguagesController {
     league(req: any): Promise<{
         scope: string;
         campus: string | null;
-        division: number;
+        division: any;
         promoteTop: number;
         relegateBottom: number;
         groupSize: number;
-        myXp: number;
+        myXp: any;
         myRank: number | null;
         people: {
             id: string;
@@ -175,36 +152,25 @@ export declare class LanguagesController {
     }>;
     courses(req: any, lang?: string): Promise<{
         profile: {
-            streak: number;
-            freezes: number;
+            streak: any;
+            freezes: any;
             freezeUsedOnNext: number;
-            stars: number;
+            stars: any;
             lives: number;
             livesMax: number;
             unlimitedLives: boolean;
             nextLifeAt: string | null;
-            division: number;
-            badges: number;
-            longestStreak: number;
-            dailyGoal: number;
-            todayXp: number;
-            weekXp: number;
-            totalXp: number;
-            reminders: boolean;
+            division: any;
+            badges: any;
+            longestStreak: any;
+            dailyGoal: any;
+            todayXp: any;
+            weekXp: any;
+            totalXp: any;
+            reminders: any;
             doneToday: boolean;
         };
-        courses: {
-            _id: string;
-            slug: any;
-            targetLang: any;
-            baseLang: any;
-            title: any;
-            description: any;
-            lessons: any;
-            completed: any;
-            xp: number;
-            started: boolean;
-        }[];
+        courses: any;
     }>;
     path(req: any, courseId: string, lang?: string): Promise<{
         course: {
@@ -215,32 +181,32 @@ export declare class LanguagesController {
         };
         units: any;
         profile: {
-            streak: number;
-            freezes: number;
+            streak: any;
+            freezes: any;
             freezeUsedOnNext: number;
-            stars: number;
+            stars: any;
             lives: number;
             livesMax: number;
             unlimitedLives: boolean;
             nextLifeAt: string | null;
-            division: number;
-            badges: number;
-            longestStreak: number;
-            dailyGoal: number;
-            todayXp: number;
-            weekXp: number;
-            totalXp: number;
-            reminders: boolean;
+            division: any;
+            badges: any;
+            longestStreak: any;
+            dailyGoal: any;
+            todayXp: any;
+            weekXp: any;
+            totalXp: any;
+            reminders: any;
             doneToday: boolean;
         };
-        dueCount: number;
-        mistakesCount: number;
-        bestMock: number;
+        dueCount: any;
+        mistakesCount: any;
+        bestMock: any;
         finished: number;
     }>;
     practice(req: any, courseId: string, kind?: string): Promise<{
-        dueCount: number;
-        exercises: any[];
+        dueCount: any;
+        exercises: any;
         targetLang: any;
         baseLang: any;
     }>;
@@ -248,11 +214,11 @@ export declare class LanguagesController {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -288,11 +254,11 @@ export declare class LanguagesController {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -316,11 +282,11 @@ export declare class LanguagesController {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -337,7 +303,7 @@ export declare class LanguagesController {
         word: any;
         romanization: any;
         meaning: any;
-        strength: number;
+        strength: {};
     }[]>;
     story(req: any, courseId: string, storyId: string): Promise<{
         _id: string;
@@ -352,11 +318,11 @@ export declare class LanguagesController {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;
@@ -380,11 +346,11 @@ export declare class LanguagesController {
         xpGained: number;
         starsGained: number;
         perfect: boolean;
-        streak: number;
+        streak: any;
         streakGrew: boolean;
         freezeUsed: number;
         goalReached: boolean;
-        todayXp: number;
+        todayXp: any;
         dailyGoal: any;
         capped: boolean;
         gold: boolean;

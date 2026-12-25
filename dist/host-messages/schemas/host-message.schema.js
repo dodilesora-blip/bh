@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c, _d, _e;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HostMessageDeliverySchema = exports.HostMessageDelivery = exports.HostMessageTemplateSchema = exports.HostMessageTemplate = exports.MessageTrigger = exports.TemplateKind = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -42,7 +43,7 @@ let HostMessageTemplate = class HostMessageTemplate {
 exports.HostMessageTemplate = HostMessageTemplate;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], HostMessageTemplate.prototype, "hostId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String, enum: Object.values(TemplateKind), required: true }),
@@ -95,19 +96,19 @@ let HostMessageDelivery = class HostMessageDelivery {
 exports.HostMessageDelivery = HostMessageDelivery;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'HostMessageTemplate', required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], HostMessageDelivery.prototype, "templateId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Booking', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], HostMessageDelivery.prototype, "bookingId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_d = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _d : Object)
 ], HostMessageDelivery.prototype, "hostId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_e = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _e : Object)
 ], HostMessageDelivery.prototype, "guestId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String, required: true }),

@@ -1,6 +1,6 @@
 import {
   Controller, Post, Get, Body, Param, Query,
-  Req, UseGuards, HttpCode, HttpStatus, Headers, BadRequestException,
+  Req, UseGuards, HttpCode, HttpStatus, Headers, BadRequestException, GoneException,
 } from '@nestjs/common';
 import {
   ApiTags, ApiOperation, ApiResponse,
@@ -11,7 +11,7 @@ import { JwtAuthGuard } from '../../auth/guards/jwt.auth.guard';
 import { Roles, RolesGuard } from '../../auth/guards/roles.guard';
 import { UserRole } from '../../users/schemas/user.schema';
 import {
-  InitializePaymentDto, VerifyPaymentDto,
+  VerifyPaymentDto,
   TransactionQueryDto,
   InitiateBookingPaymentDto,
   AdminRefundBookingDto,
@@ -24,17 +24,14 @@ import { Area, assertCanRefund } from '../../auth/team-areas';
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  // ── Generic payment (subscriptions, boosts, etc.) ─────────────────────────
+  // ── Closed ────────────────────────────────────────────────────────────────
 
+  /** Took any amount for any purpose, and delivered nothing. Every payment is priced by the server now. */
   @Post('initialize')
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Initialize a new payment' })
-  @ApiResponse({ status: 201, description: 'Payment initialized successfully' })
-  async initializePayment(
-    @Body() initializePaymentDto: InitializePaymentDto,
-    @Req() req: any,
-  ) {
-    return this.paymentsService.initializePayment(initializePaymentDto, req.user);
+  @ApiOperation({ summary: 'Closed: use /checkout/payments', deprecated: true })
+  initializePayment(): never {
+    throw new GoneException('Please update the app to pay.');
   }
 
   // ── Booking payment ───────────────────────────────────────────────────────

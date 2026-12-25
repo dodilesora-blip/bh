@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var UsersService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UsersService = exports.GOVERNMENT_ID_MAX_BYTES = exports.GOVERNMENT_ID_MIME_TYPES = exports.HOST_COMMISSION_RATE = void 0;
 const common_1 = require("@nestjs/common");
@@ -1909,9 +1910,7 @@ exports.UsersService = UsersService = UsersService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(1, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        config_1.ConfigService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, config_1.ConfigService,
         reviews_service_1.ReviewsService])
 ], UsersService);
 //# sourceMappingURL=users.service.js.map

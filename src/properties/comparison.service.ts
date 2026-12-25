@@ -4,10 +4,15 @@ import { Model, Types } from 'mongoose';
 import { randomUUID } from 'crypto';
 
 import { Comparison, ComparisonDocument } from './schemas/comparison.schema';
-import { Property, PropertyDocument } from './schemas/property.schema';
+import { ApprovalStatus, Property, PropertyDocument } from './schemas/property.schema';
 import { User, UserDocument, UserRole } from '../users/schemas/user.schema';
 import { HistoryService } from '../history/history.service';
 import { ActivityType } from '../history/schemas/history.schema';
+
+/** What a comparison shows of a listing: whole listings carry the host's private calendar links */
+const COMPARED = 'title price type images location amenities';
+/** Only listings the public can already see */
+const ONLINE = { isActive: true, approvalStatus: ApprovalStatus.APPROVED };
 
 export interface CreateComparisonDto {
   name: string;
@@ -42,7 +47,7 @@ export class ComparisonService {
 
     // Verify all properties exist
     const properties = await this.propertyModel.find({
-      _id: { $in: propertyIds.map(id => new Types.ObjectId(id)) }
+      _id: { $in: propertyIds.map(id => new Types.ObjectId(id)) }, ...ONLINE,
     });
 
     if (properties.length !== propertyIds.length) {
@@ -73,7 +78,7 @@ export class ComparisonService {
 
     this.logger.log(`Comparison created: ${savedComparison._id} by user ${user._id}`);
 
-    return savedComparison.populate('propertyIds');
+    return savedComparison.populate('propertyIds', COMPARED);
   }
 
   async findAll(user: User): Promise<Comparison[]> {
@@ -87,7 +92,7 @@ export class ComparisonService {
   async findOne(id: string, user?: User): Promise<Comparison> {
     const comparison = await this.comparisonModel
       .findById(id)
-      .populate('propertyIds')
+      .populate('propertyIds', COMPARED)
       .populate('userId', 'name');
 
     if (!comparison) {
@@ -98,7 +103,7 @@ export class ComparisonService {
     const canAccess = 
       !user || // Public access for guests
       comparison.isPublic ||
-      comparison.userId.toString() === user._id.toString() ||
+      String((comparison.userId as any)?._id ?? comparison.userId) === user._id.toString() ||
       user.role === UserRole.ADMIN;
 
     if (!canAccess) {
@@ -154,7 +159,7 @@ export class ComparisonService {
       }
 
       const properties = await this.propertyModel.find({
-        _id: { $in: updateComparisonDto.propertyIds.map(id => new Types.ObjectId(id)) }
+        _id: { $in: updateComparisonDto.propertyIds.map(id => new Types.ObjectId(id)) }, ...ONLINE,
       });
 
       if (properties.length !== updateComparisonDto.propertyIds.length) {
@@ -164,10 +169,14 @@ export class ComparisonService {
       updateComparisonDto.propertyIds = updateComparisonDto.propertyIds.map(id => new Types.ObjectId(id)) as any;
     }
 
-    Object.assign(comparison, updateComparisonDto);
+    // Only these: the body is not checked by a class, so it could carry another owner
+    const { name, propertyIds, isPublic } = updateComparisonDto;
+    if (name !== undefined) comparison.name = name;
+    if (propertyIds !== undefined) comparison.propertyIds = propertyIds as any;
+    if (isPublic !== undefined) comparison.isPublic = isPublic;
     const updatedComparison = await comparison.save();
 
-    return updatedComparison.populate('propertyIds');
+    return updatedComparison.populate('propertyIds', COMPARED);
   }
 
   async remove(id: string, user: User): Promise<void> {

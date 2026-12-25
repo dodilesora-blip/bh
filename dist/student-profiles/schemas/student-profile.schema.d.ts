@@ -29,12 +29,4 @@ export declare class StudentProfile {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const StudentProfileSchema: import("mongoose").Schema<StudentProfile, import("mongoose").Model<StudentProfile, any, any, any, Document<unknown, any, StudentProfile, any, {}> & StudentProfile & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, StudentProfile, Document<unknown, {}, import("mongoose").FlatRecord<StudentProfile>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<StudentProfile> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const StudentProfileSchema: mongoose.Schema<TClass>;

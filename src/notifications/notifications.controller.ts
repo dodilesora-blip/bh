@@ -25,7 +25,8 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 
 import { NotificationsService } from './notifications.service';
 import { QueryNotificationDto } from './dto/query-notification.dto';
-import { AdminSendNotificationDto } from './dto/admin-send-notification.dto';
+import { BroadcastService } from './broadcast.service';
+import { AdminAudienceDto, AdminSendNotificationDto } from './dto/admin-send-notification.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt.auth.guard';
 import { RolesGuard, Roles } from '../auth/guards/roles.guard';
 import { UserRole } from '../users/schemas/user.schema';
@@ -55,7 +56,7 @@ function extractUserId(req: any): string {
 @UseGuards(JwtAuthGuard, ThrottlerGuard)
 @Throttle({ default: { limit: 200, ttl: 60000 } })
 export class NotificationsController {
-  constructor(private readonly notificationsService: NotificationsService) {}
+  constructor(private readonly notificationsService: NotificationsService, private readonly broadcasts: BroadcastService) {}
 
   // ════════════════════════════════════════════════════════════════════════════
   // READ
@@ -209,7 +210,8 @@ export class NotificationsController {
   /**
    * POST /notifications/admin/send
    * Admin-only: Send a general broadcast, role-targeted, or personal
-   * notification via in-app push, email, or both channels.
+   * notification via in-app push, email, or both channels. Answers at once with the message's id:
+   * it goes out in the background, and GET admin/sends/:id says how far it is.
    */
   @Post('admin/send')
   @UseGuards(RolesGuard)
@@ -222,7 +224,39 @@ export class NotificationsController {
     @Body() dto: AdminSendNotificationDto,
   ) {
     const adminId = extractUserId(req);
-    return this.notificationsService.adminSendNotification(adminId, dto);
+    return this.broadcasts.start(adminId, dto);
+  }
+
+  /** How many people, phones and emails a message would reach */
+  @Post('admin/audience')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN) @Area('notifications')
+  adminAudience(@Body() dto: AdminAudienceDto) {
+    return this.broadcasts.audience(dto);
+  }
+
+  /** The last messages sent, and how each went */
+  @Get('admin/sends')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN) @Area('notifications')
+  adminSends() {
+    return this.broadcasts.recent();
+  }
+
+  @Get('admin/sends/:id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN) @Area('notifications')
+  adminSend(@Param('id') id: string) {
+    return this.broadcasts.one(id);
+  }
+
+  @Post('admin/sends/:id/stop')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN) @Area('notifications')
+  adminStop(@Param('id') id: string) {
+    return this.broadcasts.stop(id);
   }
 
   /**

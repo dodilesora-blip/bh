@@ -25,23 +25,14 @@ export declare class WalletController {
     private readonly walletService;
     private readonly hostPayouts;
     constructor(walletService: WalletService, hostPayouts: HostPayoutsService);
-    getHeldPayouts(req: any): Promise<{
-        bookingId: string;
-        propertyTitle: any;
-        checkIn: any;
-        checkOut: any;
-        amount: any;
-        currency: any;
-        status: any;
-        releaseAt: any;
-    }[]>;
-    getWallet(req: any): Promise<import("../schemas/wallet.schema").WalletDocument>;
-    creditWallet(dto: CreditDebitDto, req: any): Promise<import("../schemas/wallet.schema").WalletDocument>;
-    debitWallet(dto: CreditDebitDto, req: any): Promise<import("../schemas/wallet.schema").WalletDocument>;
+    getHeldPayouts(req: any): Promise<any>;
+    getWallet(req: any): Promise<any>;
+    creditWallet(dto: CreditDebitDto, req: any): Promise<any>;
+    debitWallet(dto: CreditDebitDto, req: any): Promise<any>;
     requestWithdrawal(dto: WithdrawFundsDto, req: any): Promise<any>;
-    updateBankAccount(dto: BankDetailsDto, req: any): Promise<import("../schemas/wallet.schema").WalletDocument>;
-    updateMobileMoneyAccount(dto: MobileMoneyDto, req: any): Promise<import("../schemas/wallet.schema").WalletDocument>;
-    enableAutoWithdrawal(dto: AutoWithdrawDto, req: any): Promise<import("../schemas/wallet.schema").WalletDocument>;
+    updateBankAccount(dto: BankDetailsDto, req: any): Promise<any>;
+    updateMobileMoneyAccount(dto: MobileMoneyDto, req: any): Promise<any>;
+    enableAutoWithdrawal(dto: AutoWithdrawDto, req: any): Promise<any>;
     getTransactions(req: any, limit?: string, from?: string, to?: string): Promise<import("../schemas/wallet.schema").WalletTransaction[]>;
     getWalletStats(req: any): Promise<any>;
 }

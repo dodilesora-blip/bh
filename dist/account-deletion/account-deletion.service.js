@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var AccountDeletionService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AccountDeletionService = exports.DELETED_NAME = void 0;
 exports.cloudinaryId = cloudinaryId;
@@ -248,9 +249,7 @@ exports.AccountDeletionService = AccountDeletionService = AccountDeletionService
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectConnection)()),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_2.Connection,
-        mongoose_2.Model,
-        apple_auth_1.AppleAuth,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Connection !== "undefined" && mongoose_2.Connection) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, apple_auth_1.AppleAuth,
         email_service_1.EmailService])
 ], AccountDeletionService);
 function cloudinaryId(url) {

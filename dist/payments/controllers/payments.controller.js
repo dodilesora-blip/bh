@@ -26,8 +26,8 @@ let PaymentsController = class PaymentsController {
     constructor(paymentsService) {
         this.paymentsService = paymentsService;
     }
-    async initializePayment(initializePaymentDto, req) {
-        return this.paymentsService.initializePayment(initializePaymentDto, req.user);
+    initializePayment() {
+        throw new common_1.GoneException('Please update the app to pay.');
     }
     async initiateBookingPayment(bookingId, dto, req) {
         return this.paymentsService.initiateBookingPayment(bookingId, req.user, dto.paymentMethod, dto.phone);
@@ -69,13 +69,10 @@ exports.PaymentsController = PaymentsController;
 __decorate([
     (0, common_1.Post)('initialize'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
-    (0, swagger_1.ApiOperation)({ summary: 'Initialize a new payment' }),
-    (0, swagger_1.ApiResponse)({ status: 201, description: 'Payment initialized successfully' }),
-    __param(0, (0, common_1.Body)()),
-    __param(1, (0, common_1.Req)()),
+    (0, swagger_1.ApiOperation)({ summary: 'Closed: use /checkout/payments', deprecated: true }),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [payment_dto_1.InitializePaymentDto, Object]),
-    __metadata("design:returntype", Promise)
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
 ], PaymentsController.prototype, "initializePayment", null);
 __decorate([
     (0, common_1.Post)('bookings/:bookingId/initiate'),

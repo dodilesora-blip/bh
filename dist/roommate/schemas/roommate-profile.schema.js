@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RoommateProfileSchema = exports.RoommateProfile = exports.MatchStatus = exports.RoommateMode = exports.StudyHabit = exports.SocialHabit = exports.CleanlinessLevel = exports.SleepSchedule = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -76,11 +77,11 @@ let RoommateProfile = class RoommateProfile {
 exports.RoommateProfile = RoommateProfile;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, unique: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], RoommateProfile.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'StudentProfile', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], RoommateProfile.prototype, "studentProfileId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({
@@ -93,7 +94,7 @@ __decorate([
 ], RoommateProfile.prototype, "mode", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Property', index: true, sparse: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], RoommateProfile.prototype, "propertyId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, trim: true, index: true }),

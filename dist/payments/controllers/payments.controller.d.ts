@@ -1,12 +1,9 @@
 import { PaymentsService } from '../services/payments.service';
-import { InitializePaymentDto, VerifyPaymentDto, TransactionQueryDto, InitiateBookingPaymentDto, AdminRefundBookingDto } from '../dto/payment.dto';
+import { VerifyPaymentDto, TransactionQueryDto, InitiateBookingPaymentDto, AdminRefundBookingDto } from '../dto/payment.dto';
 export declare class PaymentsController {
     private readonly paymentsService;
     constructor(paymentsService: PaymentsService);
-    initializePayment(initializePaymentDto: InitializePaymentDto, req: any): Promise<{
-        transaction: import("../schemas/transaction.schema").TransactionDocument;
-        paymentLink: string;
-    }>;
+    initializePayment(): never;
     initiateBookingPayment(bookingId: string, dto: InitiateBookingPaymentDto, req: any): Promise<{
         transaction: import("../schemas/transaction.schema").TransactionDocument;
         paymentLink: string;

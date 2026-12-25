@@ -7,27 +7,27 @@ export declare class EssentialsAdminService {
     private readonly payouts;
     constructor(ess: EssentialsService, payouts: Model<EssPayoutDocument>);
     overview(): Promise<{
-        pendingShops: number;
-        approvedShops: number;
-        openDisputes: number;
-        lateOrders: number;
-        readyPayouts: number;
-        failedRefunds: number;
+        pendingShops: any;
+        approvedShops: any;
+        openDisputes: any;
+        lateOrders: any;
+        readyPayouts: any;
+        failedRefunds: any;
     }>;
-    shops(q: AdminShopsQueryDto): Promise<any[]>;
+    shops(q: AdminShopsQueryDto): Promise<any>;
     private shopOr404;
     setStatus(id: string, action: 'approve' | 'reject' | 'suspend' | 'reinstate', reason?: string): Promise<{
         ok: boolean;
-        status: "approved" | "rejected" | "suspended";
+        status: any;
     }>;
     invite(dto: InviteShopDto): Promise<{
         _id: string;
         inviteCode: string;
     }>;
     catalogue(): Promise<{
-        market: import("./schemas/essentials.schema").EssMarket;
-        templates: any[];
-        itemTypes: any[];
+        market: any;
+        templates: any;
+        itemTypes: any;
     }>;
     updateMarket(dto: MarketDto): Promise<import("./schemas/essentials.schema").EssMarket>;
     saveTemplate(id: string | null, dto: TemplateDto): Promise<{
@@ -37,7 +37,7 @@ export declare class EssentialsAdminService {
         key: string;
     }>;
     private lateFilter;
-    orders(q: AdminOrdersQueryDto): Promise<any[]>;
+    orders(q: AdminOrdersQueryDto): Promise<any>;
     resolveDispute(partId: string, dto: ResolveDisputeDto): Promise<{
         ok: boolean;
         refunded: number;
@@ -50,21 +50,13 @@ export declare class EssentialsAdminService {
     }>;
     private readyByShop;
     payoutsView(): Promise<{
-        ready: {
-            shopId: string;
-            shopName: any;
-            gross: any;
-            commission: any;
-            net: any;
-            count: any;
-            payoutMethod: any;
-        }[];
-        history: any[];
+        ready: any;
+        history: any;
     }>;
     sendPayout(adminId: string, dto: SendPayoutDto): Promise<{
         _id: string;
-        net: number;
-        count: number;
+        net: any;
+        count: any;
     }>;
     insights(): Promise<{
         last30: {
@@ -72,20 +64,8 @@ export declare class EssentialsAdminService {
             sales: any;
             revenue: any;
         };
-        byCity: {
-            city: any;
-            orders: any;
-            total: any;
-        }[];
-        top: {
-            name: any;
-            icon: any;
-            iconKey: any;
-            qty: any;
-        }[];
-        demand: {
-            city: any;
-            count: any;
-        }[];
+        byCity: any;
+        top: any;
+        demand: any;
     }>;
 }

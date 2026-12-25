@@ -32,12 +32,4 @@ export declare class BookingIssue {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const BookingIssueSchema: import("mongoose").Schema<BookingIssue, import("mongoose").Model<BookingIssue, any, any, any, Document<unknown, any, BookingIssue, any, {}> & BookingIssue & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, BookingIssue, Document<unknown, {}, import("mongoose").FlatRecord<BookingIssue>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<BookingIssue> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const BookingIssueSchema: mongoose.Schema<TClass>;

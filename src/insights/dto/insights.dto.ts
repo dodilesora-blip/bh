@@ -2,7 +2,7 @@
 import {
   IsString, IsOptional, IsEnum, IsBoolean, IsArray,
   IsMongoId, MaxLength, ValidateNested, IsObject, IsDateString, IsNumber,
-  ValidateIf,
+  ValidateIf, IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { PostType } from '../schemas/post.schema';
@@ -73,6 +73,9 @@ export class CreatePostDto {
 
   @IsOptional() @IsEnum(PostType)
   postType?: PostType;
+
+  @IsOptional() @IsIn(['en', 'fr'])
+  lang?: 'en' | 'fr';
 
   @IsOptional() @ValidateNested() @Type(() => CoverImageDto)
   coverImage?: CoverImageDto;

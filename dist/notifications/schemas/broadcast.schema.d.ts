@@ -1,0 +1,40 @@
+import { Document, Types } from 'mongoose';
+export declare class Broadcast {
+    requestId?: string;
+    site: string;
+    adminId?: Types.ObjectId;
+    title: string;
+    message: string;
+    link?: string;
+    type: string;
+    metadata?: Record<string, any>;
+    target: string;
+    role?: string;
+    userIds?: Types.ObjectId[];
+    channel: string;
+    status: string;
+    stage: string;
+    after?: Types.ObjectId | null;
+    why?: string | null;
+    resumeAt?: Date | null;
+    tries: number;
+    owner?: string | null;
+    lockedUntil?: Date | null;
+    people: number;
+    phones: number;
+    phonesSent: number;
+    phonesFailed: number;
+    phonesGone: number;
+    phoneWhy?: string;
+    emails: number;
+    emailsSent: number;
+    emailsFailed: number;
+    tickets: {
+        id: string;
+        token: string;
+    }[];
+    endedAt?: Date;
+    createdAt?: Date;
+}
+export type BroadcastDocument = Broadcast & Document;
+export declare const BroadcastSchema: mongoose.Schema<TClass>;

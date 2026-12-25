@@ -15,6 +15,7 @@ const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const axios_1 = require("axios");
 const crypto = require("crypto");
+const log_safe_1 = require("../../common/log-safe");
 let CamerPayService = CamerPayService_1 = class CamerPayService {
     configService;
     logger = new common_1.Logger(CamerPayService_1.name);
@@ -48,10 +49,10 @@ let CamerPayService = CamerPayService_1 = class CamerPayService {
                 merchant_return_url: payload.return_url,
                 source: 'api',
             };
-            this.logger.log(`CamerPay request body: ${JSON.stringify(body)}`);
+            this.logger.log(`CamerPay request: ${body.merchant_invoice_id} | ${body.amount} XAF | ${body.payment_method} | phone ${(0, log_safe_1.maskPhone)(body.customer_phone)}`);
             const response = await this.axiosInstance.post('/api/payment/initiate', body);
             const data = response.data;
-            this.logger.log(`CamerPay response: ${JSON.stringify(data)}`);
+            this.logger.log(`CamerPay response: ${payload.merchant_invoice_id} | uuid ${data?.uuid ?? data?.transaction_uuid} | ${data?.status}`);
             const uuid = data.uuid ?? data.transaction_uuid;
             const checkoutUrl = data.checkout_url ?? data.pay_url ?? data.redirect_url ?? uuid;
             if (!uuid) {
@@ -69,9 +70,9 @@ let CamerPayService = CamerPayService_1 = class CamerPayService {
             const resData = error.response?.data;
             const rawMsg = resData?.message ?? error.message ?? '';
             this.logger.error(`CamerPay initializePayment error | status: ${error.response?.status} | ` +
-                `data: ${JSON.stringify(resData)} | ` +
+                `code: ${resData?.failure_code ?? 'none'} | message: ${rawMsg} | ` +
                 `payment_method sent: ${payload.payment_method} | ` +
-                `phone sent: ${this.formatPhone(payload.customer_phone)}`);
+                `phone sent: ${(0, log_safe_1.maskPhone)(this.formatPhone(payload.customer_phone))}`);
             const isProviderOutage = resData?.failure_code === 'PROVIDER_BUSINESS_ERROR' &&
                 /timed out|cURL error 28|could not resolve|connection refused/i.test(rawMsg);
             const isOurTimeout = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
@@ -169,10 +170,9 @@ let CamerPayService = CamerPayService_1 = class CamerPayService {
                 currency: 'XAF',
                 reason,
             };
-            this.logger.log(`CamerPay refund request body: ${JSON.stringify(body)}`);
             const response = await this.axiosInstance.post(`/api/payment/${uuid}/refund`, body);
             const data = response.data;
-            this.logger.log(`CamerPay refund response: ${JSON.stringify(data)}`);
+            this.logger.log(`CamerPay refund response: ${uuid} | refund ${data?.refund_id ?? data?.id} | ${data?.status}`);
             return {
                 success: true,
                 refundId: data.refund_id ?? data.id ?? undefined,
@@ -182,7 +182,7 @@ let CamerPayService = CamerPayService_1 = class CamerPayService {
         }
         catch (error) {
             this.logger.error(`CamerPay refundPayment error | uuid: ${uuid} | status: ${error.response?.status} | ` +
-                `data: ${JSON.stringify(error.response?.data)} | message: ${error.message}`);
+                `message: ${error.response?.data?.message ?? error.message}`);
             throw new common_1.BadRequestException(error.response?.data?.message ||
                 error.response?.data?.detail ||
                 error.message ||

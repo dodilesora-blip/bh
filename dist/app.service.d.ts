@@ -11,8 +11,8 @@ export declare class AppService {
         database: {
             status: string;
             details: {
-                name: string;
-                host: string;
+                name: any;
+                host: any;
             };
         };
         system: {

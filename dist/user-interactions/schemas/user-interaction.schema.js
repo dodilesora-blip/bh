@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserInteractionSchema = exports.UserInteraction = exports.InteractionSource = exports.InteractionType = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -67,7 +68,7 @@ let UserInteraction = class UserInteraction {
 exports.UserInteraction = UserInteraction;
 __decorate([
     (0, mongoose_1.Prop)({ required: true, type: mongoose_2.Types.ObjectId, ref: 'User' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], UserInteraction.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true, type: String, enum: InteractionType }),
@@ -75,7 +76,7 @@ __decorate([
 ], UserInteraction.prototype, "interactionType", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Property' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], UserInteraction.prototype, "propertyId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String, enum: InteractionSource }),
@@ -87,7 +88,7 @@ __decorate([
 ], UserInteraction.prototype, "metadata", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], UserInteraction.prototype, "agentId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Object }),

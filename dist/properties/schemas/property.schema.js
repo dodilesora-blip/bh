@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PropertySchema = exports.Property = exports.CHECKOUT_TASKS = exports.CheckInMethod = exports.GenderRestriction = exports.FurnishingStatus = exports.ElectricityBackup = exports.WaterSource = exports.CancellationPolicy = exports.PricingUnit = exports.ListingType = exports.ApprovalStatus = exports.PropertyStatus = exports.PropertyType = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -466,11 +467,11 @@ __decorate([
 ], Property.prototype, "eventHall", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], Property.prototype, "ownerId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], Property.prototype, "agentId", void 0);
 __decorate([
     (0, mongoose_1.Prop)(),

@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var WalletService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WalletService = void 0;
 const common_1 = require("@nestjs/common");
@@ -699,9 +700,7 @@ exports.WalletService = WalletService = WalletService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(wallet_schema_1.Wallet.name)),
     __param(1, (0, mongoose_1.InjectModel)(transaction_schema_1.Transaction.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        camerpay_service_1.CamerPayService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, camerpay_service_1.CamerPayService,
         notifications_service_1.NotificationsService])
 ], WalletService);
 //# sourceMappingURL=wallet.service.js.map

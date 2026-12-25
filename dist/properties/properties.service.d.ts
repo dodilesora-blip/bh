@@ -1,7 +1,7 @@
 import { OnModuleInit } from '@nestjs/common';
 import { HostPlansService } from '../host-plans/host-plans.service';
 import { HostInsightsService } from '../host-plans/host-insights.service';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { WatermarkService } from '../watermark/watermark.service';
 import { CoHostsService } from '../co-hosts/co-hosts.service';
 import { Property, PropertyDocument, PropertyType, ApprovalStatus, ListingType, PricingUnit, CancellationPolicy } from './schemas/property.schema';
@@ -158,12 +158,8 @@ export declare class PropertiesService implements OnModuleInit {
         longitude: number;
     } | null>;
     searchByText(searchText: string, filters?: PropertySearchFilters, options?: PropertySearchOptions, user?: User): Promise<{
-        properties: (import("mongoose").FlattenMaps<PropertyDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        total: number;
+        properties: any;
+        total: any;
         page: number;
         totalPages: number;
     }>;
@@ -202,39 +198,25 @@ export declare class PropertiesService implements OnModuleInit {
         unavailableDates: any[];
     }>;
     getCalendarSettings(propertyId: string, user: User): Promise<{
-        basePrice: number;
-        weekendPrice: number | null;
-        priceOverrides: Record<string, number>;
-        minNights: number;
-        maxNights: number;
-        noticeDays: number;
-        windowMonths: number;
-        externalCalendars: {
-            id: string;
-            name: string;
-            url: string;
-            lastSyncedAt?: Date | null;
-            lastSyncError?: string | null;
-            lastSyncedCount?: number;
-        }[];
+        basePrice: any;
+        weekendPrice: any;
+        priceOverrides: any;
+        minNights: any;
+        maxNights: any;
+        noticeDays: any;
+        windowMonths: any;
+        externalCalendars: any;
         exportUrl: string;
     }>;
     updateCalendarSettings(propertyId: string, dto: UpdateCalendarSettingsDto, user: User): Promise<{
-        basePrice: number;
-        weekendPrice: number | null;
-        priceOverrides: Record<string, number>;
-        minNights: number;
-        maxNights: number;
-        noticeDays: number;
-        windowMonths: number;
-        externalCalendars: {
-            id: string;
-            name: string;
-            url: string;
-            lastSyncedAt?: Date | null;
-            lastSyncError?: string | null;
-            lastSyncedCount?: number;
-        }[];
+        basePrice: any;
+        weekendPrice: any;
+        priceOverrides: any;
+        minNights: any;
+        maxNights: any;
+        noticeDays: any;
+        windowMonths: any;
+        externalCalendars: any;
         exportUrl: string;
     }>;
     setCalendarPrices(propertyId: string, dto: SetCalendarPricesDto, user: User): Promise<{
@@ -244,7 +226,7 @@ export declare class PropertiesService implements OnModuleInit {
         lastSyncedAt: Date | null;
         lastSyncError: string | null;
         lastSyncedCount: number;
-        id: string;
+        id: any;
         name: string;
         url: string;
     }>;

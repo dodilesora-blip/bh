@@ -34,12 +34,4 @@ export declare class CommunityPost {
     updatedAt: Date;
 }
 export type CommunityPostDocument = CommunityPost & Document;
-export declare const CommunityPostSchema: import("mongoose").Schema<CommunityPost, import("mongoose").Model<CommunityPost, any, any, any, Document<unknown, any, CommunityPost, any, {}> & CommunityPost & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, CommunityPost, Document<unknown, {}, import("mongoose").FlatRecord<CommunityPost>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<CommunityPost> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const CommunityPostSchema: mongoose.Schema<TClass>;

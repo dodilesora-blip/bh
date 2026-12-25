@@ -5,6 +5,7 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
+import { maskPhone } from '../../common/log-safe';
 import { CamerPayService } from './camerpay.service';
 import { WalletService } from './wallet.service';
 import { checkInTimeOf, HostPayoutsService } from './host-payouts.service';
@@ -58,7 +59,8 @@ export class PaymentsService {
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  // initializePayment
+  // initializePayment: server side only. `dto.amount` must come from our own prices, never
+  // from the request (POST /payments/initialize is closed).
   // ════════════════════════════════════════════════════════════════════════
 
   async initializePayment(
@@ -66,7 +68,7 @@ export class PaymentsService {
   user: User,
 ): Promise<{ transaction: TransactionDocument; paymentLink: string }> {
   try {
-    this.logger.log(`Initializing payment for user ${user._id}: ${JSON.stringify(dto)}`);
+    this.logger.log(`Initializing payment for user ${user._id}: ${dto.type} | ${dto.amount} | ${dto.paymentMethod}`);
 
     // Boosts used to be paid here with an amount chosen by the app. They now go
     // through POST /checkout/payments (purpose "boost"), which prices them on the server.
@@ -227,7 +229,7 @@ async initiateBookingPayment(
   }
 
   this.logger.log(
-    `Payment method: ${providerMethod} (${selectedMethod ? 'user-selected' : 'auto-detected'}) | phone: ${formattedPhone}`,
+    `Payment method: ${providerMethod} (${selectedMethod ? 'user-selected' : 'auto-detected'}) | phone: ${maskPhone(formattedPhone)}`,
   );
 
   const { platformFee, paymentProcessingFee, netAmount } = this.calculateFees(amount, paymentMethodEnum);

@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var BookingIssuesService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BookingIssuesService = exports.REPORT_WINDOW_AFTER_CHECKOUT_MS = void 0;
 exports.reportWindow = reportWindow;
@@ -291,9 +292,7 @@ exports.BookingIssuesService = BookingIssuesService = BookingIssuesService_1 = _
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(booking_issue_schema_1.BookingIssue.name)),
     __param(1, (0, mongoose_1.InjectModel)(booking_schema_1.Booking.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        payments_service_1.PaymentsService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, payments_service_1.PaymentsService,
         host_payouts_service_1.HostPayoutsService,
         notifications_service_1.NotificationsService,
         co_hosts_service_1.CoHostsService])

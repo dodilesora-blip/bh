@@ -35,34 +35,10 @@ export declare class UsersController {
     getFavorites(req: any): Promise<User>;
     addToFavorites(req: any, propertyId: string): Promise<User>;
     removeFromFavorites(req: any, propertyId: string): Promise<User>;
-    listPaymentNumbers(req: any): Promise<{
-        _id: string;
-        phone: any;
-        provider: any;
-        label: any;
-        isDefault: boolean;
-    }[]>;
-    addPaymentNumber(req: any, dto: AddPaymentNumberDto): Promise<{
-        _id: string;
-        phone: any;
-        provider: any;
-        label: any;
-        isDefault: boolean;
-    }[]>;
-    setDefaultPaymentNumber(req: any, numberId: string): Promise<{
-        _id: string;
-        phone: any;
-        provider: any;
-        label: any;
-        isDefault: boolean;
-    }[]>;
-    removePaymentNumber(req: any, numberId: string): Promise<{
-        _id: string;
-        phone: any;
-        provider: any;
-        label: any;
-        isDefault: boolean;
-    }[]>;
+    listPaymentNumbers(req: any): Promise<any>;
+    addPaymentNumber(req: any, dto: AddPaymentNumberDto): Promise<any>;
+    setDefaultPaymentNumber(req: any, numberId: string): Promise<any>;
+    removePaymentNumber(req: any, numberId: string): Promise<any>;
     recordRecentlyViewed(req: any, propertyId: string): Promise<{
         ok: boolean;
     }>;

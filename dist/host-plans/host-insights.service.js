@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var HostInsightsService_1;
+var _a, _b, _c, _d;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HostInsightsService = exports.ListingViewDaySchema = exports.ListingViewDay = void 0;
 const common_1 = require("@nestjs/common");
@@ -29,7 +30,7 @@ let ListingViewDay = class ListingViewDay {
 exports.ListingViewDay = ListingViewDay;
 __decorate([
     (0, mongoose_2.Prop)({ type: mongoose_3.Types.ObjectId, required: true }),
-    __metadata("design:type", mongoose_3.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_3.Types !== "undefined" && mongoose_3.Types.ObjectId) === "function" ? _a : Object)
 ], ListingViewDay.prototype, "propertyId", void 0);
 __decorate([
     (0, mongoose_2.Prop)({ type: String, required: true }),
@@ -187,9 +188,6 @@ exports.HostInsightsService = HostInsightsService = HostInsightsService_1 = __de
     __param(0, (0, mongoose_1.InjectModel)(ListingViewDay.name)),
     __param(1, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __param(2, (0, mongoose_1.InjectModel)(booking_schema_1.Booking.name)),
-    __metadata("design:paramtypes", [mongoose_3.Model,
-        mongoose_3.Model,
-        mongoose_3.Model,
-        host_plans_service_1.HostPlansService])
+    __metadata("design:paramtypes", [typeof (_b = typeof mongoose_3.Model !== "undefined" && mongoose_3.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_3.Model !== "undefined" && mongoose_3.Model) === "function" ? _c : Object, typeof (_d = typeof mongoose_3.Model !== "undefined" && mongoose_3.Model) === "function" ? _d : Object, host_plans_service_1.HostPlansService])
 ], HostInsightsService);
 //# sourceMappingURL=host-insights.service.js.map

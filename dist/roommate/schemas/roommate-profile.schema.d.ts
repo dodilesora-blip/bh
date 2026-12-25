@@ -55,12 +55,4 @@ export declare class RoommateProfile {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const RoommateProfileSchema: import("mongoose").Schema<RoommateProfile, import("mongoose").Model<RoommateProfile, any, any, any, Document<unknown, any, RoommateProfile, any, {}> & RoommateProfile & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, RoommateProfile, Document<unknown, {}, import("mongoose").FlatRecord<RoommateProfile>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<RoommateProfile> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const RoommateProfileSchema: mongoose.Schema<TClass>;

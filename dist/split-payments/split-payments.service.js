@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var SplitPaymentsService_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SplitPaymentsService = exports.RENT_PLATFORM_FEE_RATE = void 0;
 exports.rentSplit = rentSplit;
@@ -408,9 +409,6 @@ exports.SplitPaymentsService = SplitPaymentsService = SplitPaymentsService_1 = _
     __param(0, (0, mongoose_1.InjectModel)(split_payment_schema_1.SplitPayment.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(3, (0, mongoose_1.InjectModel)(digital_lease_schema_1.DigitalLease.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        notifications_service_1.NotificationsService,
-        mongoose_2.Model])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, notifications_service_1.NotificationsService, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object])
 ], SplitPaymentsService);
 //# sourceMappingURL=split-payments.service.js.map

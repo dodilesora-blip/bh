@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var SavedSearchesService_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SavedSearchesService = void 0;
 const common_1 = require("@nestjs/common");
@@ -264,7 +265,7 @@ let SavedSearchesService = SavedSearchesService_1 = class SavedSearchesService {
                             lastNotificationSent: new Date(),
                             newMatchingProperties: [],
                         });
-                        this.logger.log(`📧 Sent notification for search ${search._id} to ${user.email}`);
+                        this.logger.log(`📧 Sent notification for search ${search._id}`);
                     }
                 }
                 catch (error) {
@@ -452,9 +453,6 @@ exports.SavedSearchesService = SavedSearchesService = SavedSearchesService_1 = _
     __param(0, (0, mongoose_1.InjectModel)(saved_search_schema_1.SavedSearch.name)),
     __param(1, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
     __param(2, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        email_service_1.EmailService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, email_service_1.EmailService])
 ], SavedSearchesService);
 //# sourceMappingURL=saved-searches.service.js.map

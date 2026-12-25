@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var AdminReviewService_1;
+var _a, _b, _c, _d;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AdminReviewService = void 0;
 const common_1 = require("@nestjs/common");
@@ -360,10 +361,6 @@ exports.AdminReviewService = AdminReviewService = AdminReviewService_1 = __decor
     __param(1, (0, mongoose_1.InjectModel)(transaction_schema_1.Transaction.name)),
     __param(2, (0, mongoose_1.InjectModel)(booking_schema_1.Booking.name)),
     __param(3, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        core_1.ModuleRef])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, typeof (_d = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _d : Object, core_1.ModuleRef])
 ], AdminReviewService);
 //# sourceMappingURL=admin-review.service.js.map

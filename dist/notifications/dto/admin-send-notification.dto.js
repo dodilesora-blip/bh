@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AdminSendNotificationDto = exports.AdminNotifTarget = exports.AdminNotifChannel = void 0;
+exports.AdminAudienceDto = exports.AdminSendNotificationDto = exports.AdminNotifTarget = exports.AdminNotifChannel = void 0;
 const class_validator_1 = require("class-validator");
 const swagger_1 = require("@nestjs/swagger");
 const notification_schema_1 = require("../schemas/notification.schema");
@@ -35,6 +35,7 @@ class AdminSendNotificationDto {
     link;
     channel = AdminNotifChannel.PUSH;
     metadata;
+    requestId;
 }
 exports.AdminSendNotificationDto = AdminSendNotificationDto;
 __decorate([
@@ -96,4 +97,33 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Object)
 ], AdminSendNotificationDto.prototype, "metadata", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ description: 'Made by the page for each message: the same one twice is sent once' }),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(64),
+    (0, class_validator_1.IsOptional)(),
+    __metadata("design:type", String)
+], AdminSendNotificationDto.prototype, "requestId", void 0);
+class AdminAudienceDto {
+    target;
+    role;
+    userIds;
+}
+exports.AdminAudienceDto = AdminAudienceDto;
+__decorate([
+    (0, class_validator_1.IsEnum)(AdminNotifTarget),
+    __metadata("design:type", String)
+], AdminAudienceDto.prototype, "target", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)(o => o.target === AdminNotifTarget.ROLE),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], AdminAudienceDto.prototype, "role", void 0);
+__decorate([
+    (0, class_validator_1.ValidateIf)(o => o.target === AdminNotifTarget.USERS),
+    (0, class_validator_1.IsArray)(),
+    (0, class_validator_1.IsString)({ each: true }),
+    __metadata("design:type", Array)
+], AdminAudienceDto.prototype, "userIds", void 0);
 //# sourceMappingURL=admin-send-notification.dto.js.map

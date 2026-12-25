@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var IcalSyncService_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.IcalSyncService = void 0;
 const common_1 = require("@nestjs/common");
@@ -63,7 +64,6 @@ __decorate([
 exports.IcalSyncService = IcalSyncService = IcalSyncService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(room_schema_1.Room.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        rooms_service_1.RoomsService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, rooms_service_1.RoomsService])
 ], IcalSyncService);
 //# sourceMappingURL=ical-sync.service.js.map

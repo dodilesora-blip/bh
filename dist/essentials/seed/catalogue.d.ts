@@ -12,7 +12,7 @@ export declare const CM_MARKET: {
 export declare const CM_ITEM_TYPES: {
     key: string;
     name: Lang2;
-    category: "kitchen" | "cleaning" | "bedroom" | "furniture" | "study" | "bathroom";
+    category: "bedroom" | "kitchen" | "cleaning" | "furniture" | "study" | "bathroom";
     icon: string;
     size: "small" | "medium" | "large";
     electrical: boolean;

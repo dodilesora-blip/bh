@@ -30,39 +30,19 @@ export declare class AppointmentsController {
     }): Promise<import("./schemas/appointment.schema").Appointment[]>;
     confirm(id: string, req: FastifyRequest & {
         user: User;
-    }): Promise<import("mongoose").Document<unknown, {}, import("./schemas/appointment.schema").AppointmentDocument, {}, {}> & import("./schemas/appointment.schema").Appointment & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    }): Promise<any>;
     reschedule(id: string, dto: RescheduleViewingDto, req: FastifyRequest & {
         user: User;
-    }): Promise<import("mongoose").Document<unknown, {}, import("./schemas/appointment.schema").AppointmentDocument, {}, {}> & import("./schemas/appointment.schema").Appointment & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    }): Promise<any>;
     cancel(id: string, dto: CancelViewingDto, req: FastifyRequest & {
         user: User;
-    }): Promise<import("mongoose").Document<unknown, {}, import("./schemas/appointment.schema").AppointmentDocument, {}, {}> & import("./schemas/appointment.schema").Appointment & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    }): Promise<any>;
     complete(id: string, req: FastifyRequest & {
         user: User;
-    }): Promise<import("mongoose").Document<unknown, {}, import("./schemas/appointment.schema").AppointmentDocument, {}, {}> & import("./schemas/appointment.schema").Appointment & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    }): Promise<any>;
     noShow(id: string, req: FastifyRequest & {
         user: User;
-    }): Promise<import("mongoose").Document<unknown, {}, import("./schemas/appointment.schema").AppointmentDocument, {}, {}> & import("./schemas/appointment.schema").Appointment & import("mongoose").Document<import("mongoose").Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    }): Promise<any>;
     getMyTours(req: FastifyRequest & {
         user: User;
     }, limit?: string): Promise<import("./schemas/appointment.schema").Appointment[]>;

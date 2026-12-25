@@ -14,15 +14,7 @@ export declare class PromoCode {
     isActive: boolean;
 }
 export type PromoCodeDocument = PromoCode & Document;
-export declare const PromoCodeSchema: import("mongoose").Schema<PromoCode, Model<PromoCode, any, any, any, Document<unknown, any, PromoCode, any, {}> & PromoCode & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, PromoCode, Document<unknown, {}, import("mongoose").FlatRecord<PromoCode>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<PromoCode> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const PromoCodeSchema: mongoose.Schema<TClass>;
 export interface PromoInput {
     code?: string;
     percentOff?: number;
@@ -41,19 +33,7 @@ export declare class PromoCodesService {
     private view;
     mine(hostId: string): Promise<{
         canCreate: boolean;
-        codes: {
-            id: string;
-            code: any;
-            percentOff: any;
-            propertyIds: any;
-            minNights: any;
-            startsAt: any;
-            endsAt: any;
-            maxUses: any;
-            uses: any;
-            isActive: boolean;
-            createdAt: any;
-        }[];
+        codes: any;
     }>;
     private checkInput;
     create(hostId: string, dto: PromoInput): Promise<{

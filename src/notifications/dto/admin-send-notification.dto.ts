@@ -6,6 +6,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  MaxLength,
   ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -93,4 +94,26 @@ export class AdminSendNotificationDto {
   @IsObject()
   @IsOptional()
   metadata?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Made by the page for each message: the same one twice is sent once' })
+  @IsString()
+  @MaxLength(64)
+  @IsOptional()
+  requestId?: string;
+}
+
+/** Who a message would reach, asked before sending it */
+export class AdminAudienceDto {
+  @IsEnum(AdminNotifTarget)
+  target: AdminNotifTarget;
+
+  @ValidateIf(o => o.target === AdminNotifTarget.ROLE)
+  @IsString()
+  @IsNotEmpty()
+  role?: string;
+
+  @ValidateIf(o => o.target === AdminNotifTarget.USERS)
+  @IsArray()
+  @IsString({ each: true })
+  userIds?: string[];
 }

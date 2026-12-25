@@ -9,6 +9,7 @@ import { AuthorProfile, AuthorProfileDocument } from '../schemas/author-profile.
 import { CreatePostDto, UpdatePostDto, SchedulePostDto, ReviewPostDto, QueryPostsDto, CreateCategoryDto, CreateAuthorProfileDto } from '../dto/insights.dto';
 import { InsightsSeoService } from './insights-seo.service';
 import { uploadBufferToCloudinary, deleteFromCloudinary } from '../../utils/cloudinary';
+import { escapeRegex } from '../../common/regex.util';
 
 @Injectable()
 export class InsightsAdminService {
@@ -23,9 +24,11 @@ export class InsightsAdminService {
   // ── Posts Admin ───────────────────────────────────────────────────────────
 
   async findAll(query: QueryPostsDto) {
-    const { status, page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc' } = query;
+    const { status, postType, q, page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc' } = query;
     const filter: any = {};
     if (status) filter.status = status;
+    if (postType) filter.postType = postType;
+    if (q?.trim()) filter.title = { $regex: escapeRegex(q.trim()), $options: 'i' };
 
     const [posts, total] = await Promise.all([
       this.postModel

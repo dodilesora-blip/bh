@@ -51,41 +51,41 @@ export declare class HostPlansController {
         tier: import("./host-plan-tiers").HostTier;
         subscription: {
             id: string;
-            plan: import("../payments/schemas/subscription.schema").SubscriptionPlan;
-            billingCycle: import("../payments/schemas/subscription.schema").BillingCycle;
-            startDate: Date | undefined;
-            endDate: Date | undefined;
-            price: number;
+            plan: any;
+            billingCycle: any;
+            startDate: any;
+            endDate: any;
+            price: any;
             kind: any;
         } | null;
         next: {
-            plan: import("../payments/schemas/subscription.schema").SubscriptionPlan;
-            billingCycle: import("../payments/schemas/subscription.schema").BillingCycle;
-            startDate: Date | undefined;
-            endDate: Date | undefined;
+            plan: any;
+            billingCycle: any;
+            startDate: any;
+            endDate: any;
         } | null;
         usage: {
             listings: {
-                used: number;
+                used: any;
                 limit: number;
             };
             boosts: {
-                used: number;
+                used: any;
                 limit: number;
-                welcomeLeft: boolean;
+                welcomeLeft: any;
             };
             coHosts: {
-                used: number;
+                used: any;
                 limit: number;
             };
             scheduledMessages: {
-                used: number;
+                used: any;
                 limit: number;
             };
             aiWriter: {
                 used: any;
                 limit: number;
-                period: "month" | "lifetime";
+                period: "lifetime" | "month";
             };
             smartPricing: {
                 limit: number;
@@ -95,19 +95,10 @@ export declare class HostPlansController {
             error: string;
         }>>;
         offers: {
-            trial: {
-                eligible: boolean;
-                days: number;
-                plans: import("./host-plan-tiers").HostPlanName[];
-            };
-            founding: {
-                eligible: boolean;
-                spotsLeft: number;
-                reason?: "claimed" | "full" | "no_listing" | "on_plan";
-                days: number;
-            };
+            trial: any;
+            founding: any;
             referral: {
-                code: string;
+                code: any;
                 rewards: any;
                 maxRewards: number;
                 days: number;
@@ -117,8 +108,8 @@ export declare class HostPlansController {
         };
         dedicatedContact: string | null;
     }>;
-    trial(req: any, dto: TrialDto): Promise<import("../payments/schemas/subscription.schema").SubscriptionDocument>;
-    founding(req: any): Promise<import("../payments/schemas/subscription.schema").SubscriptionDocument>;
+    trial(req: any, dto: TrialDto): Promise<any>;
+    founding(req: any): Promise<any>;
     referral(req: any, dto: ReferralDto): Promise<{
         ok: boolean;
     }>;
@@ -129,8 +120,8 @@ export declare class HostPlansController {
         basic: {
             views30: any;
             viewsTotal: any;
-            bookings30: number;
-            earnings30: number;
+            bookings30: any;
+            earnings30: any;
             occupancy30: number;
             rating: number;
             reviews: any;
@@ -149,8 +140,8 @@ export declare class HostPlansController {
             conversion30: number;
             views30: any;
             viewsTotal: any;
-            bookings30: number;
-            earnings30: number;
+            bookings30: any;
+            earnings30: any;
             occupancy30: number;
             rating: number;
             reviews: any;
@@ -195,19 +186,7 @@ export declare class PromoCodesController {
     constructor(codes: PromoCodesService);
     mine(req: any): Promise<{
         canCreate: boolean;
-        codes: {
-            id: string;
-            code: any;
-            percentOff: any;
-            propertyIds: any;
-            minNights: any;
-            startsAt: any;
-            endsAt: any;
-            maxUses: any;
-            uses: any;
-            isActive: boolean;
-            createdAt: any;
-        }[];
+        codes: any;
     }>;
     create(req: any, dto: PromoDto): Promise<{
         id: string;

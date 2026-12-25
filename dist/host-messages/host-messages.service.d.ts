@@ -1,5 +1,5 @@
 import { HostPlansService } from '../host-plans/host-plans.service';
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { HostMessageDeliveryDocument, HostMessageTemplate, HostMessageTemplateDocument, TemplateKind } from './schemas/host-message.schema';
 import { CheckInGuideDto, CreateTemplateDto, UpdateTemplateDto } from './dto/host-messages.dto';
 import { PropertyDocument } from '../properties/schemas/property.schema';
@@ -24,32 +24,16 @@ export declare class HostMessagesService {
     private readonly logger;
     constructor(templateModel: Model<HostMessageTemplateDocument>, deliveryModel: Model<HostMessageDeliveryDocument>, propertyModel: Model<PropertyDocument>, bookingModel: Model<BookingDocument>, userModel: Model<UserDocument>, moduleRef: ModuleRef, hostPlans?: HostPlansService | undefined, notifications?: NotificationsService | undefined);
     private postToChat;
-    listTemplates(user: User, kind?: TemplateKind): Promise<(import("mongoose").FlattenMaps<HostMessageTemplateDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    })[]>;
+    listTemplates(user: User, kind?: TemplateKind): Promise<any>;
     private assertOwnListings;
     private checkScheduled;
-    createTemplate(user: User, dto: CreateTemplateDto): Promise<HostMessageTemplate & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    updateTemplate(user: User, id: string, dto: UpdateTemplateDto): Promise<(import("mongoose").FlattenMaps<HostMessageTemplateDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
+    createTemplate(user: User, dto: CreateTemplateDto): Promise<any>;
+    updateTemplate(user: User, id: string, dto: UpdateTemplateDto): Promise<any>;
     deleteTemplate(user: User, id: string): Promise<{
         deleted: boolean;
     }>;
     private contextFor;
-    quickReplies(user: User, guestId?: string, propertyId?: string): Promise<{
-        id: string;
-        title: string;
-        text: string;
-    }[]>;
+    quickReplies(user: User, guestId?: string, propertyId?: string): Promise<any>;
     private loadOwnedProperty;
     private signPhotos;
     static guideHasContent(g: any): boolean;
@@ -83,11 +67,7 @@ export declare class HostMessagesService {
         checkInTime: any;
         checkOutTime: any;
     }>;
-    messagesForBooking(bookingId: string, user: User): Promise<(import("mongoose").FlattenMaps<HostMessageDeliveryDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    })[]>;
+    messagesForBooking(bookingId: string, user: User): Promise<any>;
     runScheduledMessages(now?: Date): Promise<number>;
     private deliver;
     sendCheckInGuideNotices(now?: Date): Promise<number>;

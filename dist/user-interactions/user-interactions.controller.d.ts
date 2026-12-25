@@ -38,14 +38,14 @@ export declare class UserInteractionsController {
         user: User;
     }): Promise<{
         success: boolean;
-        data: import("mongoose").Types.ObjectId[];
+        data: Types.ObjectId[];
         count: number;
     }>;
     getRecommendedProperties(limit: string, excludePropertyIds: string, req: {
         user: User;
     }): Promise<{
         success: boolean;
-        data: import("mongoose").Types.ObjectId[];
+        data: Types.ObjectId[];
         count: number;
     }>;
     trackPropertyView(body: {

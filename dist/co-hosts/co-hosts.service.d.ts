@@ -33,19 +33,9 @@ export declare class CoHostsService {
         metadata?: Record<string, any>;
     }): Promise<void>;
     invite(owner: Actor, propertyId: string, contactRaw: string): Promise<CoHost>;
-    forProperty(owner: Actor, propertyId: string): Promise<{
-        _id: string;
-        status: any;
-        contact: any;
-        name: any;
-        profilePicture: any;
-    }[]>;
+    forProperty(owner: Actor, propertyId: string): Promise<any>;
     remove(user: Actor, id: string): Promise<void>;
-    mine(user: Actor): Promise<{
-        _id: string;
-        status: any;
-        property: any;
-    }[]>;
+    mine(user: Actor): Promise<any>;
     respond(user: Actor, id: string, accept: boolean): Promise<void>;
     private assertOwner;
     private findHostAccount;

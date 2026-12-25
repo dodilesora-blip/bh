@@ -1,3 +1,4 @@
+import { WITHOUT_PRIVATE } from '../../properties/private-fields';
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -259,7 +260,7 @@ export class ListingBoostService {
       .select('propertyId boostType status startDate endDate')
       .populate({
         path: 'propertyId',
-        select: '-externalCalendars',
+        select: WITHOUT_PRIVATE,
         populate: [
           { path: 'ownerId', select: 'name profilePicture' },
           { path: 'agentId', select: 'name profilePicture agency' },

@@ -22,15 +22,7 @@ export declare class LeadNote {
     content: string;
     createdAt: Date;
 }
-export declare const LeadNoteSchema: import("mongoose").Schema<LeadNote, import("mongoose").Model<LeadNote, any, any, any, Document<unknown, any, LeadNote, any, {}> & LeadNote & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, LeadNote, Document<unknown, {}, import("mongoose").FlatRecord<LeadNote>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<LeadNote> & Required<{
-    _id: Types.ObjectId;
-}> & {
-    __v: number;
-}>;
+export declare const LeadNoteSchema: mongoose.Schema<TClass>;
 export declare class Lead {
     ownerId?: Types.ObjectId;
     name: string;
@@ -48,12 +40,4 @@ export declare class Lead {
     tags: string[];
     notes: LeadNote[];
 }
-export declare const LeadSchema: import("mongoose").Schema<Lead, import("mongoose").Model<Lead, any, any, any, Document<unknown, any, Lead, any, {}> & Lead & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Lead, Document<unknown, {}, import("mongoose").FlatRecord<Lead>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Lead> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const LeadSchema: mongoose.Schema<TClass>;

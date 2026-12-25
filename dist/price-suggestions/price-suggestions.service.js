@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PriceSuggestionsService = exports.MIN_COMPARABLES = void 0;
 exports.suggestFromComparables = suggestFromComparables;
@@ -129,9 +130,7 @@ exports.PriceSuggestionsService = PriceSuggestionsService = __decorate([
     __param(0, (0, mongoose_1.InjectModel)(property_schema_1.Property.name)),
     __param(1, (0, mongoose_1.InjectModel)(room_schema_1.Room.name)),
     __param(4, (0, common_1.Optional)()),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        subscriptions_service_1.SubscriptionsService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, subscriptions_service_1.SubscriptionsService,
         co_hosts_service_1.CoHostsService,
         host_plans_service_1.HostPlansService])
 ], PriceSuggestionsService);

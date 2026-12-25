@@ -4,6 +4,7 @@ require("./instrument");
 const core_1 = require("@nestjs/core");
 const platform_fastify_1 = require("@nestjs/platform-fastify");
 const common_1 = require("@nestjs/common");
+const log_safe_1 = require("./common/log-safe");
 const config_1 = require("@nestjs/config");
 const swagger_1 = require("@nestjs/swagger");
 const helmet_1 = require("@fastify/helmet");
@@ -155,7 +156,7 @@ async function bootstrap() {
         transform: true,
         transformOptions: { enableImplicitConversion: true },
         exceptionFactory: (errors) => {
-            logger.error('Validation errors:', JSON.stringify(errors, null, 2));
+            logger.warn(`Form refused: ${JSON.stringify((0, log_safe_1.refusedFields)(errors))}`);
             const messages = errors.flatMap((err) => err.constraints ? Object.values(err.constraints) : [err.toString()]);
             return new common_1.BadRequestException(messages);
         },

@@ -35,41 +35,21 @@ export declare class HallBookingsController {
     }): Promise<import("./hall-booking.schema").HallBooking>;
     mine(req: FastifyRequest & {
         user: User;
-    }): Promise<(import("mongoose").FlattenMaps<import("./hall-booking.schema").HallBookingDocument> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    })[]>;
+    }): any;
     hosting(req: FastifyRequest & {
         user: User;
-    }): Promise<(import("mongoose").FlattenMaps<import("./hall-booking.schema").HallBookingDocument> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    })[]>;
+    }): any;
     findOne(id: string, req: FastifyRequest & {
         user: User;
-    }): Promise<(import("mongoose").FlattenMaps<import("./hall-booking.schema").HallBookingDocument> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
+    }): Promise<any>;
     accept(id: string, req: FastifyRequest & {
         user: User;
     }): Promise<any>;
     decline(id: string, dto: ReasonDto, req: FastifyRequest & {
         user: User;
-    }): Promise<(import("mongoose").FlattenMaps<import("./hall-booking.schema").HallBookingDocument> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
+    }): Promise<any>;
     cancel(id: string, dto: ReasonDto, req: FastifyRequest & {
         user: User;
-    }): Promise<(import("mongoose").FlattenMaps<import("./hall-booking.schema").HallBookingDocument> & Required<{
-        _id: import("mongoose").Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
+    }): Promise<any>;
 }
 export {};

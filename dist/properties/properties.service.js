@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var PropertiesService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PropertiesService = void 0;
 exports.listingKindQuery = listingKindQuery;
@@ -1965,9 +1966,7 @@ exports.PropertiesService = PropertiesService = PropertiesService_1 = __decorate
     __param(7, (0, common_1.Optional)()),
     __param(8, (0, common_1.Optional)()),
     __param(9, (0, common_1.Optional)()),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        history_service_1.HistoryService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, history_service_1.HistoryService,
         user_interactions_service_1.UserInteractionsService,
         watermark_service_1.WatermarkService,
         co_hosts_service_1.CoHostsService,

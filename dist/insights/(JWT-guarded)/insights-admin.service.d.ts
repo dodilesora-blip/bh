@@ -1,8 +1,8 @@
-import { Model, Types } from 'mongoose';
-import { Post, PostDocument } from '../schemas/post.schema';
-import { Category, CategoryDocument } from '../schemas/category.schema';
-import { Tag, TagDocument } from '../schemas/tag.schema';
-import { AuthorProfile, AuthorProfileDocument } from '../schemas/author-profile.schema';
+import { Model } from 'mongoose';
+import { PostDocument } from '../schemas/post.schema';
+import { CategoryDocument } from '../schemas/category.schema';
+import { TagDocument } from '../schemas/tag.schema';
+import { AuthorProfileDocument } from '../schemas/author-profile.schema';
 import { CreatePostDto, UpdatePostDto, SchedulePostDto, ReviewPostDto, QueryPostsDto, CreateCategoryDto, CreateAuthorProfileDto } from '../dto/insights.dto';
 import { InsightsSeoService } from './insights-seo.service';
 export declare class InsightsAdminService {
@@ -13,72 +13,32 @@ export declare class InsightsAdminService {
     private seoService;
     constructor(postModel: Model<PostDocument>, categoryModel: Model<CategoryDocument>, tagModel: Model<TagDocument>, authorModel: Model<AuthorProfileDocument>, seoService: InsightsSeoService);
     findAll(query: QueryPostsDto): Promise<{
-        data: (import("mongoose").FlattenMaps<PostDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        data: any;
         meta: {
-            total: number;
+            total: any;
             page: number;
             limit: number;
             totalPages: number;
         };
     }>;
     getStats(): Promise<{
-        total: number;
-        published: number;
-        draft: number;
-        review: number;
-        scheduled: number;
-        featured: number;
-        trending: number;
-        topPosts: (import("mongoose").FlattenMaps<PostDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        recentActivity: (import("mongoose").FlattenMaps<PostDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        total: any;
+        published: any;
+        draft: any;
+        review: any;
+        scheduled: any;
+        featured: any;
+        trending: any;
+        topPosts: any;
+        recentActivity: any;
     }>;
-    findById(id: string): Promise<import("mongoose").FlattenMaps<PostDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    create(dto: CreatePostDto, editorUserId: string): Promise<import("mongoose").Document<unknown, {}, PostDocument, {}, {}> & Post & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    update(id: string, dto: UpdatePostDto, editorUserId: string): Promise<import("mongoose").Document<unknown, {}, PostDocument, {}, {}> & Post & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    publish(id: string, editorUserId: string): Promise<import("mongoose").Document<unknown, {}, PostDocument, {}, {}> & Post & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    schedule(id: string, dto: SchedulePostDto, editorUserId: string): Promise<import("mongoose").Document<unknown, {}, PostDocument, {}, {}> & Post & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    toggleFeatured(id: string, isFeatured: boolean, editorUserId: string): Promise<import("mongoose").Document<unknown, {}, PostDocument, {}, {}> & Post & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    reviewSubmission(id: string, dto: ReviewPostDto, editorUserId: string): Promise<import("mongoose").Document<unknown, {}, PostDocument, {}, {}> & Post & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    findById(id: string): Promise<any>;
+    create(dto: CreatePostDto, editorUserId: string): Promise<any>;
+    update(id: string, dto: UpdatePostDto, editorUserId: string): Promise<any>;
+    publish(id: string, editorUserId: string): Promise<any>;
+    schedule(id: string, dto: SchedulePostDto, editorUserId: string): Promise<any>;
+    toggleFeatured(id: string, isFeatured: boolean, editorUserId: string): Promise<any>;
+    reviewSubmission(id: string, dto: ReviewPostDto, editorUserId: string): Promise<any>;
     delete(id: string, editorUserId: string): Promise<{
         message: string;
     }>;
@@ -93,76 +53,36 @@ export declare class InsightsAdminService {
         height: any;
     }>;
     getAnalytics(params: any): Promise<{
-        topByViews: (import("mongoose").FlattenMaps<PostDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        recentPublished: (import("mongoose").FlattenMaps<PostDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        viewsByCategory: any[];
+        topByViews: any;
+        recentPublished: any;
+        viewsByCategory: any;
     }>;
-    createCategory(dto: CreateCategoryDto): Promise<import("mongoose").Document<unknown, {}, CategoryDocument, {}, {}> & Category & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    updateCategory(id: string, dto: Partial<CreateCategoryDto>): Promise<import("mongoose").Document<unknown, {}, CategoryDocument, {}, {}> & Category & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    createCategory(dto: CreateCategoryDto): Promise<any>;
+    updateCategory(id: string, dto: Partial<CreateCategoryDto>): Promise<any>;
     deleteCategory(id: string): Promise<{
         message: string;
     }>;
-    getAllCategories(): Promise<(import("mongoose").FlattenMaps<CategoryDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    })[]>;
+    getAllCategories(): Promise<any>;
     getAllTags(params: any): Promise<{
-        data: (import("mongoose").FlattenMaps<TagDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        data: any;
         meta: {
-            total: number;
+            total: any;
             page: any;
             limit: any;
         };
     }>;
-    createTag(name: string): Promise<import("mongoose").Document<unknown, {}, TagDocument, {}, {}> & Tag & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    createTag(name: string): Promise<any>;
     deleteTag(id: string): Promise<{
         message: string;
     }>;
     getAuthors(params: any): Promise<{
-        data: (import("mongoose").FlattenMaps<AuthorProfileDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        data: any;
         meta: {
-            total: number;
+            total: any;
             page: any;
             limit: any;
         };
     }>;
-    createAuthorProfile(dto: CreateAuthorProfileDto): Promise<import("mongoose").Document<unknown, {}, AuthorProfileDocument, {}, {}> & AuthorProfile & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
-    updateAuthorProfile(id: string, dto: Partial<CreateAuthorProfileDto>): Promise<import("mongoose").Document<unknown, {}, AuthorProfileDocument, {}, {}> & AuthorProfile & import("mongoose").Document<Types.ObjectId, any, any, Record<string, any>, {}> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }>;
+    createAuthorProfile(dto: CreateAuthorProfileDto): Promise<any>;
+    updateAuthorProfile(id: string, dto: Partial<CreateAuthorProfileDto>): Promise<any>;
 }

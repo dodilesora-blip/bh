@@ -10,15 +10,7 @@ export declare class ScholarshipCoverage {
     flights: boolean;
     amountText?: string;
 }
-export declare const ScholarshipCoverageSchema: import("mongoose").Schema<ScholarshipCoverage, import("mongoose").Model<ScholarshipCoverage, any, any, any, Document<unknown, any, ScholarshipCoverage, any, {}> & ScholarshipCoverage & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, ScholarshipCoverage, Document<unknown, {}, import("mongoose").FlatRecord<ScholarshipCoverage>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<ScholarshipCoverage> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const ScholarshipCoverageSchema: mongoose.Schema<TClass>;
 export declare class Scholarship {
     title: string;
     provider: string;
@@ -41,15 +33,7 @@ export declare class Scholarship {
     createdBy?: Types.ObjectId;
 }
 export type ScholarshipDocument = Scholarship & Document;
-export declare const ScholarshipSchema: import("mongoose").Schema<Scholarship, import("mongoose").Model<Scholarship, any, any, any, Document<unknown, any, Scholarship, any, {}> & Scholarship & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Scholarship, Document<unknown, {}, import("mongoose").FlatRecord<Scholarship>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Scholarship> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const ScholarshipSchema: mongoose.Schema<TClass>;
 export declare class SavedScholarship {
     userId: Types.ObjectId;
     scholarshipId: Types.ObjectId;
@@ -57,12 +41,4 @@ export declare class SavedScholarship {
     reminded3: boolean;
 }
 export type SavedScholarshipDocument = SavedScholarship & Document;
-export declare const SavedScholarshipSchema: import("mongoose").Schema<SavedScholarship, import("mongoose").Model<SavedScholarship, any, any, any, Document<unknown, any, SavedScholarship, any, {}> & SavedScholarship & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, SavedScholarship, Document<unknown, {}, import("mongoose").FlatRecord<SavedScholarship>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<SavedScholarship> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const SavedScholarshipSchema: mongoose.Schema<TClass>;

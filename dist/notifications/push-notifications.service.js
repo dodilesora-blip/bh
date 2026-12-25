@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var PushNotificationsService_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PushNotificationsService = void 0;
 const common_1 = require("@nestjs/common");
@@ -65,6 +66,113 @@ let PushNotificationsService = PushNotificationsService_1 = class PushNotificati
         catch {
             return undefined;
         }
+    }
+    async sendMany(phones, payload, pause = (ms) => new Promise((r) => setTimeout(r, ms))) {
+        const out = { tickets: [], failed: 0, gone: 0 };
+        const good = phones.filter((p) => this.ExpoClass.isExpoPushToken(p.token));
+        out.failed += phones.length - good.length;
+        const title = (0, push_copy_1.cleanTitle)(payload.title) || payload.title;
+        const body = (0, push_copy_1.shortBody)(payload.body);
+        const badges = new Map();
+        const people = [...new Set(good.map((p) => p.userId))];
+        for (let i = 0; i < people.length; i += 10) {
+            await Promise.all(people.slice(i, i + 10).map(async (id) => { badges.set(id, await this.unreadTotal(id)); }));
+        }
+        const messages = good.map(({ userId, token }) => {
+            const badge = badges.get(userId);
+            return {
+                to: token, sound: 'default', title, body, data: payload.data ?? {}, channelId: (0, push_copy_1.channelFor)(payload.data?.type),
+                priority: 'high',
+                ...(typeof badge === 'number' ? { badge } : {}),
+            };
+        });
+        const goneTokens = [];
+        const read = (tickets, sent) => tickets.forEach((t, i) => {
+            const token = sent[i].to;
+            if (t.status === 'ok')
+                out.tickets.push({ id: t.id, token });
+            else if (t.details?.error === 'DeviceNotRegistered') {
+                out.gone += 1;
+                goneTokens.push(token);
+            }
+            else {
+                out.failed += 1;
+                out.why = t.details?.error ?? 'refused';
+            }
+        });
+        const passing = (e) => !e?.statusCode || e.statusCode === 429 || e.statusCode >= 500;
+        let blocked = 0;
+        for (const chunk of this.expo.chunkPushNotifications(messages)) {
+            let err;
+            for (let i = 0; i < 3; i++) {
+                try {
+                    read(await this.expo.sendPushNotificationsAsync(chunk), chunk);
+                    err = undefined;
+                    break;
+                }
+                catch (e) {
+                    err = e;
+                    if (!passing(e))
+                        break;
+                    await pause(2000 * (i + 1));
+                }
+            }
+            if (!err)
+                continue;
+            this.logger.warn(`Push group refused: ${err?.code ?? err?.statusCode ?? err?.message}`);
+            if (passing(err)) {
+                blocked += chunk.length;
+                out.why = 'provider';
+                continue;
+            }
+            for (const one of chunk) {
+                try {
+                    read(await this.expo.sendPushNotificationsAsync([one]), [one]);
+                }
+                catch (e) {
+                    out.failed += 1;
+                    out.why = e?.code ?? 'refused';
+                }
+            }
+        }
+        if (goneTokens.length)
+            await this.devicesService.removeInvalidTokens(goneTokens);
+        if (blocked && blocked === messages.length)
+            return { ...out, unreachable: true };
+        out.failed += blocked;
+        return out;
+    }
+    async receipts(tickets) {
+        const out = { failed: 0, gone: 0, unknown: [] };
+        const byId = new Map(tickets.map((t) => [t.id, t]));
+        const goneTokens = [];
+        for (const ids of this.expo.chunkPushNotificationReceiptIds(tickets.map((t) => t.id))) {
+            let got = {};
+            try {
+                got = await this.expo.getPushNotificationReceiptsAsync(ids);
+            }
+            catch (e) {
+                this.logger.warn(`Receipts: ${e?.message}`);
+            }
+            for (const id of ids) {
+                const r = got[id];
+                if (!r)
+                    out.unknown.push(byId.get(id));
+                else if (r.status === 'error') {
+                    if (r.details?.error === 'DeviceNotRegistered') {
+                        out.gone += 1;
+                        goneTokens.push(byId.get(id).token);
+                    }
+                    else {
+                        out.failed += 1;
+                        out.why = r.details?.error ?? 'refused';
+                    }
+                }
+            }
+        }
+        if (goneTokens.length)
+            await this.devicesService.removeInvalidTokens(goneTokens);
+        return out;
     }
     async sendToUser(userId, payload) {
         try {
@@ -181,7 +289,6 @@ exports.PushNotificationsService = PushNotificationsService;
 exports.PushNotificationsService = PushNotificationsService = PushNotificationsService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        devices_service_1.DevicesService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, devices_service_1.DevicesService])
 ], PushNotificationsService);
 //# sourceMappingURL=push-notifications.service.js.map

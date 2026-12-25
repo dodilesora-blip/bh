@@ -74,12 +74,4 @@ export declare class History {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const HistorySchema: import("mongoose").Schema<History, import("mongoose").Model<History, any, any, any, Document<unknown, any, History, any, {}> & History & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, History, Document<unknown, {}, import("mongoose").FlatRecord<History>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<History> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const HistorySchema: mongoose.Schema<TClass>;

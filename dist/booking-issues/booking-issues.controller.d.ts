@@ -22,23 +22,15 @@ export declare class BookingIssuesController {
     }>;
     report(dto: ReportIssueDto, req: any): Promise<import("./schemas/booking-issue.schema").BookingIssue>;
     forBooking(bookingId: string, req: any): Promise<{
-        issue: (import("mongoose").FlattenMaps<import("./schemas/booking-issue.schema").BookingIssueDocument> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        }) | null;
+        issue: any;
         canReport: boolean;
         reportOpensAt: Date | null;
         reportClosesAt: Date | null;
     }>;
     respond(id: string, dto: RespondDto, req: any): Promise<import("./schemas/booking-issue.schema").BookingIssue>;
     adminList(state?: string): Promise<{
-        items: (import("mongoose").FlattenMaps<import("./schemas/booking-issue.schema").BookingIssueDocument> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        openCount: number;
+        items: any;
+        openCount: any;
     }>;
     resolve(id: string, dto: ResolveIssueDto, req: any): Promise<import("./schemas/booking-issue.schema").BookingIssue>;
 }

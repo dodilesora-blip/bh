@@ -59,12 +59,4 @@ export declare class HallBooking {
     cautionState: CautionState;
     cautionSettlement?: CautionSettlement;
 }
-export declare const HallBookingSchema: import("mongoose").Schema<HallBooking, import("mongoose").Model<HallBooking, any, any, any, Document<unknown, any, HallBooking, any, {}> & HallBooking & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, HallBooking, Document<unknown, {}, import("mongoose").FlatRecord<HallBooking>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<HallBooking> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const HallBookingSchema: mongoose.Schema<TClass>;

@@ -20,15 +20,7 @@ export declare class LeadActivity {
     timestamp: Date;
     source?: string;
 }
-export declare const LeadActivitySchema: import("mongoose").Schema<LeadActivity, import("mongoose").Model<LeadActivity, any, any, any, Document<unknown, any, LeadActivity, any, {}> & LeadActivity & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, LeadActivity, Document<unknown, {}, import("mongoose").FlatRecord<LeadActivity>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<LeadActivity> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const LeadActivitySchema: mongoose.Schema<TClass>;
 export type ChatAnalyticsDocument = ChatAnalytics & Document;
 export declare class ChatAnalytics {
     date: Date;
@@ -61,15 +53,7 @@ export declare class ChatAnalytics {
     deviceDistribution?: Record<string, number>;
     customMetrics?: Record<string, any>;
 }
-export declare const ChatAnalyticsSchema: import("mongoose").Schema<ChatAnalytics, import("mongoose").Model<ChatAnalytics, any, any, any, Document<unknown, any, ChatAnalytics, any, {}> & ChatAnalytics & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, ChatAnalytics, Document<unknown, {}, import("mongoose").FlatRecord<ChatAnalytics>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<ChatAnalytics> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const ChatAnalyticsSchema: mongoose.Schema<TClass>;
 export type ConversationSummaryDocument = ConversationSummary & Document;
 export declare class ConversationSummary {
     sessionId: string;
@@ -105,15 +89,7 @@ export declare class ConversationSummary {
         keywords?: string[];
     };
 }
-export declare const ConversationSummarySchema: import("mongoose").Schema<ConversationSummary, import("mongoose").Model<ConversationSummary, any, any, any, Document<unknown, any, ConversationSummary, any, {}> & ConversationSummary & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, ConversationSummary, Document<unknown, {}, import("mongoose").FlatRecord<ConversationSummary>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<ConversationSummary> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const ConversationSummarySchema: mongoose.Schema<TClass>;
 export type SavedSearchDocument = SavedSearch & Document;
 export declare class SavedSearch {
     userId: Types.ObjectId;
@@ -147,57 +123,8 @@ export declare class SavedSearch {
         [key: string]: any;
     };
 }
-export declare const SavedSearchSchema: import("mongoose").Schema<SavedSearch, import("mongoose").Model<SavedSearch, any, any, any, Document<unknown, any, SavedSearch, any, {}> & SavedSearch & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, SavedSearch, Document<unknown, {}, import("mongoose").FlatRecord<SavedSearch>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<SavedSearch> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
-export declare const schemas: ({
+export declare const SavedSearchSchema: mongoose.Schema<TClass>;
+export declare const schemas: {
     name: string;
-    schema: import("mongoose").Schema<LeadActivity, import("mongoose").Model<LeadActivity, any, any, any, Document<unknown, any, LeadActivity, any, {}> & LeadActivity & {
-        _id: Types.ObjectId;
-    } & {
-        __v: number;
-    }, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, LeadActivity, Document<unknown, {}, import("mongoose").FlatRecord<LeadActivity>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<LeadActivity> & {
-        _id: Types.ObjectId;
-    } & {
-        __v: number;
-    }>;
-} | {
-    name: string;
-    schema: import("mongoose").Schema<ChatAnalytics, import("mongoose").Model<ChatAnalytics, any, any, any, Document<unknown, any, ChatAnalytics, any, {}> & ChatAnalytics & {
-        _id: Types.ObjectId;
-    } & {
-        __v: number;
-    }, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, ChatAnalytics, Document<unknown, {}, import("mongoose").FlatRecord<ChatAnalytics>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<ChatAnalytics> & {
-        _id: Types.ObjectId;
-    } & {
-        __v: number;
-    }>;
-} | {
-    name: string;
-    schema: import("mongoose").Schema<ConversationSummary, import("mongoose").Model<ConversationSummary, any, any, any, Document<unknown, any, ConversationSummary, any, {}> & ConversationSummary & {
-        _id: Types.ObjectId;
-    } & {
-        __v: number;
-    }, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, ConversationSummary, Document<unknown, {}, import("mongoose").FlatRecord<ConversationSummary>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<ConversationSummary> & {
-        _id: Types.ObjectId;
-    } & {
-        __v: number;
-    }>;
-} | {
-    name: string;
-    schema: import("mongoose").Schema<SavedSearch, import("mongoose").Model<SavedSearch, any, any, any, Document<unknown, any, SavedSearch, any, {}> & SavedSearch & {
-        _id: Types.ObjectId;
-    } & {
-        __v: number;
-    }, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, SavedSearch, Document<unknown, {}, import("mongoose").FlatRecord<SavedSearch>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<SavedSearch> & {
-        _id: Types.ObjectId;
-    } & {
-        __v: number;
-    }>;
-})[];
+    schema: mongoose.Schema<TClass>;
+}[];

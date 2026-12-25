@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c, _d, _e;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LanguageFollowSchema = exports.LanguageFollow = exports.LanguageMemorySchema = exports.LanguageMemory = exports.LanguageProfileSchema = exports.LanguageProfile = exports.LanguageCourseSchema = exports.LanguageCourse = exports.StorySchema = exports.Story = exports.UnitSchema = exports.Unit = exports.LessonSchema = exports.Lesson = exports.ExerciseSchema = exports.Exercise = exports.EXERCISE_TYPES = exports.LANGS = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -259,7 +260,7 @@ let LanguageProfile = class LanguageProfile {
 exports.LanguageProfile = LanguageProfile;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, unique: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], LanguageProfile.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: 0 }),
@@ -381,11 +382,11 @@ let LanguageMemory = class LanguageMemory {
 exports.LanguageMemory = LanguageMemory;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], LanguageMemory.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], LanguageMemory.prototype, "courseId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ required: true }),
@@ -420,11 +421,11 @@ let LanguageFollow = class LanguageFollow {
 exports.LanguageFollow = LanguageFollow;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_d = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _d : Object)
 ], LanguageFollow.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_e = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _e : Object)
 ], LanguageFollow.prototype, "followId", void 0);
 exports.LanguageFollow = LanguageFollow = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true })

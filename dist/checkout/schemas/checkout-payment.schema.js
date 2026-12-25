@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CheckoutPaymentSchema = exports.CheckoutPayment = exports.CHECKOUT_STATUSES = exports.CHECKOUT_METHODS = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -61,7 +62,7 @@ __decorate([
 ], CheckoutPayment.prototype, "purpose", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], CheckoutPayment.prototype, "bookingId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: Object }),
@@ -73,7 +74,7 @@ __decorate([
 ], CheckoutPayment.prototype, "purchaseKey", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], CheckoutPayment.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String, enum: exports.CHECKOUT_METHODS, required: true }),
@@ -185,7 +186,7 @@ __decorate([
 ], CheckoutPayment.prototype, "reviewNote", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], CheckoutPayment.prototype, "reviewedBy", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: String }),

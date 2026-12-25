@@ -10,61 +10,15 @@ export declare class ScholarshipsService {
     private readonly logger;
     constructor(scholarshipModel: Model<ScholarshipDocument>, savedModel: Model<SavedScholarshipDocument>, profileModel: Model<any>, notifications: NotificationsService);
     list(userId: string, q: ScholarshipQueryDto): Promise<{
-        items: {
-            _id: string;
-            title: any;
-            provider: any;
-            providerType: any;
-            description: any;
-            levels: any;
-            fields: any;
-            destinationCountry: any;
-            destinationCity: any;
-            eligibleNationalities: any;
-            coverage: any;
-            deadline: string | null;
-            daysLeft: number | null;
-            language: any;
-            requirements: any;
-            documents: any;
-            applyUrl: any;
-            sourceUrl: any;
-            lastCheckedAt: any;
-            createdAt: any;
-            isPublished: boolean;
-            saved: boolean;
-        }[];
-        total: number;
+        items: any;
+        total: any;
         page: number;
         limit: number;
     }>;
     summary(userId: string): Promise<{
-        open: number;
-        closingSoon: number;
-        next: {
-            _id: string;
-            title: any;
-            provider: any;
-            providerType: any;
-            description: any;
-            levels: any;
-            fields: any;
-            destinationCountry: any;
-            destinationCity: any;
-            eligibleNationalities: any;
-            coverage: any;
-            deadline: string | null;
-            daysLeft: number | null;
-            language: any;
-            requirements: any;
-            documents: any;
-            applyUrl: any;
-            sourceUrl: any;
-            lastCheckedAt: any;
-            createdAt: any;
-            isPublished: boolean;
-            saved: boolean;
-        }[];
+        open: any;
+        closingSoon: any;
+        next: any;
     }>;
     detail(userId: string, id: string): Promise<{
         _id: string;
@@ -96,57 +50,11 @@ export declare class ScholarshipsService {
     unsave(userId: string, id: string): Promise<{
         saved: boolean;
     }>;
-    saved(userId: string): Promise<{
-        _id: string;
-        title: any;
-        provider: any;
-        providerType: any;
-        description: any;
-        levels: any;
-        fields: any;
-        destinationCountry: any;
-        destinationCity: any;
-        eligibleNationalities: any;
-        coverage: any;
-        deadline: string | null;
-        daysLeft: number | null;
-        language: any;
-        requirements: any;
-        documents: any;
-        applyUrl: any;
-        sourceUrl: any;
-        lastCheckedAt: any;
-        createdAt: any;
-        isPublished: boolean;
-        saved: boolean;
-    }[]>;
+    saved(userId: string): Promise<any>;
     adminList(q: {
         q?: string;
         status?: 'published' | 'draft' | 'expired';
-    }): Promise<{
-        _id: string;
-        title: any;
-        provider: any;
-        providerType: any;
-        description: any;
-        levels: any;
-        fields: any;
-        destinationCountry: any;
-        destinationCity: any;
-        eligibleNationalities: any;
-        coverage: any;
-        deadline: string | null;
-        daysLeft: number | null;
-        language: any;
-        requirements: any;
-        documents: any;
-        applyUrl: any;
-        sourceUrl: any;
-        lastCheckedAt: any;
-        createdAt: any;
-        isPublished: boolean;
-        saved: boolean;
-    }[]>;
+    }): Promise<any>;
     create(adminId: string, dto: CreateScholarshipDto): Promise<{
         _id: string;
         title: any;

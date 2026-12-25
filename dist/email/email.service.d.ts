@@ -7,7 +7,7 @@ export declare class EmailService {
     private readonly configService;
     private readonly userModel?;
     private readonly logger;
-    constructor(configService: ConfigService, userModel?: Model<UserDocument> | undefined);
+    constructor(configService: ConfigService, userModel?: Model<UserDocument>);
     private get brandName();
     private get frontendUrl();
     private get apiUrl();
@@ -77,6 +77,21 @@ export declare class EmailService {
     private buildHostNewBookingTemplate;
     sendNewsletterWelcome(recipientEmail: string): Promise<void>;
     sendAdminNotificationEmail(recipientEmail: string, recipientName: string, title: string, message: string, link?: string): Promise<void>;
+    private adminMail;
+    sendAdminNotificationBatch(people: {
+        email: string;
+        name?: string;
+        appLanguage?: string;
+    }[], mail: {
+        title: string;
+        message: string;
+        link?: string;
+    }, key: string, pause?: (ms: number) => Promise<void>): Promise<{
+        sent: number;
+        failed: number;
+        wait?: 'daily' | 'monthly' | 'later';
+        why?: string;
+    }>;
     private buildAdminNotificationTemplate;
 }
 export {};

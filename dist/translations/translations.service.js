@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var TranslationsService_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TranslationsService = exports.TranslationSchema = exports.Translation = exports.TRANSLATION_LANGUAGES = void 0;
 exports.translationPrompt = translationPrompt;
@@ -159,9 +160,6 @@ exports.TranslationsService = TranslationsService = TranslationsService_1 = __de
     __param(0, (0, mongoose_1.InjectModel)(Translation.name)),
     __param(1, (0, mongoose_1.InjectModel)(message_schema_1.Message.name)),
     __param(2, (0, mongoose_1.InjectModel)(review_schema_1.Review.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        config_1.ConfigService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, config_1.ConfigService])
 ], TranslationsService);
 //# sourceMappingURL=translations.service.js.map

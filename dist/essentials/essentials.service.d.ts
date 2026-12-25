@@ -5,7 +5,7 @@ import { Model } from 'mongoose';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UserDocument } from '../users/schemas/user.schema';
 import { CreateOrderDto, DisputeDto, ItemsQueryDto, PutCartDto, RateDto } from './dto/essentials.dto';
-import { CartLine, EssCartDocument, EssInterestDocument, EssItemOfferDocument, EssItemTypeDocument, EssKitOfferDocument, EssKitTemplateDocument, EssMarket, EssMarketDocument, EssOrderDocument, EssShopDocument, Lang2, OrderLine, OrderPart, PartStatus } from './schemas/essentials.schema';
+import { CartLine, EssCartDocument, EssInterestDocument, EssItemOfferDocument, EssItemTypeDocument, EssKitOfferDocument, EssKitTemplateDocument, EssMarket, EssMarketDocument, EssOrderDocument, EssShopDocument, OrderLine, OrderPart, PartStatus } from './schemas/essentials.schema';
 export type Problem = 'gone' | 'stock' | 'no_delivery' | 'min_order';
 export interface PricedLine extends CartLine {
     index: number;
@@ -67,66 +67,20 @@ export declare class EssentialsService implements OnModuleInit {
     }>;
     home(userId: string, cityIn?: string): Promise<{
         city: string;
-        currency: string;
-        serviceFee: number;
+        currency: any;
+        serviceFee: any;
         cities: {
             name: string;
             live: boolean;
         }[];
-        shopCount: number;
-        kits: {
-            _id: string;
-            key: any;
-            name: any;
-            description: any;
-            icon: any;
-            image: any;
-            itemCount: any;
-            fromPrice: number | null;
-            shopCount: number;
-            bestValue: boolean;
-        }[];
+        shopCount: any;
+        kits: any;
         categories: {
             key: string;
             count: number;
         }[];
-        popular: {
-            key: any;
-            name: any;
-            icon: any;
-        }[];
-        popularItems: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        popular: any;
+        popularItems: any;
         activeOrder: {
             _id: string;
             number: any;
@@ -135,7 +89,7 @@ export declare class EssentialsService implements OnModuleInit {
             iconKey: any;
             code: string | undefined;
         } | null;
-        cartCount: number;
+        cartCount: any;
         wanted: boolean;
     }>;
     kitTemplateOffers(templateId: string, city: string): Promise<{
@@ -149,29 +103,7 @@ export declare class EssentialsService implements OnModuleInit {
             lines: any;
             options: any;
         };
-        offers: {
-            _id: string;
-            price: number;
-            photos: string[];
-            prepHours: number;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        offers: any;
     }>;
     private templateView;
     kitOffer(id: string, city: string): Promise<{
@@ -207,76 +139,14 @@ export declare class EssentialsService implements OnModuleInit {
                 minutes: any;
             } | null;
         };
-        otherShops: number;
-        addOns: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        otherShops: any;
+        addOns: any;
     }>;
     private typeMap;
     private itemCard;
     items(q: ItemsQueryDto): Promise<{
         city: string;
-        items: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        items: any;
     }>;
     itemOffer(id: string, city: string): Promise<{
         description: any;
@@ -285,71 +155,9 @@ export declare class EssentialsService implements OnModuleInit {
         warrantyDays: any;
         assembly: boolean;
         available: any;
-        others: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
-        lowest: boolean;
-        together: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        others: any;
+        lowest: any;
+        together: any;
         _id: string;
         itemTypeKey: any;
         typeName: any;
@@ -388,38 +196,7 @@ export declare class EssentialsService implements OnModuleInit {
             name: any;
             icon: any;
         };
-        items: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
+        items: any;
     }>;
     shopPage(slug: string, city: string): Promise<{
         shop: {
@@ -444,52 +221,9 @@ export declare class EssentialsService implements OnModuleInit {
                 minutes: any;
             } | null;
         };
-        kits: {
-            _id: string;
-            key: any;
-            name: any;
-            icon: any;
-            price: number;
-            photo: string;
-        }[];
-        items: {
-            _id: string;
-            itemTypeKey: any;
-            typeName: any;
-            icon: any;
-            size: any;
-            electrical: boolean;
-            title: any;
-            brand: any;
-            price: any;
-            photo: any;
-            stock: any;
-            isNew: boolean;
-            colours: any;
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-        }[];
-        reviews: {
-            rating: any;
-            review: any;
-            at: any;
-            name: string;
-        }[];
+        kits: any;
+        items: any;
+        reviews: any;
     }>;
     addInterest(userId: string, city: string): Promise<{
         ok: boolean;
@@ -497,49 +231,7 @@ export declare class EssentialsService implements OnModuleInit {
     getCart(userId: string): Promise<{
         city: string;
         currency: string;
-        groups: {
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-            lines: {
-                index: number;
-                kind: "kit" | "item";
-                offerId: string;
-                qty: number;
-                options: Record<string, string>;
-                removed: string[];
-                removedNames: Lang2[];
-                ok: boolean;
-                problem: Problem | undefined;
-                stock: number | undefined;
-                name?: Lang2 | undefined;
-                icon?: string;
-                iconKey?: string;
-                photo?: string;
-                unitPrice?: number | undefined;
-                total?: number | undefined;
-                choices?: Lang2[] | undefined;
-                contents?: Lang2[];
-                warrantyDays?: number;
-            }[];
-            subtotal: number;
-            deliveryFee: any;
-            belowMin: boolean;
-        }[];
+        groups: any;
         orphans: {
             index: number;
             kind: "kit" | "item";
@@ -549,7 +241,7 @@ export declare class EssentialsService implements OnModuleInit {
             problem: Problem;
         }[];
         count: number;
-        subtotal: number;
+        subtotal: any;
         deliveryFees: any;
         serviceFee: number;
         total: any;
@@ -558,49 +250,7 @@ export declare class EssentialsService implements OnModuleInit {
     putCart(userId: string, dto: PutCartDto): Promise<{
         city: string;
         currency: string;
-        groups: {
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-            lines: {
-                index: number;
-                kind: "kit" | "item";
-                offerId: string;
-                qty: number;
-                options: Record<string, string>;
-                removed: string[];
-                removedNames: Lang2[];
-                ok: boolean;
-                problem: Problem | undefined;
-                stock: number | undefined;
-                name?: Lang2 | undefined;
-                icon?: string;
-                iconKey?: string;
-                photo?: string;
-                unitPrice?: number | undefined;
-                total?: number | undefined;
-                choices?: Lang2[] | undefined;
-                contents?: Lang2[];
-                warrantyDays?: number;
-            }[];
-            subtotal: number;
-            deliveryFee: any;
-            belowMin: boolean;
-        }[];
+        groups: any;
         orphans: {
             index: number;
             kind: "kit" | "item";
@@ -610,7 +260,7 @@ export declare class EssentialsService implements OnModuleInit {
             problem: Problem;
         }[];
         count: number;
-        subtotal: number;
+        subtotal: any;
         deliveryFees: any;
         serviceFee: number;
         total: any;
@@ -620,49 +270,7 @@ export declare class EssentialsService implements OnModuleInit {
     cartView(city: string, lines: CartLine[]): Promise<{
         city: string;
         currency: string;
-        groups: {
-            shop: {
-                _id: string;
-                name: any;
-                slug: any;
-                logo: any;
-                photo: any;
-                city: any;
-                rating: number;
-                ratingCount: any;
-                deliveredCount: any;
-                verified: boolean;
-                minOrder: any;
-                delivery: {
-                    fee: any;
-                    minutes: any;
-                } | null;
-            };
-            lines: {
-                index: number;
-                kind: "kit" | "item";
-                offerId: string;
-                qty: number;
-                options: Record<string, string>;
-                removed: string[];
-                removedNames: Lang2[];
-                ok: boolean;
-                problem: Problem | undefined;
-                stock: number | undefined;
-                name?: Lang2 | undefined;
-                icon?: string;
-                iconKey?: string;
-                photo?: string;
-                unitPrice?: number | undefined;
-                total?: number | undefined;
-                choices?: Lang2[] | undefined;
-                contents?: Lang2[];
-                warrantyDays?: number;
-            }[];
-            subtotal: number;
-            deliveryFee: any;
-            belowMin: boolean;
-        }[];
+        groups: any;
         orphans: {
             index: number;
             kind: "kit" | "item";
@@ -672,7 +280,7 @@ export declare class EssentialsService implements OnModuleInit {
             problem: Problem;
         }[];
         count: number;
-        subtotal: number;
+        subtotal: any;
         deliveryFees: any;
         serviceFee: number;
         total: any;
@@ -680,10 +288,10 @@ export declare class EssentialsService implements OnModuleInit {
     }>;
     createOrder(userId: string, dto: CreateOrderDto): Promise<{
         _id: string;
-        number: string;
-        total: number;
-        currency: string;
-        expiresAt: Date;
+        number: any;
+        total: any;
+        currency: any;
+        expiresAt: any;
     }>;
     payable(userId: string, orderId: string): Promise<{
         amount: number;
@@ -697,18 +305,7 @@ export declare class EssentialsService implements OnModuleInit {
         paidAt?: Date;
     }): Promise<'activated' | 'already_done' | 'not_possible'>;
     private money;
-    myOrders(userId: string): Promise<{
-        _id: string;
-        number: any;
-        status: any;
-        total: any;
-        currency: any;
-        createdAt: any;
-        date: any;
-        icons: any;
-        itemCount: any;
-        parts: any;
-    }[]>;
+    myOrders(userId: string): Promise<any>;
     myOrder(userId: string, id: string): Promise<{
         _id: string;
         number: any;

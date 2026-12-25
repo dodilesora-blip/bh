@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var SystemSettingsService_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SystemSettingsService = void 0;
 const common_1 = require("@nestjs/common");
@@ -46,6 +47,6 @@ exports.SystemSettingsService = SystemSettingsService;
 exports.SystemSettingsService = SystemSettingsService = SystemSettingsService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_1.InjectModel)(system_settings_schema_1.SystemSettings.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object])
 ], SystemSettingsService);
 //# sourceMappingURL=system-settings.service.js.map

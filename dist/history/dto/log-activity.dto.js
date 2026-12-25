@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LogActivityDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
@@ -64,7 +65,7 @@ __decorate([
     (0, swagger_1.ApiPropertyOptional)(),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsMongoId)(),
-    __metadata("design:type", mongoose_1.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_1.Types !== "undefined" && mongoose_1.Types.ObjectId) === "function" ? _a : Object)
 ], LogActivityDto.prototype, "userId", void 0);
 __decorate([
     (0, swagger_1.ApiProperty)({ enum: history_schema_1.ActivityType }),
@@ -75,13 +76,13 @@ __decorate([
     (0, swagger_1.ApiPropertyOptional)(),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsMongoId)(),
-    __metadata("design:type", mongoose_1.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_1.Types !== "undefined" && mongoose_1.Types.ObjectId) === "function" ? _b : Object)
 ], LogActivityDto.prototype, "propertyId", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)(),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsMongoId)(),
-    __metadata("design:type", mongoose_1.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_1.Types !== "undefined" && mongoose_1.Types.ObjectId) === "function" ? _c : Object)
 ], LogActivityDto.prototype, "agentId", void 0);
 __decorate([
     (0, swagger_1.ApiPropertyOptional)(),

@@ -78,12 +78,4 @@ export declare class CheckoutPayment {
     updatedAt?: Date;
 }
 export type CheckoutPaymentDocument = HydratedDocument<CheckoutPayment>;
-export declare const CheckoutPaymentSchema: import("mongoose").Schema<CheckoutPayment, import("mongoose").Model<CheckoutPayment, any, any, any, import("mongoose").Document<unknown, any, CheckoutPayment, any, {}> & CheckoutPayment & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, CheckoutPayment, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<CheckoutPayment>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<CheckoutPayment> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const CheckoutPaymentSchema: mongoose.Schema<TClass>;

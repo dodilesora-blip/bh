@@ -12,12 +12,14 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var PaymentsService_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PaymentsService = void 0;
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
 const config_1 = require("@nestjs/config");
+const log_safe_1 = require("../../common/log-safe");
 const camerpay_service_1 = require("./camerpay.service");
 const wallet_service_1 = require("./wallet.service");
 const host_payouts_service_1 = require("./host-payouts.service");
@@ -61,7 +63,7 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
     }
     async initializePayment(dto, user) {
         try {
-            this.logger.log(`Initializing payment for user ${user._id}: ${JSON.stringify(dto)}`);
+            this.logger.log(`Initializing payment for user ${user._id}: ${dto.type} | ${dto.amount} | ${dto.paymentMethod}`);
             if (dto.type === transaction_schema_1.TransactionType.BOOST_LISTING) {
                 throw new common_1.BadRequestException('Please update the app to boost a listing.');
             }
@@ -181,7 +183,7 @@ let PaymentsService = PaymentsService_1 = class PaymentsService {
             providerMethod = detected;
             paymentMethodEnum = detected === 'orange_money' ? transaction_schema_1.PaymentMethod.ORANGE_MONEY : transaction_schema_1.PaymentMethod.MTN_MOMO;
         }
-        this.logger.log(`Payment method: ${providerMethod} (${selectedMethod ? 'user-selected' : 'auto-detected'}) | phone: ${formattedPhone}`);
+        this.logger.log(`Payment method: ${providerMethod} (${selectedMethod ? 'user-selected' : 'auto-detected'}) | phone: ${(0, log_safe_1.maskPhone)(formattedPhone)}`);
         const { platformFee, paymentProcessingFee, netAmount } = this.calculateFees(amount, paymentMethodEnum);
         const transaction = new this.transactionModel({
             userId: user._id,
@@ -902,10 +904,7 @@ exports.PaymentsService = PaymentsService = PaymentsService_1 = __decorate([
     __param(0, (0, mongoose_1.InjectModel)(transaction_schema_1.Transaction.name)),
     __param(1, (0, mongoose_1.InjectModel)(booking_schema_1.Booking.name)),
     __param(2, (0, mongoose_1.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        notifications_service_1.NotificationsService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, notifications_service_1.NotificationsService,
         camerpay_service_1.CamerPayService,
         config_1.ConfigService,
         wallet_service_1.WalletService,

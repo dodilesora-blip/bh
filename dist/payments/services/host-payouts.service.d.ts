@@ -38,14 +38,5 @@ export declare class HostPayoutsService {
     release(bookingId: string): Promise<boolean>;
     releaseDue(batchSize?: number): Promise<number>;
     runReleaseJob(): Promise<void>;
-    listHeld(hostId: string): Promise<{
-        bookingId: string;
-        propertyTitle: any;
-        checkIn: any;
-        checkOut: any;
-        amount: any;
-        currency: any;
-        status: any;
-        releaseAt: any;
-    }[]>;
+    listHeld(hostId: string): Promise<any>;
 }

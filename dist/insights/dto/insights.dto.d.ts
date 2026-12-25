@@ -48,6 +48,7 @@ export declare class CreatePostDto {
     category: string;
     tags?: string[];
     postType?: PostType;
+    lang?: 'en' | 'fr';
     coverImage?: CoverImageDto;
     seo?: SeoDto;
     relatedListings?: string[];

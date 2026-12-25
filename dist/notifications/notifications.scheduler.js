@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var NotificationsScheduler_1;
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NotificationsScheduler = void 0;
 const common_1 = require("@nestjs/common");
@@ -159,7 +160,6 @@ exports.NotificationsScheduler = NotificationsScheduler = NotificationsScheduler
     (0, common_1.Injectable)(),
     __param(2, (0, mongoose_1.InjectModel)(booking_schema_1.Booking.name)),
     __metadata("design:paramtypes", [notifications_service_1.NotificationsService,
-        reviews_service_1.ReviewsService,
-        mongoose_2.Model])
+        reviews_service_1.ReviewsService, typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object])
 ], NotificationsScheduler);
 //# sourceMappingURL=notifications.scheduler.js.map

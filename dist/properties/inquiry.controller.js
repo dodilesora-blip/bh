@@ -28,11 +28,6 @@ let InquiryController = InquiryController_1 = class InquiryController {
     }
     async create(body, req) {
         const user = req.user;
-        this.logger.log('=== INQUIRY CREATE REQUEST ===');
-        this.logger.log('Raw body:', JSON.stringify(body, null, 2));
-        this.logger.log('Body type:', typeof body);
-        this.logger.log('Body keys:', body ? Object.keys(body) : 'null');
-        this.logger.log('PropertyId:', body?.propertyId);
         if (!body) {
             this.logger.error('Request body is null or undefined');
             throw new Error('Request body is required');
@@ -49,7 +44,6 @@ let InquiryController = InquiryController_1 = class InquiryController {
             contactEmail: body.email || body.contactEmail,
             contactPhone: body.phone || body.contactPhone,
         };
-        this.logger.log('Constructed DTO:', JSON.stringify(createInquiryDto, null, 2));
         if (!createInquiryDto.propertyId) {
             this.logger.error('PropertyId is missing from request');
             throw new Error('PropertyId is required');

@@ -11,6 +11,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var _a, _b, _c, _d;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InsightsAdminService = void 0;
 const common_1 = require("@nestjs/common");
@@ -22,6 +23,7 @@ const tag_schema_1 = require("../schemas/tag.schema");
 const author_profile_schema_1 = require("../schemas/author-profile.schema");
 const insights_seo_service_1 = require("./insights-seo.service");
 const cloudinary_1 = require("../../utils/cloudinary");
+const regex_util_1 = require("../../common/regex.util");
 let InsightsAdminService = class InsightsAdminService {
     postModel;
     categoryModel;
@@ -36,10 +38,14 @@ let InsightsAdminService = class InsightsAdminService {
         this.seoService = seoService;
     }
     async findAll(query) {
-        const { status, page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc' } = query;
+        const { status, postType, q, page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc' } = query;
         const filter = {};
         if (status)
             filter.status = status;
+        if (postType)
+            filter.postType = postType;
+        if (q?.trim())
+            filter.title = { $regex: (0, regex_util_1.escapeRegex)(q.trim()), $options: 'i' };
         const [posts, total] = await Promise.all([
             this.postModel
                 .find(filter)
@@ -369,10 +375,6 @@ exports.InsightsAdminService = InsightsAdminService = __decorate([
     __param(1, (0, mongoose_1.InjectModel)(category_schema_1.Category.name)),
     __param(2, (0, mongoose_1.InjectModel)(tag_schema_1.Tag.name)),
     __param(3, (0, mongoose_1.InjectModel)(author_profile_schema_1.AuthorProfile.name)),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        insights_seo_service_1.InsightsSeoService])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, typeof (_d = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _d : Object, insights_seo_service_1.InsightsSeoService])
 ], InsightsAdminService);
 //# sourceMappingURL=insights-admin.service.js.map

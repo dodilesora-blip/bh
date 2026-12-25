@@ -32,12 +32,4 @@ export declare class Onboarding {
     welcomeEmailSent: boolean;
     completionEmailSent: boolean;
 }
-export declare const OnboardingSchema: import("mongoose").Schema<Onboarding, import("mongoose").Model<Onboarding, any, any, any, Document<unknown, any, Onboarding, any, {}> & Onboarding & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, Onboarding, Document<unknown, {}, import("mongoose").FlatRecord<Onboarding>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<Onboarding> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const OnboardingSchema: mongoose.Schema<TClass>;

@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var BookingsService_1;
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BookingsService = void 0;
 const common_1 = require("@nestjs/common");
@@ -1154,10 +1155,7 @@ exports.BookingsService = BookingsService = BookingsService_1 = __decorate([
     __param(5, (0, common_1.Inject)((0, common_1.forwardRef)(() => payments_service_1.PaymentsService))),
     __param(6, (0, common_1.Inject)((0, common_1.forwardRef)(() => host_payouts_service_1.HostPayoutsService))),
     __param(8, (0, common_1.Optional)()),
-    __metadata("design:paramtypes", [mongoose_2.Model,
-        mongoose_2.Model,
-        mongoose_2.Model,
-        rooms_service_1.RoomsService,
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _a : Object, typeof (_b = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _b : Object, typeof (_c = typeof mongoose_2.Model !== "undefined" && mongoose_2.Model) === "function" ? _c : Object, rooms_service_1.RoomsService,
         notifications_service_1.NotificationsService,
         payments_service_1.PaymentsService,
         host_payouts_service_1.HostPayoutsService,

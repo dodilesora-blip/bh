@@ -48,12 +48,4 @@ export declare class SplitPayment {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const SplitPaymentSchema: import("mongoose").Schema<SplitPayment, import("mongoose").Model<SplitPayment, any, any, any, Document<unknown, any, SplitPayment, any, {}> & SplitPayment & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, SplitPayment, Document<unknown, {}, import("mongoose").FlatRecord<SplitPayment>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<SplitPayment> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const SplitPaymentSchema: mongoose.Schema<TClass>;

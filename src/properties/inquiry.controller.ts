@@ -38,13 +38,6 @@ export class InquiryController {
   ) {
     const user = req.user as User;
     
-    // Log what we received
-    this.logger.log('=== INQUIRY CREATE REQUEST ===');
-    this.logger.log('Raw body:', JSON.stringify(body, null, 2));
-    this.logger.log('Body type:', typeof body);
-    this.logger.log('Body keys:', body ? Object.keys(body) : 'null');
-    this.logger.log('PropertyId:', body?.propertyId);
-    
     // Check if body is null or undefined
     if (!body) {
       this.logger.error('Request body is null or undefined');
@@ -64,8 +57,6 @@ export class InquiryController {
       contactEmail: body.email || body.contactEmail,
       contactPhone: body.phone || body.contactPhone,
     };
-    
-    this.logger.log('Constructed DTO:', JSON.stringify(createInquiryDto, null, 2));
     
     // Validate required fields
     if (!createInquiryDto.propertyId) {

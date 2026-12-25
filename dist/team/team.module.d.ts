@@ -15,15 +15,7 @@ export declare class AdminAction {
     createdAt?: Date;
 }
 export type AdminActionDocument = HydratedDocument<AdminAction>;
-export declare const AdminActionSchema: import("mongoose").Schema<AdminAction, Model<AdminAction, any, any, any, import("mongoose").Document<unknown, any, AdminAction, any, {}> & AdminAction & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, AdminAction, import("mongoose").Document<unknown, {}, import("mongoose").FlatRecord<AdminAction>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<AdminAction> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const AdminActionSchema: mongoose.Schema<TClass>;
 export declare class AdminActionInterceptor implements NestInterceptor {
     private readonly reflector;
     private readonly actions;
@@ -46,32 +38,14 @@ export declare class TeamService {
     list(): Promise<{
         areas: readonly ["listings", "users", "verification", "issues", "reports", "support", "finance_view", "finance_refunds", "students", "content", "essentials", "notifications", "publish_for_host"];
         refundLimit: number;
-        members: (import("mongoose").FlattenMaps<UserDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        members: any;
     }>;
     private findByContact;
     private save;
-    add(by: string, dto: AddMemberDto): Promise<(import("mongoose").FlattenMaps<UserDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
-    setAreas(by: string, userId: string, areas: string[]): Promise<(import("mongoose").FlattenMaps<UserDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
+    add(by: string, dto: AddMemberDto): Promise<any>;
+    setAreas(by: string, userId: string, areas: string[]): Promise<any>;
     activity(page?: number, actorId?: string): Promise<{
-        items: (import("mongoose").FlattenMaps<import("mongoose").Document<unknown, {}, AdminAction, {}, {}> & AdminAction & {
-            _id: Types.ObjectId;
-        } & {
-            __v: number;
-        }> & Required<{
-            _id: Types.ObjectId;
-        }>)[];
+        items: any;
         hasMore: boolean;
     }>;
 }
@@ -81,35 +55,13 @@ export declare class TeamController {
     list(): Promise<{
         areas: readonly ["listings", "users", "verification", "issues", "reports", "support", "finance_view", "finance_refunds", "students", "content", "essentials", "notifications", "publish_for_host"];
         refundLimit: number;
-        members: (import("mongoose").FlattenMaps<UserDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
+        members: any;
     }>;
-    add(req: any, dto: AddMemberDto): Promise<(import("mongoose").FlattenMaps<UserDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
-    set(req: any, userId: string, dto: SetAreasDto): Promise<(import("mongoose").FlattenMaps<UserDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
-    remove(req: any, userId: string): Promise<(import("mongoose").FlattenMaps<UserDocument> & Required<{
-        _id: Types.ObjectId;
-    }> & {
-        __v: number;
-    }) | null>;
+    add(req: any, dto: AddMemberDto): Promise<any>;
+    set(req: any, userId: string, dto: SetAreasDto): Promise<any>;
+    remove(req: any, userId: string): Promise<any>;
     activity(page?: string, userId?: string): Promise<{
-        items: (import("mongoose").FlattenMaps<import("mongoose").Document<unknown, {}, AdminAction, {}, {}> & AdminAction & {
-            _id: Types.ObjectId;
-        } & {
-            __v: number;
-        }> & Required<{
-            _id: Types.ObjectId;
-        }>)[];
+        items: any;
         hasMore: boolean;
     }>;
 }

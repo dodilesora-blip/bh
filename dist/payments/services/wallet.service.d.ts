@@ -63,11 +63,11 @@ export declare class WalletService {
     }[]>;
     adminMarkWithdrawalSent(transactionId: string, adminId: string, providerReference?: string, note?: string): Promise<{
         id: string;
-        status: import("../schemas/transaction.schema").TransactionStatus;
+        status: any;
     }>;
     adminRefundWithdrawal(transactionId: string, adminId: string, reason?: string): Promise<{
         id: string;
-        status: import("../schemas/transaction.schema").TransactionStatus;
+        status: any;
     }>;
     updateBankAccount(userId: string, bankDetails: {
         accountName: string;

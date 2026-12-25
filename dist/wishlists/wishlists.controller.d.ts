@@ -9,32 +9,24 @@ declare class RenameWishlistDto {
 export declare class WishlistsController {
     private readonly service;
     constructor(service: WishlistsService);
-    mine(req: any): Promise<{
-        id: string;
-        name: string;
-        count: number;
-        coverUrls: any[];
-        propertyIds: string[];
-        shareLink: string | null;
-        updatedAt: Date | undefined;
-    }[]>;
+    mine(req: any): Promise<any>;
     create(req: any, dto: CreateWishlistDto): Promise<{
         id: string;
-        name: string;
+        name: any;
         count: number;
     }>;
     shared(token: string): Promise<{
-        name: string;
+        name: any;
         ownerFirstName: string | null;
         ownerPicture: any;
-        properties: any[];
+        properties: unknown[];
     }>;
-    containing(req: any, propertyId: string): Promise<string[]>;
+    containing(req: any, propertyId: string): Promise<any>;
     detail(req: any, id: string): Promise<{
         id: string;
-        name: string;
+        name: any;
         shareLink: string | null;
-        properties: any[];
+        properties: unknown[];
     }>;
     rename(req: any, id: string, dto: RenameWishlistDto): Promise<{
         id: string;
@@ -51,7 +43,7 @@ export declare class WishlistsController {
     }>;
     share(req: any, id: string): Promise<{
         shareLink: string | null;
-        token: string;
+        token: any;
     }>;
     stopSharing(req: any, id: string): Promise<{
         shareLink: null;

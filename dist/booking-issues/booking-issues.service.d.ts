@@ -1,4 +1,4 @@
-import { Model, Types } from 'mongoose';
+import { Model } from 'mongoose';
 import { Booking, BookingDocument } from '../bookings/schema/booking.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 import { HostPayoutsService } from '../payments/services/host-payouts.service';
@@ -33,23 +33,15 @@ export declare class BookingIssuesService {
     }): Promise<BookingIssue>;
     isOurPhoto(url: string): boolean;
     forBooking(user: Actor, bookingId: string): Promise<{
-        issue: (import("mongoose").FlattenMaps<BookingIssueDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        }) | null;
+        issue: any;
         canReport: boolean;
         reportOpensAt: Date | null;
         reportClosesAt: Date | null;
     }>;
     respond(user: Actor, issueId: string, message: string): Promise<BookingIssue>;
     adminList(state?: 'open' | 'resolved', limit?: number): Promise<{
-        items: (import("mongoose").FlattenMaps<BookingIssueDocument> & Required<{
-            _id: Types.ObjectId;
-        }> & {
-            __v: number;
-        })[];
-        openCount: number;
+        items: any;
+        openCount: any;
     }>;
     resolve(admin: Actor, issueId: string, dto: {
         outcome: IssueOutcome;

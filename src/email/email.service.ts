@@ -1,4 +1,5 @@
 import { unsubscribeToken } from '../newsletter/unsubscribe-token';
+import { createHash } from 'crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -886,19 +887,66 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
   ): Promise<void> {
     const t = await this.translatorFor(recipientEmail);
     const displayName = await this.greetName(recipientEmail, recipientName);
+    await this.safeSendMail(this.adminMail(t, recipientEmail, displayName, title, message, link));
+  }
 
-    await this.safeSendMail({
-      to: recipientEmail,
+  private adminMail(t: T, to: string, name: string, title: string, message: string, link?: string): SendMailOptions {
+    return {
+      to,
       subject: `${title} — ${this.brandName}`,
-      text: `${this.hi(t, displayName)}\n\n${message}\n\n${link ? `${t('View more', 'En savoir plus')}: ${this.frontendUrl}${link}` : ''}\n\n${this.signoff(t)}`,
+      text: `${this.hi(t, name)}\n\n${message}\n\n${link ? `${t('View more', 'En savoir plus')}: ${this.frontendUrl}${link}` : ''}\n\n${this.signoff(t)}`,
       html: this.buildAdminNotificationTemplate({
         ...this.baseParams(t),
-        recipientName: displayName,
+        recipientName: name,
         title,
         message,
         link: link ? `${this.frontendUrl}${link}` : undefined,
       }),
-    });
+    };
+  }
+
+  /**
+   * The same message to up to 100 people in one request, so everybody gets it without going over
+   * the provider's limit per second. `wait`: nothing went out, try this group again later (the
+   * provider is down, or the plan's limit for the day or the month is reached).
+   */
+  async sendAdminNotificationBatch(
+    people: { email: string; name?: string; appLanguage?: string }[],
+    mail: { title: string; message: string; link?: string },
+    key: string,
+    pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+  ): Promise<{ sent: number; failed: number; wait?: 'daily' | 'monthly' | 'later'; why?: string }> {
+    const from = this.configService.get<string>('FROM_EMAIL', 'HoroHouse <onboarding@resend.dev>');
+    // Sent from a developer's computer, the links would lead to that computer
+    const local = /^https?:\/\/(localhost|127\.)/.test(this.frontendUrl) ? this.frontendUrl : '';
+    const fix = (s?: string) => (local && s ? s.split(local).join('https://www.horohouse.com') : s ?? '');
+    const mails: { from: string; to: string; subject: string; text: string; html: string }[] = [];
+    for (const p of people) {
+      const t: T = (en, fr) => (p.appLanguage === 'fr' ? fr : en);
+      const m = this.adminMail(t, p.email, await this.greetName(p.email, p.name), mail.title, mail.message, mail.link);
+      mails.push({ from, to: m.to, subject: m.subject, text: fix(m.text), html: fix(m.html) });
+    }
+    // The same group asked twice (after a restart) is only sent once
+    const idempotencyKey = `${key}-${createHash('sha256').update(JSON.stringify(mails)).digest('hex').slice(0, 40)}`;
+    let why = 'provider';
+    for (let i = 0; i < 4; i++) {
+      try {
+        const { data, error } = await this.getResendClient().batch.send(mails, { idempotencyKey, batchValidation: 'permissive' });
+        if (!error) {
+          const failed = data?.errors?.length ?? 0;
+          return { sent: mails.length - failed, failed };
+        }
+        why = error.name;
+        if (why === 'daily_quota_exceeded') return { sent: 0, failed: 0, wait: 'daily', why };
+        if (why === 'monthly_quota_exceeded') return { sent: 0, failed: 0, wait: 'monthly', why };
+        this.logger.warn(`Email group refused: ${why}`);
+        if (!['rate_limit_exceeded', 'application_error', 'internal_server_error', 'concurrent_idempotent_requests'].includes(why)) break;
+      } catch (e: any) {
+        this.logger.warn(`Email group failed: ${e?.message}`);
+      }
+      await pause(1500 * 2 ** i);
+    }
+    return { sent: 0, failed: 0, wait: 'later', why };
   }
 
   private buildAdminNotificationTemplate(p: BaseTemplateParams & {

@@ -12,6 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 var ContentBasedRecommendationService_1;
+var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ContentBasedRecommendationService = void 0;
 const common_1 = require("@nestjs/common");
@@ -363,8 +364,6 @@ exports.ContentBasedRecommendationService = ContentBasedRecommendationService = 
     (0, common_1.Injectable)(),
     __param(0, (0, mongoose_2.InjectModel)(property_schema_1.Property.name)),
     __param(2, (0, mongoose_2.InjectModel)(user_schema_1.User.name)),
-    __metadata("design:paramtypes", [mongoose_1.Model,
-        user_interactions_service_1.UserInteractionsService,
-        mongoose_1.Model])
+    __metadata("design:paramtypes", [typeof (_a = typeof mongoose_1.Model !== "undefined" && mongoose_1.Model) === "function" ? _a : Object, user_interactions_service_1.UserInteractionsService, typeof (_b = typeof mongoose_1.Model !== "undefined" && mongoose_1.Model) === "function" ? _b : Object])
 ], ContentBasedRecommendationService);
 //# sourceMappingURL=content-based.service.js.map

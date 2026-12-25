@@ -8,6 +8,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SavedScholarshipSchema = exports.SavedScholarship = exports.ScholarshipSchema = exports.Scholarship = exports.ScholarshipCoverageSchema = exports.ScholarshipCoverage = exports.PROVIDER_TYPES = exports.SCHOLARSHIP_LEVELS = void 0;
 const mongoose_1 = require("@nestjs/mongoose");
@@ -147,7 +148,7 @@ __decorate([
 ], Scholarship.prototype, "isPublished", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User' }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_a = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _a : Object)
 ], Scholarship.prototype, "createdBy", void 0);
 exports.Scholarship = Scholarship = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true })
@@ -163,11 +164,11 @@ let SavedScholarship = class SavedScholarship {
 exports.SavedScholarship = SavedScholarship;
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'User', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_b = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _b : Object)
 ], SavedScholarship.prototype, "userId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ type: mongoose_2.Types.ObjectId, ref: 'Scholarship', required: true, index: true }),
-    __metadata("design:type", mongoose_2.Types.ObjectId)
+    __metadata("design:type", typeof (_c = typeof mongoose_2.Types !== "undefined" && mongoose_2.Types.ObjectId) === "function" ? _c : Object)
 ], SavedScholarship.prototype, "scholarshipId", void 0);
 __decorate([
     (0, mongoose_1.Prop)({ default: false }),

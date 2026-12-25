@@ -18,6 +18,7 @@ const swagger_1 = require("@nestjs/swagger");
 const throttler_1 = require("@nestjs/throttler");
 const notifications_service_1 = require("./notifications.service");
 const query_notification_dto_1 = require("./dto/query-notification.dto");
+const broadcast_service_1 = require("./broadcast.service");
 const admin_send_notification_dto_1 = require("./dto/admin-send-notification.dto");
 const jwt_auth_guard_1 = require("../auth/guards/jwt.auth.guard");
 const roles_guard_1 = require("../auth/guards/roles.guard");
@@ -33,8 +34,10 @@ function extractUserId(req) {
 }
 let NotificationsController = class NotificationsController {
     notificationsService;
-    constructor(notificationsService) {
+    broadcasts;
+    constructor(notificationsService, broadcasts) {
         this.notificationsService = notificationsService;
+        this.broadcasts = broadcasts;
     }
     async getNotifications(req, query) {
         const userId = extractUserId(req);
@@ -82,7 +85,19 @@ let NotificationsController = class NotificationsController {
     }
     async adminSendNotification(req, dto) {
         const adminId = extractUserId(req);
-        return this.notificationsService.adminSendNotification(adminId, dto);
+        return this.broadcasts.start(adminId, dto);
+    }
+    adminAudience(dto) {
+        return this.broadcasts.audience(dto);
+    }
+    adminSends() {
+        return this.broadcasts.recent();
+    }
+    adminSend(id) {
+        return this.broadcasts.one(id);
+    }
+    adminStop(id) {
+        return this.broadcasts.stop(id);
     }
     async adminGetStats() {
         return this.notificationsService.getAdminStats();
@@ -194,6 +209,47 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], NotificationsController.prototype, "adminSendNotification", null);
 __decorate([
+    (0, common_1.Post)('admin/audience'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('notifications'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [admin_send_notification_dto_1.AdminAudienceDto]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "adminAudience", null);
+__decorate([
+    (0, common_1.Get)('admin/sends'),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('notifications'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "adminSends", null);
+__decorate([
+    (0, common_1.Get)('admin/sends/:id'),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('notifications'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "adminSend", null);
+__decorate([
+    (0, common_1.Post)('admin/sends/:id/stop'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.OK),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
+    (0, team_areas_1.Area)('notifications'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "adminStop", null);
+__decorate([
     (0, common_1.Get)('admin/stats'),
     (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
     (0, roles_guard_1.Roles)(user_schema_1.UserRole.ADMIN),
@@ -210,6 +266,6 @@ exports.NotificationsController = NotificationsController = __decorate([
     (0, common_1.Controller)('notifications'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, throttler_1.ThrottlerGuard),
     (0, throttler_1.Throttle)({ default: { limit: 200, ttl: 60000 } }),
-    __metadata("design:paramtypes", [notifications_service_1.NotificationsService])
+    __metadata("design:paramtypes", [notifications_service_1.NotificationsService, broadcast_service_1.BroadcastService])
 ], NotificationsController);
 //# sourceMappingURL=notifications.controller.js.map

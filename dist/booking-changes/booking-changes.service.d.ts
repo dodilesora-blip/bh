@@ -41,7 +41,7 @@ export declare class BookingChangesService {
         checkOut: Date;
         nights: number;
         priceBreakdown: import("../bookings/schema/booking.schema").BookingPriceBreakdown;
-        currentTotal: number;
+        currentTotal: any;
         newTotal: number;
         difference: number;
         amountDue: number;
@@ -55,11 +55,7 @@ export declare class BookingChangesService {
     }): Promise<BookingDateChange>;
     cancel(user: Actor, changeId: string): Promise<BookingDateChange>;
     forBooking(user: Actor, bookingId: string): Promise<{
-        change: (import("mongoose").FlattenMaps<BookingDateChangeDocument> & Required<{
-            _id: import("mongoose").Types.ObjectId;
-        }> & {
-            __v: number;
-        }) | null;
+        change: any;
         canRequest: boolean;
     }>;
     accept(user: Actor, changeId: string): Promise<BookingDateChange>;

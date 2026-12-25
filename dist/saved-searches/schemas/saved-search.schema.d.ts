@@ -33,12 +33,4 @@ export declare class SavedSearch {
     lastChecked?: Date;
     newMatchingProperties: Types.ObjectId[];
 }
-export declare const SavedSearchSchema: import("mongoose").Schema<SavedSearch, import("mongoose").Model<SavedSearch, any, any, any, Document<unknown, any, SavedSearch, any, {}> & SavedSearch & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, SavedSearch, Document<unknown, {}, import("mongoose").FlatRecord<SavedSearch>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<SavedSearch> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const SavedSearchSchema: mongoose.Schema<TClass>;

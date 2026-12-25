@@ -98,77 +98,22 @@ export declare class PartnerService {
             approvedAt: any;
         } | null;
     }>;
-    templates(userId: string): Promise<{
-        _id: string;
-        key: any;
-        name: any;
-        icon: any;
-        lines: any;
-        options: any;
-        offer: {
-            _id: string;
-            price: any;
-            optionPrices: any;
-            removeDiscounts: any;
-            photos: any;
-            available: any;
-            prepHours: any;
-        } | null;
-    }[]>;
-    putKitOffer(userId: string, templateId: string, dto: KitOfferDto): Promise<{
-        _id: string;
-        key: any;
-        name: any;
-        icon: any;
-        lines: any;
-        options: any;
-        offer: {
-            _id: string;
-            price: any;
-            optionPrices: any;
-            removeDiscounts: any;
-            photos: any;
-            available: any;
-            prepHours: any;
-        } | null;
-    }[]>;
-    removeKitOffer(userId: string, templateId: string): Promise<{
-        _id: string;
-        key: any;
-        name: any;
-        icon: any;
-        lines: any;
-        options: any;
-        offer: {
-            _id: string;
-            price: any;
-            optionPrices: any;
-            removeDiscounts: any;
-            photos: any;
-            available: any;
-            prepHours: any;
-        } | null;
-    }[]>;
-    itemTypes(): Promise<{
-        key: any;
-        name: any;
-        category: any;
-        icon: any;
-        size: any;
-        electrical: any;
-    }[]>;
-    myItems(userId: string): Promise<any[]>;
-    createItem(userId: string, dto: ItemOfferDto): Promise<any[]>;
+    templates(userId: string): Promise<any>;
+    putKitOffer(userId: string, templateId: string, dto: KitOfferDto): Promise<any>;
+    removeKitOffer(userId: string, templateId: string): Promise<any>;
+    itemTypes(): Promise<any>;
+    myItems(userId: string): Promise<any>;
+    createItem(userId: string, dto: ItemOfferDto): Promise<any>;
     private itemFields;
-    updateItem(userId: string, id: string, dto: ItemOfferDto): Promise<any[]>;
-    deleteItem(userId: string, id: string): Promise<any[]>;
+    updateItem(userId: string, id: string, dto: ItemOfferDto): Promise<any>;
+    deleteItem(userId: string, id: string): Promise<any>;
     private partView;
     orders(userId: string, tab?: 'new' | 'active' | 'done'): Promise<{
         counts: {
             new: any;
             active: any;
         };
-        orders: any[];
+        orders: any;
     }>;
     act(userId: string, partId: string, action: 'accept' | 'decline' | 'packed' | 'out' | 'delivered', dto: PartActionDto): Promise<{
         orderId: string;
@@ -212,19 +157,7 @@ export declare class PartnerService {
         held: any;
         ready: any;
         paid: any;
-        payoutMethod: {
-            provider: "mtn_momo" | "orange_money";
-            number: string;
-            name: string;
-        } | undefined;
-        payouts: {
-            _id: string;
-            gross: any;
-            commission: any;
-            net: any;
-            reference: any;
-            sentAt: any;
-            orders: any;
-        }[];
+        payoutMethod: any;
+        payouts: any;
     }>;
 }

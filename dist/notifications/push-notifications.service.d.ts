@@ -11,6 +11,35 @@ export declare class PushNotificationsService implements OnModuleInit {
     constructor(userModel: Model<UserDocument>, devicesService: DevicesService);
     onModuleInit(): Promise<void>;
     private unreadTotal;
+    sendMany(phones: {
+        userId: string;
+        token: string;
+    }[], payload: {
+        title: string;
+        body: string;
+        data?: Record<string, any>;
+    }, pause?: (ms: number) => Promise<void>): Promise<{
+        tickets: {
+            id: string;
+            token: string;
+        }[];
+        failed: number;
+        gone: number;
+        why?: string;
+        unreachable?: boolean;
+    }>;
+    receipts(tickets: {
+        id: string;
+        token: string;
+    }[]): Promise<{
+        failed: number;
+        gone: number;
+        why?: string;
+        unknown: {
+            id: string;
+            token: string;
+        }[];
+    }>;
     sendToUser(userId: string, payload: {
         title: string;
         body: string;

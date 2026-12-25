@@ -74,12 +74,4 @@ export declare class UserInteraction {
     createdAt: Date;
     updatedAt: Date;
 }
-export declare const UserInteractionSchema: import("mongoose").Schema<UserInteraction, import("mongoose").Model<UserInteraction, any, any, any, Document<unknown, any, UserInteraction, any, {}> & UserInteraction & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}, any>, {}, {}, {}, {}, import("mongoose").DefaultSchemaOptions, UserInteraction, Document<unknown, {}, import("mongoose").FlatRecord<UserInteraction>, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").FlatRecord<UserInteraction> & {
-    _id: Types.ObjectId;
-} & {
-    __v: number;
-}>;
+export declare const UserInteractionSchema: mongoose.Schema<TClass>;
