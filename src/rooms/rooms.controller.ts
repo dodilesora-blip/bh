@@ -242,6 +242,8 @@ export class RoomsController {
             available: result.available,
             unavailableDates: result.unavailableDates.map((r) => ({ from: r.from, to: r.to })),
             bookedRanges: result.bookedRanges.map((r) => ({ checkIn: r.checkIn, checkOut: r.checkOut })),
+            capacity: result.capacity,
+            left: result.left,
         };
     }
 }

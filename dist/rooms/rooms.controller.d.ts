@@ -53,5 +53,7 @@ export declare class RoomsController {
             checkIn: Date;
             checkOut: Date;
         }[];
+        capacity: number;
+        left: Record<string, number>;
     }>;
 }

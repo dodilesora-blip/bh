@@ -19,6 +19,7 @@ export declare class RoomDateRangeDto {
     from: string;
     to: string;
     reason?: string;
+    units?: number;
 }
 export declare class CreateRoomDto {
     propertyId: string;

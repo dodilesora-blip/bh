@@ -17,6 +17,8 @@ export interface RoomAvailabilityResult {
         checkOut: Date;
         bookingId: Types.ObjectId;
     }[];
+    capacity: number;
+    left: Record<string, number>;
 }
 import { CoHostsService } from '../co-hosts/co-hosts.service';
 export declare class RoomsService {

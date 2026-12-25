@@ -23,6 +23,7 @@ const booking_schema_1 = require("./schema/booking.schema");
 const property_schema_1 = require("../properties/schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
 const rooms_service_1 = require("../rooms/rooms.service");
+const rooms_left_1 = require("../rooms/rooms-left");
 const notifications_service_1 = require("../notifications/notifications.service");
 const payments_service_1 = require("../payments/services/payments.service");
 const host_payouts_service_1 = require("../payments/services/host-payouts.service");
@@ -669,6 +670,8 @@ let BookingsService = BookingsService_1 = class BookingsService {
                 available: roomResult.available,
                 unavailableDates: roomResult.unavailableDates.map((r) => ({ from: r.from, to: r.to })),
                 bookedRanges: roomResult.bookedRanges.map((r) => ({ checkIn: r.checkIn, checkOut: r.checkOut, roomId })),
+                capacity: roomResult.capacity,
+                left: roomResult.left,
             };
         }
         const hostBlockedRanges = (property.unavailableDates ?? []).filter((r) => r.from < to && r.to > from);
@@ -714,8 +717,7 @@ let BookingsService = BookingsService_1 = class BookingsService {
         if (String(room.propertyId?._id ?? room.propertyId) !== String(propertyId)) {
             throw new common_1.NotFoundException('Room not found for this property');
         }
-        const quantity = Number(room.quantity);
-        const capacity = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 1;
+        const capacity = (0, rooms_left_1.roomCapacity)(room);
         const bookings = await this.bookingModel
             .find({
             roomId: new mongoose_2.Types.ObjectId(roomId),
@@ -747,9 +749,9 @@ let BookingsService = BookingsService_1 = class BookingsService {
         });
         const unavailableDates = (room.unavailableDates ?? [])
             .filter((r) => new Date(r.from) < to && new Date(r.to) > from)
-            .map((r) => ({ from: r.from, to: r.to, reason: r.reason, source: r.source ?? 'manual' }));
+            .map((r) => ({ from: r.from, to: r.to, reason: r.reason, source: r.source ?? 'manual', ...((0, rooms_left_1.closesAll)(r, capacity) ? {} : { units: r.units }) }));
         return {
-            available: unavailableDates.length === 0 && bookedRanges.length < capacity,
+            available: !unavailableDates.some((r) => (0, rooms_left_1.closesAll)(r, capacity)) && bookedRanges.length < capacity,
             unavailableDates,
             bookedRanges,
             capacity,

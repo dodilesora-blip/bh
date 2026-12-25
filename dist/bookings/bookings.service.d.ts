@@ -23,8 +23,10 @@ export interface AvailabilityResult {
         to: Date;
         reason?: string;
         source?: string;
+        units?: number;
     }[];
     capacity?: number;
+    left?: Record<string, number>;
     bookedRanges: Array<{
         bookingId?: string;
         checkIn: Date;

@@ -29,22 +29,10 @@ const ICAL_MAX_BYTES = 5 * 1024 * 1024;
 function activeHoldFilter(now = new Date()) {
     return (0, calendar_hold_1.calendarHoldFilter)(now);
 }
-function roomCapacity(room) {
-    const q = Number(room?.quantity);
-    return Number.isFinite(q) && q >= 1 ? Math.floor(q) : 1;
-}
-function nightsOf(checkIn, checkOut) {
-    const out = [];
-    const d = new Date(Date.UTC(checkIn.getUTCFullYear(), checkIn.getUTCMonth(), checkIn.getUTCDate()));
-    for (let i = 0; d < checkOut && i < 730; i++) {
-        out.push(d.toISOString().slice(0, 10));
-        d.setUTCDate(d.getUTCDate() + 1);
-    }
-    return out;
-}
 const co_hosts_service_1 = require("../co-hosts/co-hosts.service");
 const legacy_rooms_util_1 = require("./legacy-rooms.util");
 const calendar_hold_1 = require("../bookings/calendar-hold");
+const rooms_left_1 = require("./rooms-left");
 let RoomsService = RoomsService_1 = class RoomsService {
     roomModel;
     bookingModel;
@@ -208,7 +196,8 @@ let RoomsService = RoomsService_1 = class RoomsService {
             if (to <= from) {
                 throw new common_1.BadRequestException(`"to" must be after "from" in range: ${r.from} → ${r.to}`);
             }
-            return { from, to, reason: r.reason, source: 'manual' };
+            const some = r.units && r.units < (0, rooms_left_1.roomCapacity)(room) ? { units: Math.floor(r.units) } : {};
+            return { from, to, reason: r.reason, source: 'manual', ...some };
         });
         const updated = await this.roomModel
             .findByIdAndUpdate(roomId, { $push: { unavailableDates: { $each: newRanges } } }, { new: true })
@@ -294,15 +283,15 @@ let RoomsService = RoomsService_1 = class RoomsService {
             .select('checkIn checkOut _id')
             .lean()
             .exec();
-        const capacity = roomCapacity(room);
+        const capacity = (0, rooms_left_1.roomCapacity)(room);
+        const closed = blocked.filter((b) => (0, rooms_left_1.closesAll)(b, capacity));
+        const some = blocked.filter((b) => !(0, rooms_left_1.closesAll)(b, capacity));
         let bookedRanges;
         if (capacity === 1) {
             bookedRanges = platformBookings.map((b) => ({ checkIn: b.checkIn, checkOut: b.checkOut, bookingId: b._id }));
         }
         else {
-            const counts = new Map();
-            platformBookings.forEach((b) => nightsOf(b.checkIn, b.checkOut).forEach((n) => counts.set(n, (counts.get(n) ?? 0) + 1)));
-            bookedRanges = [...counts.entries()]
+            bookedRanges = [...(0, rooms_left_1.roomsTaken)(some, platformBookings, capacity, from, to)]
                 .filter(([, n]) => n >= capacity)
                 .sort(([a], [b]) => a.localeCompare(b))
                 .map(([night]) => {
@@ -312,17 +301,20 @@ let RoomsService = RoomsService_1 = class RoomsService {
                 return { checkIn: start, checkOut: end, bookingId: undefined };
             });
         }
-        const available = blocked.length === 0 && bookedRanges.length === 0;
+        const available = closed.length === 0 && bookedRanges.length === 0;
         return {
             available,
-            unavailableDates: blocked,
+            unavailableDates: closed,
             bookedRanges,
+            capacity,
+            left: (0, rooms_left_1.leftByNight)((0, rooms_left_1.roomsTaken)(blocked, platformBookings, capacity, from, to), capacity),
         };
     }
     async assertRoomDatesAvailable(roomId, checkIn, checkOut, excludeBookingId) {
         const room = await this.findRoomOrThrow(roomId);
-        const blocked = (room.unavailableDates ?? []).some((r) => new Date(r.from) < checkOut && new Date(r.to) > checkIn);
-        if (blocked) {
+        const capacity = (0, rooms_left_1.roomCapacity)(room);
+        const blocks = (room.unavailableDates ?? []).filter((r) => new Date(r.from) < checkOut && new Date(r.to) > checkIn);
+        if (blocks.some((b) => (0, rooms_left_1.closesAll)(b, capacity))) {
             throw new common_1.ConflictException('Selected dates are blocked on this room');
         }
         const filter = {
@@ -340,21 +332,11 @@ let RoomsService = RoomsService_1 = class RoomsService {
             .select('_id checkIn checkOut')
             .lean()
             .exec();
-        const capacity = roomCapacity(room);
-        const wanted = new Set(nightsOf(checkIn, checkOut));
-        const counts = new Map();
-        for (const b of overlapping) {
-            for (const n of nightsOf(b.checkIn, b.checkOut)) {
-                if (!wanted.has(n))
-                    continue;
-                const c = (counts.get(n) ?? 0) + 1;
-                counts.set(n, c);
-                if (c >= capacity) {
-                    throw new common_1.ConflictException(capacity === 1
-                        ? `Room is already booked on ${n}`
-                        : `All ${capacity} rooms of this type are booked on ${n}`);
-                }
-            }
+        const full = [...(0, rooms_left_1.roomsTaken)(blocks, overlapping, capacity, checkIn, checkOut)].find(([, n]) => n >= capacity);
+        if (full) {
+            throw new common_1.ConflictException(capacity === 1
+                ? `Room is already booked on ${full[0]}`
+                : `All ${capacity} rooms of this type are booked on ${full[0]}`);
         }
     }
     async findRoomOrThrow(roomId) {

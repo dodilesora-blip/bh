@@ -121,6 +121,7 @@ class RoomDateRangeDto {
     from;
     to;
     reason;
+    units;
 }
 exports.RoomDateRangeDto = RoomDateRangeDto;
 __decorate([
@@ -140,6 +141,14 @@ __decorate([
     (0, class_validator_1.Length)(0, 100),
     __metadata("design:type", String)
 ], RoomDateRangeDto.prototype, "reason", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ example: 2, description: 'Close only this many rooms of the type; all of them when left out' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(500),
+    __metadata("design:type", Number)
+], RoomDateRangeDto.prototype, "units", void 0);
 class CreateRoomDto {
     propertyId;
     name;

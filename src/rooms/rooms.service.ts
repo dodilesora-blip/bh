@@ -37,32 +37,20 @@ function activeHoldFilter(now = new Date()) {
     return calendarHoldFilter(now);
 }
 
-/** Units of this room type (e.g. 10 "Standard" rooms). Older rooms without the field = 1. */
-function roomCapacity(room: any): number {
-    const q = Number(room?.quantity);
-    return Number.isFinite(q) && q >= 1 ? Math.floor(q) : 1;
-}
-
-/** UTC day keys "YYYY-MM-DD" for every night in [checkIn, checkOut) */
-function nightsOf(checkIn: Date, checkOut: Date): string[] {
-    const out: string[] = [];
-    const d = new Date(Date.UTC(checkIn.getUTCFullYear(), checkIn.getUTCMonth(), checkIn.getUTCDate()));
-    for (let i = 0; d < checkOut && i < 730; i++) {
-        out.push(d.toISOString().slice(0, 10));
-        d.setUTCDate(d.getUTCDate() + 1);
-    }
-    return out;
-}
-
 export interface RoomAvailabilityResult {
     available: boolean;
     unavailableDates: { from: Date; to: Date; reason?: string; source?: string }[];
     bookedRanges: { checkIn: Date; checkOut: Date; bookingId: Types.ObjectId }[];
+    /** How many rooms of this type the hotel has */
+    capacity: number;
+    /** Rooms left per night, only for nights where some are gone ("2027-01-03": 2) */
+    left: Record<string, number>;
 }
 
 import { CoHostsService } from '../co-hosts/co-hosts.service';
 import { parseLegacyRooms } from './legacy-rooms.util';
 import { calendarHoldFilter } from '../bookings/calendar-hold';
+import { closesAll, leftByNight, roomCapacity, roomsTaken } from './rooms-left';
 
 @Injectable()
 export class RoomsService {
@@ -291,7 +279,8 @@ export class RoomsService {
             if (to <= from) {
                 throw new BadRequestException(`"to" must be after "from" in range: ${r.from} → ${r.to}`);
             }
-            return { from, to, reason: r.reason, source: 'manual' };
+            const some = r.units && r.units < roomCapacity(room) ? { units: Math.floor(r.units) } : {};
+            return { from, to, reason: r.reason, source: 'manual', ...some };
         });
 
         const updated = await this.roomModel
@@ -430,16 +419,16 @@ export class RoomsService {
             .lean()
             .exec() as { checkIn: Date; checkOut: Date; _id: Types.ObjectId }[];
 
-        // With several units of this type, a night is only unavailable once all are taken.
+        // With several rooms of this type, a night is only unavailable once all are gone.
         // Return one 1-night range per full night so every client can read it directly.
         const capacity = roomCapacity(room);
+        const closed = blocked.filter((b) => closesAll(b, capacity));
+        const some = blocked.filter((b) => !closesAll(b, capacity));
         let bookedRanges: { checkIn: Date; checkOut: Date; bookingId: Types.ObjectId }[];
         if (capacity === 1) {
             bookedRanges = platformBookings.map((b) => ({ checkIn: b.checkIn, checkOut: b.checkOut, bookingId: b._id }));
         } else {
-            const counts = new Map<string, number>();
-            platformBookings.forEach((b) => nightsOf(b.checkIn, b.checkOut).forEach((n) => counts.set(n, (counts.get(n) ?? 0) + 1)));
-            bookedRanges = [...counts.entries()]
+            bookedRanges = [...roomsTaken(some, platformBookings, capacity, from, to)]
                 .filter(([, n]) => n >= capacity)
                 .sort(([a], [b]) => a.localeCompare(b))
                 .map(([night]) => {
@@ -449,12 +438,14 @@ export class RoomsService {
                 });
         }
 
-        const available = blocked.length === 0 && bookedRanges.length === 0;
+        const available = closed.length === 0 && bookedRanges.length === 0;
 
         return {
             available,
-            unavailableDates: blocked as any[],
+            unavailableDates: closed as any[],
             bookedRanges,
+            capacity,
+            left: leftByNight(roomsTaken(blocked, platformBookings, capacity, from, to), capacity),
         };
     }
 
@@ -475,10 +466,11 @@ export class RoomsService {
         const room = await this.findRoomOrThrow(roomId);
 
         // Check manual / iCal blocks
-        const blocked = (room.unavailableDates ?? []).some(
+        const capacity = roomCapacity(room);
+        const blocks = (room.unavailableDates ?? []).filter(
             (r) => new Date(r.from) < checkOut && new Date(r.to) > checkIn,
         );
-        if (blocked) {
+        if (blocks.some((b) => closesAll(b, capacity))) {
             throw new ConflictException('Selected dates are blocked on this room');
         }
 
@@ -500,23 +492,14 @@ export class RoomsService {
             .lean()
             .exec() as { checkIn: Date; checkOut: Date }[];
 
-        // Full only when every unit of this type is taken on at least one of the nights.
-        const capacity = roomCapacity(room);
-        const wanted = new Set(nightsOf(checkIn, checkOut));
-        const counts = new Map<string, number>();
-        for (const b of overlapping) {
-            for (const n of nightsOf(b.checkIn, b.checkOut)) {
-                if (!wanted.has(n)) continue;
-                const c = (counts.get(n) ?? 0) + 1;
-                counts.set(n, c);
-                if (c >= capacity) {
-                    throw new ConflictException(
-                        capacity === 1
-                            ? `Room is already booked on ${n}`
-                            : `All ${capacity} rooms of this type are booked on ${n}`,
-                    );
-                }
-            }
+        // Full only when every room of this type is gone on at least one of the nights.
+        const full = [...roomsTaken(blocks, overlapping, capacity, checkIn, checkOut)].find(([, n]) => n >= capacity);
+        if (full) {
+            throw new ConflictException(
+                capacity === 1
+                    ? `Room is already booked on ${full[0]}`
+                    : `All ${capacity} rooms of this type are booked on ${full[0]}`,
+            );
         }
     }
 

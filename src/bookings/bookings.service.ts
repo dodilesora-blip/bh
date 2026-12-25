@@ -19,6 +19,7 @@ import {
 import { Property, PropertyDocument, PropertyStatus, ApprovalStatus } from '../properties/schemas/property.schema';
 import { User, UserDocument, UserRole } from '../users/schemas/user.schema';
 import { RoomsService } from '../rooms/rooms.service';
+import { closesAll, roomCapacity } from '../rooms/rooms-left';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentsService } from '../payments/services/payments.service';
 import { HostPayoutsService } from '../payments/services/host-payouts.service';
@@ -79,9 +80,11 @@ export interface PaginatedBookings {
 export interface AvailabilityResult {
   available: boolean;
   /** Host-blocked ranges. source = 'manual' | 'ical' on room calendars (only manual can be unblocked). */
-  unavailableDates: { from: Date; to: Date; reason?: string; source?: string }[];
+  unavailableDates: { from: Date; to: Date; reason?: string; source?: string; /** Only this many rooms closed */ units?: number }[];
   /** Room calendars only: how many identical rooms this type has. */
   capacity?: number;
+  /** Public room calendars: rooms left per night, for the nights where some are gone. */
+  left?: Record<string, number>;
   bookedRanges: Array<{
     /** Host calendar only: the booking, to open it */
     bookingId?: string;
@@ -1002,6 +1005,8 @@ export class BookingsService {
         available: roomResult.available,
         unavailableDates: roomResult.unavailableDates.map((r) => ({ from: r.from, to: r.to })),
         bookedRanges: roomResult.bookedRanges.map((r) => ({ checkIn: r.checkIn, checkOut: r.checkOut, roomId })),
+        capacity: roomResult.capacity,
+        left: roomResult.left,
       };
     }
 
@@ -1062,8 +1067,7 @@ export class BookingsService {
     if (String(room.propertyId?._id ?? room.propertyId) !== String(propertyId)) {
       throw new NotFoundException('Room not found for this property');
     }
-    const quantity = Number(room.quantity);
-    const capacity = Number.isFinite(quantity) && quantity >= 1 ? Math.floor(quantity) : 1;
+    const capacity = roomCapacity(room);
 
     const bookings = await this.bookingModel
       .find({
@@ -1098,10 +1102,10 @@ export class BookingsService {
 
     const unavailableDates = ((room.unavailableDates ?? []) as any[])
       .filter((r) => new Date(r.from) < to && new Date(r.to) > from)
-      .map((r) => ({ from: r.from, to: r.to, reason: r.reason, source: r.source ?? 'manual' }));
+      .map((r) => ({ from: r.from, to: r.to, reason: r.reason, source: r.source ?? 'manual', ...(closesAll(r, capacity) ? {} : { units: r.units }) }));
 
     return {
-      available: unavailableDates.length === 0 && bookedRanges.length < capacity,
+      available: !unavailableDates.some((r) => closesAll(r, capacity)) && bookedRanges.length < capacity,
       unavailableDates,
       bookedRanges,
       capacity,

@@ -137,6 +137,7 @@ __decorate([
                 to: { type: Date, required: true },
                 reason: { type: String },
                 source: { type: String, default: 'manual' },
+                units: { type: Number, min: 1 },
             },
         ],
         default: [],

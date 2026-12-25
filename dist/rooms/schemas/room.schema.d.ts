@@ -29,6 +29,7 @@ export interface RoomUnavailableDateRange {
     to: Date;
     reason?: string;
     source?: string;
+    units?: number;
 }
 export declare class Room {
     _id: Types.ObjectId;

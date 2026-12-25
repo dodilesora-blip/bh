@@ -1,6 +1,7 @@
 import {
     IsString,
     IsNumber,
+    IsInt,
     IsOptional,
     IsBoolean,
     IsEnum,
@@ -53,6 +54,10 @@ export class RoomDateRangeDto {
     @ApiPropertyOptional({ example: 'maintenance' })
     @IsOptional() @IsString() @Length(0, 100)
     reason?: string;
+
+    @ApiPropertyOptional({ example: 2, description: 'Close only this many rooms of the type; all of them when left out' })
+    @IsOptional() @IsInt() @Min(1) @Max(500)
+    units?: number;
 }
 
 // ─── Create Room ──────────────────────────────────────────────────────────────

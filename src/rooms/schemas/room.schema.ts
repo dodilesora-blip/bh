@@ -40,6 +40,8 @@ export interface RoomUnavailableDateRange {
     to: Date;
     reason?: string;    // 'external_booking' | 'maintenance' | 'owner_use' | custom
     source?: string;    // 'manual' | 'ical' | 'platform_booking'
+    /** Only this many rooms are closed (e.g. sold at the desk); without it, all of them */
+    units?: number;
 }
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
@@ -161,6 +163,7 @@ export class Room {
                 to: { type: Date, required: true },
                 reason: { type: String },
                 source: { type: String, default: 'manual' },
+                units: { type: Number, min: 1 },
             },
         ],
         default: [],
