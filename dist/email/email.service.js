@@ -40,7 +40,7 @@ let EmailService = EmailService_1 = class EmailService {
         return this.configService.get('FRONTEND_URL', 'https://horohouse.com');
     }
     get apiUrl() {
-        return this.configService.get('API_URL', 'https://backend-horohouse-production-c006.up.railway.app');
+        return this.configService.get('API_URL', 'https://backend-hh-production.up.railway.app');
     }
     get footerLinks() {
         const c = (k, d) => this.configService.get(k, d);
@@ -582,6 +582,17 @@ ${this.brandName}`,
                 ],
             },
             cta: { href: `${this.frontendUrl}/hosting/bookings/${encodeURIComponent(p.bookingId)}`, label: t('Review Request', 'Voir la demande') },
+        });
+    }
+    async sendNewsletterConfirm(recipientEmail) {
+        const t = await this.translatorFor(recipientEmail);
+        const href = `${this.apiUrl}/api/v1/newsletter/confirm?email=${encodeURIComponent(recipientEmail)}&token=${(0, unsubscribe_token_1.confirmToken)(recipientEmail)}`;
+        const intro = t('Press the button to receive the HoroHouse newsletter. If you didn’t ask for it, ignore this email: you won’t get another.', 'Appuyez sur le bouton pour recevoir la newsletter HoroHouse. Si vous n’avez rien demandé, ignorez cet e-mail : vous n’en recevrez pas d’autre.');
+        await this.safeSendMail({
+            to: recipientEmail,
+            subject: t('Confirm your subscription', 'Confirmez votre inscription'),
+            text: `${intro}\n\n${href}`,
+            html: this.page(t, { art: 'chat', title: t('Confirm your subscription', 'Confirmez votre inscription'), intro, cta: { href, label: t('Confirm', 'Confirmer') }, outro: this.signoff(t) }),
         });
     }
     async sendNewsletterWelcome(recipientEmail) {

@@ -29,6 +29,7 @@ export declare class ListingBoost {
     impressions?: number;
     clicks?: number;
     inquiries?: number;
+    keepFeatured?: boolean;
     cancelledAt?: Date;
     cancellationReason?: string;
     metadata?: Record<string, any>;

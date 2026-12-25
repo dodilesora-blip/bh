@@ -44,6 +44,7 @@ let ListingBoost = class ListingBoost {
     impressions;
     clicks;
     inquiries;
+    keepFeatured;
     cancelledAt;
     cancellationReason;
     metadata;
@@ -107,6 +108,10 @@ __decorate([
     (0, mongoose_1.Prop)({ default: 0 }),
     __metadata("design:type", Number)
 ], ListingBoost.prototype, "inquiries", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ default: false }),
+    __metadata("design:type", Boolean)
+], ListingBoost.prototype, "keepFeatured", void 0);
 __decorate([
     (0, mongoose_1.Prop)(),
     __metadata("design:type", Date)

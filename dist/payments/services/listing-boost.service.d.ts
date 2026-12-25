@@ -31,11 +31,16 @@ export declare class ListingBoostService {
         role: string;
     }): Promise<ListingBoost[]>;
     getActiveBoostedProperties(boostType?: BoostType, limit?: number): Promise<ListingBoost[]>;
-    trackImpression(boostId: string): Promise<void>;
-    trackClick(boostId: string): Promise<void>;
-    trackInquiry(boostId: string): Promise<void>;
+    private live;
+    private boosted;
+    getBoostedIds(): Promise<string[]>;
+    private counted;
+    record(kind: 'impressions' | 'clicks', propertyIds: unknown, visitor: string): Promise<void>;
     cancelBoost(boostId: string, userId: string, reason: string): Promise<ListingBoost>;
     checkExpiredBoosts(): Promise<void>;
+    private otherFeaturing;
+    private feature;
+    private unfeature;
     private getBoostDescription;
     private formatDuration;
 }

@@ -1,4 +1,4 @@
-import { unsubscribeToken } from '../newsletter/unsubscribe-token';
+import { confirmToken, unsubscribeToken } from '../newsletter/unsubscribe-token';
 import { createHash } from 'crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -91,7 +91,7 @@ export class EmailService {
   }
 
   private get apiUrl(): string {
-    return this.configService.get<string>('API_URL', 'https://backend-horohouse-production-c006.up.railway.app');
+    return this.configService.get<string>('API_URL', 'https://backend-hh-production.up.railway.app');
   }
 
   /** Store pages and social networks shown in every email's footer (override in env) */
@@ -843,6 +843,19 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
         ],
       },
       cta: { href: `${this.frontendUrl}/hosting/bookings/${encodeURIComponent(p.bookingId)}`, label: t('Review Request', 'Voir la demande') },
+    });
+  }
+
+  /** Before anything else is sent to an address typed in the newsletter form */
+  async sendNewsletterConfirm(recipientEmail: string): Promise<void> {
+    const t = await this.translatorFor(recipientEmail);
+    const href = `${this.apiUrl}/api/v1/newsletter/confirm?email=${encodeURIComponent(recipientEmail)}&token=${confirmToken(recipientEmail)}`;
+    const intro = t('Press the button to receive the HoroHouse newsletter. If you didn’t ask for it, ignore this email: you won’t get another.', 'Appuyez sur le bouton pour recevoir la newsletter HoroHouse. Si vous n’avez rien demandé, ignorez cet e-mail : vous n’en recevrez pas d’autre.');
+    await this.safeSendMail({
+      to: recipientEmail,
+      subject: t('Confirm your subscription', 'Confirmez votre inscription'),
+      text: `${intro}\n\n${href}`,
+      html: this.page(t, { art: 'chat', title: t('Confirm your subscription', 'Confirmez votre inscription'), intro, cta: { href, label: t('Confirm', 'Confirmer') }, outro: this.signoff(t) }),
     });
   }
 

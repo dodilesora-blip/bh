@@ -31,15 +31,13 @@ export declare class ListingBoostController {
     getUserBoosts(req: any, status?: BoostStatus): Promise<import("../schemas/listing-boost.schema").ListingBoost[]>;
     getPropertyBoosts(propertyId: string, req: any): Promise<import("../schemas/listing-boost.schema").ListingBoost[]>;
     getActiveBoostedProperties(boostType?: BoostType, limit?: string): Promise<import("../schemas/listing-boost.schema").ListingBoost[]>;
-    trackImpression(boostId: string): Promise<{
-        status: string;
-    }>;
-    trackClick(boostId: string): Promise<{
-        status: string;
-    }>;
-    trackInquiry(boostId: string): Promise<{
-        status: string;
-    }>;
+    getBoostedIds(): Promise<string[]>;
+    seen(body: {
+        propertyIds?: string[];
+    }, req: any): Promise<void>;
+    opened(body: {
+        propertyIds?: string[];
+    }, req: any): Promise<void>;
     cancelBoost(boostId: string, req: any, dto: CancelDto): Promise<import("../schemas/listing-boost.schema").ListingBoost>;
 }
 export {};

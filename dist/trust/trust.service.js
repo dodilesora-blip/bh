@@ -15,6 +15,7 @@ var TrustService_1;
 var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TrustService = exports.ID_MAX_BYTES = exports.ID_MIME_TYPES = exports.ID_DOCUMENT_TYPES = void 0;
+const team_areas_1 = require("../auth/team-areas");
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const schedule_1 = require("@nestjs/schedule");
@@ -202,8 +203,10 @@ let TrustService = class TrustService {
         return removed;
     }
     async review(userId, approve, reason, admin) {
-        if (admin.role !== user_schema_1.UserRole.ADMIN)
-            throw new common_1.ForbiddenException('Admins only');
+        if (!(0, team_areas_1.hasArea)(admin, 'verification'))
+            throw new common_1.ForbiddenException('You need the "Verification" access for this');
+        if (admin.role !== user_schema_1.UserRole.ADMIN && String(admin._id) === String(userId))
+            throw new common_1.ForbiddenException('Someone else on the team has to check your own papers');
         if (!mongoose_2.Types.ObjectId.isValid(userId))
             throw new common_1.BadRequestException('Invalid user ID');
         const u = await this.userModel.findById(userId).select('identityVerification').lean().exec();

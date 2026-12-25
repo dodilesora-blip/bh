@@ -32,6 +32,8 @@ const co_hosts_service_1 = require("../co-hosts/co-hosts.service");
 const flexible_dates_util_1 = require("./flexible-dates.util");
 const property_schema_1 = require("./schemas/property.schema");
 const user_schema_1 = require("../users/schemas/user.schema");
+const team_areas_1 = require("../auth/team-areas");
+const boosted_first_1 = require("./boosted-first");
 const history_service_1 = require("../history/history.service");
 const history_schema_1 = require("../history/schemas/history.schema");
 const user_interactions_service_1 = require("../user-interactions/user-interactions.service");
@@ -297,6 +299,19 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             throw error;
         }
     }
+    readList(query, at, boosts) {
+        const read = (q, skip, limit) => this.propertyModel
+            .find(q)
+            .select(this.listingProjection())
+            .populate('ownerId', 'name profilePicture')
+            .populate('agentId', 'name profilePicture agency')
+            .sort(at.sort)
+            .skip(skip)
+            .limit(limit)
+            .lean()
+            .exec();
+        return boosts ? (0, boosted_first_1.boostedFirst)(this.propertyModel, query, at, read) : read(query, at.skip, at.limit);
+    }
     async findAll(filters = {}, options = {}, user) {
         try {
             const { page = 1, limit = 20, sortBy = 'createdAt', sortOrder = 'desc', includeInactive = false, } = options;
@@ -305,16 +320,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
             await this.applyDateFilter(query, filters);
             const [properties, total] = await Promise.all([
-                this.propertyModel
-                    .find(query)
-                    .select(this.listingProjection())
-                    .populate('ownerId', 'name profilePicture')
-                    .populate('agentId', 'name profilePicture agency')
-                    .sort(sort)
-                    .skip(skip)
-                    .limit(limit)
-                    .lean()
-                    .exec(),
+                this.readList(query, { sort, skip, limit }, !includeInactive && options.boosts !== false && (0, boosted_first_1.usualOrder)(sortBy, sortOrder)),
                 this.propertyModel.countDocuments(query),
             ]);
             await this.attachDateQuotes(properties, filters);
@@ -633,12 +639,32 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
             .exec();
         return { properties, total: properties.length };
     }
-    async approveProperty(id, admin) {
-        const property = await this.propertyModel.findById(id).select('_id').lean().exec();
+    assertCanReview(property, user) {
+        if (!(0, team_areas_1.hasArea)(user, 'listings'))
+            throw new common_1.ForbiddenException('You need the "Listings" access for this');
+        const mine = [property?.ownerId, property?.agentId].some((x) => x && String(x) === String(user._id));
+        if (user.role !== user_schema_1.UserRole.ADMIN && mine)
+            throw new common_1.ForbiddenException('Someone else on the team has to decide on your own listing');
+    }
+    async setBadge(id, badge, user) {
+        const on = Object.values(badge)[0];
+        if (typeof on !== 'boolean')
+            throw new common_1.BadRequestException('Give true or false');
+        const property = await this.propertyModel.findById(id).select('ownerId agentId').lean().exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        if (admin.role !== user_schema_1.UserRole.ADMIN)
-            throw new common_1.ForbiddenException('Only admins can approve properties');
+        this.assertCanReview(property, user);
+        const updated = await this.propertyModel.findByIdAndUpdate(id, { $set: badge }, { new: true }).lean().exec();
+        this.cacheInvalidate('featured_');
+        this.cacheInvalidate('recent_');
+        this.logger.log(`Property ${id}: ${JSON.stringify(badge)} by ${user._id}`);
+        return updated;
+    }
+    async approveProperty(id, admin) {
+        const property = await this.propertyModel.findById(id).select('ownerId agentId').lean().exec();
+        if (!property)
+            throw new common_1.NotFoundException('Property not found');
+        this.assertCanReview(property, admin);
         const updated = await this.propertyModel
             .findByIdAndUpdate(id, { approvalStatus: property_schema_1.ApprovalStatus.APPROVED, isActive: true, $unset: { rejectionReason: '' } }, { new: true })
             .populate('ownerId', 'name email phoneNumber')
@@ -655,11 +681,10 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         return updated;
     }
     async rejectProperty(id, reason, admin) {
-        const property = await this.propertyModel.findById(id).select('_id').lean().exec();
+        const property = await this.propertyModel.findById(id).select('ownerId agentId').lean().exec();
         if (!property)
             throw new common_1.NotFoundException('Property not found');
-        if (admin.role !== user_schema_1.UserRole.ADMIN)
-            throw new common_1.ForbiddenException('Only admins can reject properties');
+        this.assertCanReview(property, admin);
         const updated = await this.propertyModel
             .findByIdAndUpdate(id, {
             approvalStatus: property_schema_1.ApprovalStatus.REJECTED,
@@ -805,15 +830,8 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         const cached = this.cacheGet(key);
         if (cached)
             return cached;
-        const result = await this.propertyModel
-            .find({ isActive: true, isFeatured: true, approvalStatus: property_schema_1.ApprovalStatus.APPROVED, availability: property_schema_1.PropertyStatus.ACTIVE })
-            .select(this.listingProjection())
-            .sort({ createdAt: -1 })
-            .limit(limit)
-            .populate('ownerId', 'name profilePicture')
-            .populate('agentId', 'name profilePicture agency')
-            .lean()
-            .exec();
+        const query = { isActive: true, isFeatured: true, approvalStatus: property_schema_1.ApprovalStatus.APPROVED, availability: property_schema_1.PropertyStatus.ACTIVE };
+        const result = (await this.readList(query, { sort: { createdAt: -1 }, skip: 0, limit }, true));
         this.cacheSet(key, result, this.FEATURED_TTL_MS);
         return result;
     }
@@ -1162,16 +1180,7 @@ let PropertiesService = PropertiesService_1 = class PropertiesService {
         await this.applyDateFilter(query, filters);
         const sort = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
         const [properties, total] = await Promise.all([
-            this.propertyModel
-                .find(query)
-                .select(this.listingProjection())
-                .populate('ownerId', 'name profilePicture')
-                .populate('agentId', 'name profilePicture agency')
-                .sort(sort)
-                .skip(skip)
-                .limit(limit)
-                .lean()
-                .exec(),
+            this.readList(query, { sort, skip, limit }, (0, boosted_first_1.usualOrder)(sortBy, sortOrder)),
             this.propertyModel.countDocuments(query),
         ]);
         await this.attachDateQuotes(properties, filters);

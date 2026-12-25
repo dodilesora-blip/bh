@@ -10,6 +10,7 @@ export declare class NewsletterService {
     subscribe(dto: SubscribeNewsletterDto): Promise<{
         message: string;
     }>;
+    confirm(email: string): Promise<void>;
     unsubscribe(email: string): Promise<{
         message: string;
     }>;

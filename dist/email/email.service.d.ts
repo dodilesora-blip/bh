@@ -75,6 +75,7 @@ export declare class EmailService {
     private buildBookingConfirmationTemplate;
     private buildPaymentRequestTemplate;
     private buildHostNewBookingTemplate;
+    sendNewsletterConfirm(recipientEmail: string): Promise<void>;
     sendNewsletterWelcome(recipientEmail: string): Promise<void>;
     sendAdminNotificationEmail(recipientEmail: string, recipientName: string, title: string, message: string, link?: string): Promise<void>;
     private adminMail;

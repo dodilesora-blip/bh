@@ -1,3 +1,4 @@
+import { hasArea } from '../auth/team-areas';
 import {
   BadRequestException,
   ForbiddenException,
@@ -238,7 +239,9 @@ export class TrustService {
   }
 
   async review(userId: string, approve: boolean, reason: string | undefined, admin: User): Promise<IdentityStatus> {
-    if (admin.role !== UserRole.ADMIN) throw new ForbiddenException('Admins only');
+    // Admins, and team members with "verification", but nobody from the team checks their own papers
+    if (!hasArea(admin, 'verification')) throw new ForbiddenException('You need the "Verification" access for this');
+    if (admin.role !== UserRole.ADMIN && String(admin._id) === String(userId)) throw new ForbiddenException('Someone else on the team has to check your own papers');
     if (!Types.ObjectId.isValid(userId)) throw new BadRequestException('Invalid user ID');
     const u: any = await this.userModel.findById(userId).select('identityVerification').lean().exec();
     if (!u?.identityVerification?.documentPublicId) throw new NotFoundException('No ID document on file');

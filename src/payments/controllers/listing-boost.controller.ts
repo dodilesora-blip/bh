@@ -8,6 +8,8 @@ import {
   Req,
   UseGuards,
   BadRequestException,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { ListingBoostService } from '../services/listing-boost.service';
@@ -98,29 +100,26 @@ export class ListingBoostController {
     return this.listingBoostService.getActiveBoostedProperties(boostType as any, l);
   }
 
-  // Public tracking endpoints
-  @Post('track/:boostId/impression')
-  @ApiOperation({ summary: 'Track a boost impression' })
-  @ApiResponse({ status: 200, description: 'Tracked' })
-  async trackImpression(@Param('boostId') boostId: string) {
-    await this.listingBoostService.trackImpression(boostId);
-    return { status: 'ok' };
+  // ── Results of a boost ────────────────────────────────────────────────────
+  // The visitor's site says which boosted listings were seen or opened. Each visitor counts once a
+  // day per listing, and only for a boost that is running.
+
+  @Get('ids')
+  @ApiOperation({ summary: 'Ids of the listings boosted now' })
+  getBoostedIds() {
+    return this.listingBoostService.getBoostedIds();
   }
 
-  @Post('track/:boostId/click')
-  @ApiOperation({ summary: 'Track a boost click' })
-  @ApiResponse({ status: 200, description: 'Tracked' })
-  async trackClick(@Param('boostId') boostId: string) {
-    await this.listingBoostService.trackClick(boostId);
-    return { status: 'ok' };
+  @Post('seen')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async seen(@Body() body: { propertyIds?: string[] }, @Req() req: any): Promise<void> {
+    await this.listingBoostService.record('impressions', body?.propertyIds, String(req.ip ?? ''));
   }
 
-  @Post('track/:boostId/inquiry')
-  @ApiOperation({ summary: 'Track a boost inquiry' })
-  @ApiResponse({ status: 200, description: 'Tracked' })
-  async trackInquiry(@Param('boostId') boostId: string) {
-    await this.listingBoostService.trackInquiry(boostId);
-    return { status: 'ok' };
+  @Post('opened')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async opened(@Body() body: { propertyIds?: string[] }, @Req() req: any): Promise<void> {
+    await this.listingBoostService.record('clicks', body?.propertyIds, String(req.ip ?? ''));
   }
 
   @Post(':boostId/cancel')

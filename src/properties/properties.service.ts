@@ -35,6 +35,8 @@ import {
   CancellationPolicy,
 } from './schemas/property.schema';
 import { User, UserRole, UserDocument } from '../users/schemas/user.schema';
+import { hasArea } from '../auth/team-areas';
+import { boostedFirst, usualOrder } from './boosted-first';
 import { HistoryService } from '../history/history.service';
 import { ActivityType } from '../history/schemas/history.schema';
 import { UserInteractionsService } from '../user-interactions/user-interactions.service';
@@ -93,6 +95,8 @@ export interface PropertySearchFilters {
 }
 
 export interface PropertySearchOptions {
+  /** false: no paid boosts at the top (the "just listed" rows) */
+  boosts?: boolean;
   page?: number;
   limit?: number;
   sortBy?: string;
@@ -451,6 +455,22 @@ export class PropertiesService implements OnModuleInit {
   // FIND ALL  (main listing feed)
   // ════════════════════════════════════════════════════════════════════════════
 
+  /** One page of a public list. In the usual order, boosted listings come first. */
+  private readList(query: any, at: { sort: any; skip: number; limit: number }, boosts: boolean): Promise<any[]> {
+    const read = (q: any, skip: number, limit: number): Promise<any[]> =>
+      this.propertyModel
+        .find(q)
+        .select(this.listingProjection())
+        .populate('ownerId', 'name profilePicture')
+        .populate('agentId', 'name profilePicture agency')
+        .sort(at.sort)
+        .skip(skip)
+        .limit(limit)
+        .lean()
+        .exec() as Promise<any[]>;
+    return boosts ? boostedFirst(this.propertyModel as any, query, at, read) : read(query, at.skip, at.limit);
+  }
+
   async findAll(
     filters: PropertySearchFilters = {},
     options: PropertySearchOptions = {},
@@ -473,16 +493,7 @@ export class PropertiesService implements OnModuleInit {
 
       // Main query + count in parallel — both use .lean() to skip hydration
       const [properties, total] = await Promise.all([
-        this.propertyModel
-          .find(query)
-          .select(this.listingProjection())
-          .populate('ownerId', 'name profilePicture')
-          .populate('agentId', 'name profilePicture agency')
-          .sort(sort)
-          .skip(skip)
-          .limit(limit)
-          .lean()  // ← skip Mongoose document hydration
-          .exec(),
+        this.readList(query, { sort, skip, limit }, !includeInactive && options.boosts !== false && usualOrder(sortBy, sortOrder)),
         this.propertyModel.countDocuments(query),
       ]);
 
@@ -906,10 +917,31 @@ export class PropertiesService implements OnModuleInit {
     return { properties, total: properties.length };
   }
 
-  async approveProperty(id: string, admin: User): Promise<Property> {
-    const property = await this.propertyModel.findById(id).select('_id').lean().exec();
+  /** Admins, and team members with "listings", but nobody from the team judges their own listing */
+  private assertCanReview(property: any, user: User): void {
+    if (!hasArea(user, 'listings')) throw new ForbiddenException('You need the "Listings" access for this');
+    const mine = [property?.ownerId, property?.agentId].some((x) => x && String(x) === String(user._id));
+    if (user.role !== UserRole.ADMIN && mine) throw new ForbiddenException('Someone else on the team has to decide on your own listing');
+  }
+
+  /** "Verified" and "featured" are HoroHouse's to give: admins, and team members with "listings" */
+  async setBadge(id: string, badge: { isFeatured: boolean } | { isVerified: boolean }, user: User): Promise<Property> {
+    const on = Object.values(badge)[0];
+    if (typeof on !== 'boolean') throw new BadRequestException('Give true or false');
+    const property = await this.propertyModel.findById(id).select('ownerId agentId').lean().exec();
     if (!property) throw new NotFoundException('Property not found');
-    if (admin.role !== UserRole.ADMIN) throw new ForbiddenException('Only admins can approve properties');
+    this.assertCanReview(property, user);
+    const updated = await this.propertyModel.findByIdAndUpdate(id, { $set: badge }, { new: true }).lean().exec();
+    this.cacheInvalidate('featured_');
+    this.cacheInvalidate('recent_');
+    this.logger.log(`Property ${id}: ${JSON.stringify(badge)} by ${user._id}`);
+    return updated as unknown as Property;
+  }
+
+  async approveProperty(id: string, admin: User): Promise<Property> {
+    const property = await this.propertyModel.findById(id).select('ownerId agentId').lean().exec();
+    if (!property) throw new NotFoundException('Property not found');
+    this.assertCanReview(property, admin);
 
     const updated = await this.propertyModel
       .findByIdAndUpdate(
@@ -933,9 +965,9 @@ export class PropertiesService implements OnModuleInit {
   }
 
   async rejectProperty(id: string, reason: string | undefined, admin: User): Promise<Property> {
-    const property = await this.propertyModel.findById(id).select('_id').lean().exec();
+    const property = await this.propertyModel.findById(id).select('ownerId agentId').lean().exec();
     if (!property) throw new NotFoundException('Property not found');
-    if (admin.role !== UserRole.ADMIN) throw new ForbiddenException('Only admins can reject properties');
+    this.assertCanReview(property, admin);
 
     const updated = await this.propertyModel
       .findByIdAndUpdate(
@@ -1157,15 +1189,8 @@ export class PropertiesService implements OnModuleInit {
     const cached = this.cacheGet<Property[]>(key);
     if (cached) return cached;
 
-    const result = await this.propertyModel
-      .find({ isActive: true, isFeatured: true, approvalStatus: ApprovalStatus.APPROVED, availability: PropertyStatus.ACTIVE })
-      .select(this.listingProjection())
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .populate('ownerId', 'name profilePicture')
-      .populate('agentId', 'name profilePicture agency')
-      .lean()
-      .exec() as unknown as Property[];
+    const query = { isActive: true, isFeatured: true, approvalStatus: ApprovalStatus.APPROVED, availability: PropertyStatus.ACTIVE };
+    const result = (await this.readList(query, { sort: { createdAt: -1 }, skip: 0, limit }, true)) as unknown as Property[];
 
     this.cacheSet(key, result, this.FEATURED_TTL_MS);
     return result;
@@ -1609,16 +1634,7 @@ export class PropertiesService implements OnModuleInit {
     const sort: any = { [sortBy]: sortOrder === 'asc' ? 1 : -1 };
 
     const [properties, total] = await Promise.all([
-      this.propertyModel
-        .find(query)
-        .select(this.listingProjection())
-        .populate('ownerId', 'name profilePicture')
-        .populate('agentId', 'name profilePicture agency')
-        .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .lean()
-        .exec(),
+      this.readList(query, { sort, skip, limit }, usualOrder(sortBy, sortOrder)),
       this.propertyModel.countDocuments(query),
     ]);
 

@@ -58,17 +58,14 @@ let ListingBoostController = class ListingBoostController {
         const l = limit ? parseInt(limit, 10) : 10;
         return this.listingBoostService.getActiveBoostedProperties(boostType, l);
     }
-    async trackImpression(boostId) {
-        await this.listingBoostService.trackImpression(boostId);
-        return { status: 'ok' };
+    getBoostedIds() {
+        return this.listingBoostService.getBoostedIds();
     }
-    async trackClick(boostId) {
-        await this.listingBoostService.trackClick(boostId);
-        return { status: 'ok' };
+    async seen(body, req) {
+        await this.listingBoostService.record('impressions', body?.propertyIds, String(req.ip ?? ''));
     }
-    async trackInquiry(boostId) {
-        await this.listingBoostService.trackInquiry(boostId);
-        return { status: 'ok' };
+    async opened(body, req) {
+        await this.listingBoostService.record('clicks', body?.propertyIds, String(req.ip ?? ''));
     }
     async cancelBoost(boostId, req, dto) {
         if (!dto || !dto.reason) {
@@ -157,32 +154,30 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], ListingBoostController.prototype, "getActiveBoostedProperties", null);
 __decorate([
-    (0, common_1.Post)('track/:boostId/impression'),
-    (0, swagger_1.ApiOperation)({ summary: 'Track a boost impression' }),
-    (0, swagger_1.ApiResponse)({ status: 200, description: 'Tracked' }),
-    __param(0, (0, common_1.Param)('boostId')),
+    (0, common_1.Get)('ids'),
+    (0, swagger_1.ApiOperation)({ summary: 'Ids of the listings boosted now' }),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
-    __metadata("design:returntype", Promise)
-], ListingBoostController.prototype, "trackImpression", null);
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], ListingBoostController.prototype, "getBoostedIds", null);
 __decorate([
-    (0, common_1.Post)('track/:boostId/click'),
-    (0, swagger_1.ApiOperation)({ summary: 'Track a boost click' }),
-    (0, swagger_1.ApiResponse)({ status: 200, description: 'Tracked' }),
-    __param(0, (0, common_1.Param)('boostId')),
+    (0, common_1.Post)('seen'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.NO_CONTENT),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
-], ListingBoostController.prototype, "trackClick", null);
+], ListingBoostController.prototype, "seen", null);
 __decorate([
-    (0, common_1.Post)('track/:boostId/inquiry'),
-    (0, swagger_1.ApiOperation)({ summary: 'Track a boost inquiry' }),
-    (0, swagger_1.ApiResponse)({ status: 200, description: 'Tracked' }),
-    __param(0, (0, common_1.Param)('boostId')),
+    (0, common_1.Post)('opened'),
+    (0, common_1.HttpCode)(common_1.HttpStatus.NO_CONTENT),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
-], ListingBoostController.prototype, "trackInquiry", null);
+], ListingBoostController.prototype, "opened", null);
 __decorate([
     (0, common_1.Post)(':boostId/cancel'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),

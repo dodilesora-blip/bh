@@ -6,17 +6,28 @@ function secret(): string {
   return process.env.NEWSLETTER_SECRET || process.env.JWT_SECRET || '';
 }
 
-export function unsubscribeToken(email: string): string {
+type Purpose = 'unsubscribe' | 'confirm';
+
+function sign(purpose: Purpose, email: string): string {
   return crypto
     .createHmac('sha256', secret())
-    .update(`unsubscribe:${String(email).trim().toLowerCase()}`)
+    .update(`${purpose}:${String(email).trim().toLowerCase()}`)
     .digest('hex');
 }
 
-export function isValidUnsubscribeToken(email: string, token: string): boolean {
+function isValid(purpose: Purpose, email: unknown, token: unknown): boolean {
   if (!secret() || typeof email !== 'string' || typeof token !== 'string')
     return false;
-  const a = Buffer.from(unsubscribeToken(email));
+  const a = Buffer.from(sign(purpose, email));
   const b = Buffer.from(token);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+export const unsubscribeToken = (email: string) => sign('unsubscribe', email);
+export const isValidUnsubscribeToken = (email: string, token: string) =>
+  isValid('unsubscribe', email, token);
+
+/** Proves that whoever subscribes can read that inbox */
+export const confirmToken = (email: string) => sign('confirm', email);
+export const isValidConfirmToken = (email: string, token: string) =>
+  isValid('confirm', email, token);

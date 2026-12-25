@@ -10,4 +10,6 @@ export declare class NewsletterController {
         message: string;
     }>;
     unsubscribeFromEmail(email: string, token: string): Promise<string>;
+    confirm(email: string, token: string): Promise<string>;
+    private shortPage;
 }

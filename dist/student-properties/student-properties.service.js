@@ -15,6 +15,7 @@ var StudentPropertiesService_1;
 var _a, _b;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.StudentPropertiesService = void 0;
+const boosted_first_1 = require("../properties/boosted-first");
 const common_1 = require("@nestjs/common");
 const mongoose_1 = require("@nestjs/mongoose");
 const mongoose_2 = require("mongoose");
@@ -119,16 +120,17 @@ let StudentPropertiesService = StudentPropertiesService_1 = class StudentPropert
         const mongoSortKey = sortKeyMap[sortBy] ?? 'createdAt';
         const sort = { [mongoSortKey]: sortOrder === 'asc' ? 1 : -1 };
         sort['studentDetails.isStudentApproved'] = -1;
+        const read = (q, from, n) => this.propertyModel
+            .find(q)
+            .select('-externalCalendars -contactPhone -publishedBy -hostConfirmedAt -awaitingHostConfirmation')
+            .populate('ownerId', 'name profilePicture averageRating')
+            .populate('agentId', 'name profilePicture agency')
+            .sort(sort)
+            .skip(from)
+            .limit(n)
+            .exec();
         const [properties, total] = await Promise.all([
-            this.propertyModel
-                .find(filter)
-                .select('-externalCalendars -contactPhone -publishedBy -hostConfirmedAt -awaitingHostConfirmation')
-                .populate('ownerId', 'name profilePicture averageRating')
-                .populate('agentId', 'name profilePicture agency')
-                .sort(sort)
-                .skip(skip)
-                .limit(limit)
-                .exec(),
+            (0, boosted_first_1.usualOrder)(mongoSortKey, sortOrder) ? (0, boosted_first_1.boostedFirst)(this.propertyModel, filter, { sort, skip, limit }, read) : read(filter, skip, limit),
             this.propertyModel.countDocuments(filter),
         ]);
         this.logger.log(`Student property search: ${total} results (city: ${dto.city ?? 'any'})`);

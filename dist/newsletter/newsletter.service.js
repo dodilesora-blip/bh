@@ -29,22 +29,23 @@ let NewsletterService = NewsletterService_1 = class NewsletterService {
         this.emailService = emailService;
     }
     async subscribe(dto) {
-        const existing = await this.newsletterModel.findOne({ email: dto.email });
-        if (existing) {
-            if (existing.isActive) {
-                throw new common_1.ConflictException('This email is already subscribed.');
-            }
-            existing.isActive = true;
-            await existing.save();
+        const email = dto.email.trim().toLowerCase();
+        const answer = { message: 'Check your inbox to confirm.' };
+        await this.newsletterModel.updateOne({ email }, { $setOnInsert: { email, isActive: false } }, { upsert: true });
+        const mine = await this.newsletterModel.updateOne({ email, isActive: { $ne: true }, $or: [{ confirmSentAt: null }, { confirmSentAt: { $lt: new Date(Date.now() - 86_400_000) } }] }, { $set: { confirmSentAt: new Date() } });
+        if (mine.modifiedCount) {
+            this.emailService.sendNewsletterConfirm(email).catch((err) => this.logger.error(`Newsletter confirmation not sent: ${err.message}`));
         }
-        else {
-            await this.newsletterModel.create({ email: dto.email });
+        return answer;
+    }
+    async confirm(email) {
+        const r = await this.newsletterModel.updateOne({ email: email.trim().toLowerCase(), isActive: { $ne: true } }, { $set: { isActive: true } });
+        if (r.modifiedCount) {
+            this.emailService.sendNewsletterWelcome(email).catch((err) => this.logger.error(`Failed to send newsletter welcome: ${err.message}`));
         }
-        this.emailService.sendNewsletterWelcome(dto.email).catch((err) => this.logger.error(`Failed to send newsletter welcome: ${err.message}`));
-        return { message: 'Successfully subscribed to the newsletter!' };
     }
     async unsubscribe(email) {
-        await this.newsletterModel.updateOne({ email }, { isActive: false });
+        await this.newsletterModel.updateOne({ email: email.trim().toLowerCase() }, { isActive: false });
         return { message: 'Successfully unsubscribed.' };
     }
 };

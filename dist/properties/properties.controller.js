@@ -116,6 +116,7 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
             limit: query.limit ? parseInt(query.limit) : 20,
             sortBy: query.sortBy || 'createdAt',
             sortOrder: query.sortOrder || 'desc',
+            boosts: query.boosts !== 'off',
         };
         return this.propertiesService.findAll(filters, options, req.user);
     }
@@ -313,10 +314,10 @@ let PropertiesController = PropertiesController_1 = class PropertiesController {
         return this.propertiesService.setAutoApproveForHost(this.userIdOf(req.user), body.enabled);
     }
     async toggleFeatured(id, body, req) {
-        return this.propertiesService.update(id, { isFeatured: body.isFeatured }, req.user);
+        return this.propertiesService.setBadge(id, { isFeatured: body?.isFeatured }, req.user);
     }
     async toggleVerified(id, body, req) {
-        return this.propertiesService.update(id, { isVerified: body.isVerified }, req.user);
+        return this.propertiesService.setBadge(id, { isVerified: body?.isVerified }, req.user);
     }
     async toggleActive(id, body, req) {
         if (body?.isActive === true && req.user?.role !== user_schema_1.UserRole.ADMIN) {

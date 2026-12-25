@@ -48,6 +48,7 @@ export interface PropertySearchFilters {
     isFeatured?: boolean;
 }
 export interface PropertySearchOptions {
+    boosts?: boolean;
     page?: number;
     limit?: number;
     sortBy?: string;
@@ -89,6 +90,7 @@ export declare class PropertiesService implements OnModuleInit {
     private cacheSet;
     private cacheInvalidate;
     create(createPropertyDto: CreatePropertyDto, user: User): Promise<Property>;
+    private readList;
     findAll(filters?: PropertySearchFilters, options?: PropertySearchOptions, user?: User): Promise<{
         properties: Property[];
         total: number;
@@ -116,6 +118,12 @@ export declare class PropertiesService implements OnModuleInit {
         properties: any[];
         total: number;
     }>;
+    private assertCanReview;
+    setBadge(id: string, badge: {
+        isFeatured: boolean;
+    } | {
+        isVerified: boolean;
+    }, user: User): Promise<Property>;
     approveProperty(id: string, admin: User): Promise<Property>;
     rejectProperty(id: string, reason: string | undefined, admin: User): Promise<Property>;
     remove(id: string, user: User): Promise<void>;

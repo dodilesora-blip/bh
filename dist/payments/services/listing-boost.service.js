@@ -23,6 +23,7 @@ const schedule_1 = require("@nestjs/schedule");
 const listing_boost_schema_1 = require("../schemas/listing-boost.schema");
 const transaction_schema_1 = require("../schemas/transaction.schema");
 const property_schema_1 = require("../../properties/schemas/property.schema");
+const FEATURING = [listing_boost_schema_1.BoostType.FEATURED, listing_boost_schema_1.BoostType.HOMEPAGE];
 let ListingBoostService = ListingBoostService_1 = class ListingBoostService {
     listingBoostModel;
     transactionModel;
@@ -147,11 +148,8 @@ let ListingBoostService = ListingBoostService_1 = class ListingBoostService {
             boost.startDate = new Date();
             boost.endDate = new Date(boost.startDate.getTime() + boost.duration * 60 * 60 * 1000);
             await boost.save();
-            if (boost.boostType === listing_boost_schema_1.BoostType.FEATURED || boost.boostType === listing_boost_schema_1.BoostType.HOMEPAGE) {
-                await this.propertyModel.findByIdAndUpdate(boost.propertyId, {
-                    isFeatured: true,
-                });
-            }
+            if (FEATURING.includes(boost.boostType))
+                await this.feature(boost);
             this.logger.log(`Boost activated: ${boost._id}`);
             return boost;
         }
@@ -204,20 +202,40 @@ let ListingBoostService = ListingBoostService_1 = class ListingBoostService {
             .limit(limit)
             .exec();
     }
-    async trackImpression(boostId) {
-        await this.listingBoostModel.findByIdAndUpdate(boostId, {
-            $inc: { impressions: 1 },
-        });
+    live() {
+        const now = new Date();
+        return { status: listing_boost_schema_1.BoostStatus.ACTIVE, startDate: { $lte: now }, endDate: { $gte: now } };
     }
-    async trackClick(boostId) {
-        await this.listingBoostModel.findByIdAndUpdate(boostId, {
-            $inc: { clicks: 1 },
-        });
+    boosted = { at: 0, ids: [] };
+    async getBoostedIds() {
+        if (Date.now() - this.boosted.at > 60_000) {
+            const ids = await this.listingBoostModel.distinct('propertyId', this.live());
+            this.boosted = { at: Date.now(), ids: ids.map(String) };
+        }
+        return this.boosted.ids;
     }
-    async trackInquiry(boostId) {
-        await this.listingBoostModel.findByIdAndUpdate(boostId, {
-            $inc: { inquiries: 1 },
+    counted = new Map();
+    async record(kind, propertyIds, visitor) {
+        const asked = (Array.isArray(propertyIds) ? propertyIds : []).slice(0, 50).filter((x) => typeof x === 'string');
+        if (!asked.length)
+            return;
+        const boosted = new Set(await this.getBoostedIds());
+        const day = new Date().toISOString().slice(0, 10);
+        const fresh = [...new Set(asked)].filter((id) => {
+            const key = `${day}|${kind}|${id}|${visitor}`;
+            if (!boosted.has(id) || this.counted.has(key))
+                return false;
+            this.counted.set(key, true);
+            return true;
         });
+        for (const key of this.counted.keys()) {
+            if (this.counted.size <= 50_000)
+                break;
+            this.counted.delete(key);
+        }
+        if (!fresh.length)
+            return;
+        await this.listingBoostModel.updateMany({ ...this.live(), propertyId: { $in: fresh.map((x) => new mongoose_2.Types.ObjectId(x)) } }, { $inc: { [kind]: 1 } });
     }
     async cancelBoost(boostId, userId, reason) {
         const boost = await this.listingBoostModel.findOne({
@@ -234,11 +252,8 @@ let ListingBoostService = ListingBoostService_1 = class ListingBoostService {
         boost.cancelledAt = new Date();
         boost.cancellationReason = reason;
         await boost.save();
-        if (boost.boostType === listing_boost_schema_1.BoostType.FEATURED || boost.boostType === listing_boost_schema_1.BoostType.HOMEPAGE) {
-            await this.propertyModel.findByIdAndUpdate(boost.propertyId, {
-                isFeatured: false,
-            });
-        }
+        if (FEATURING.includes(boost.boostType))
+            await this.unfeature(boost);
         this.logger.log(`Boost cancelled: ${boost._id}`);
         return boost;
     }
@@ -252,11 +267,8 @@ let ListingBoostService = ListingBoostService_1 = class ListingBoostService {
             for (const boost of expiredBoosts) {
                 boost.status = listing_boost_schema_1.BoostStatus.EXPIRED;
                 await boost.save();
-                if (boost.boostType === listing_boost_schema_1.BoostType.FEATURED || boost.boostType === listing_boost_schema_1.BoostType.HOMEPAGE) {
-                    await this.propertyModel.findByIdAndUpdate(boost.propertyId, {
-                        isFeatured: false,
-                    });
-                }
+                if (FEATURING.includes(boost.boostType))
+                    await this.unfeature(boost);
                 this.logger.log(`Boost expired: ${boost._id}`);
             }
             this.logger.log(`Processed ${expiredBoosts.length} expired boosts`);
@@ -264,6 +276,23 @@ let ListingBoostService = ListingBoostService_1 = class ListingBoostService {
         catch (error) {
             this.logger.error('Error checking expired boosts:', error);
         }
+    }
+    otherFeaturing(boost, more = {}) {
+        return { _id: { $ne: boost._id }, propertyId: boost.propertyId, boostType: { $in: FEATURING }, status: listing_boost_schema_1.BoostStatus.ACTIVE, ...more };
+    }
+    async feature(boost) {
+        const other = await this.listingBoostModel.findOne(this.otherFeaturing(boost)).select('keepFeatured').lean().exec();
+        const before = await this.propertyModel.findByIdAndUpdate(boost.propertyId, { isFeatured: true }).select('isFeatured').lean().exec();
+        const keep = other ? !!other.keepFeatured : before?.isFeatured === true;
+        if (keep)
+            await this.listingBoostModel.updateOne({ _id: boost._id }, { $set: { keepFeatured: true } });
+    }
+    async unfeature(boost) {
+        if (boost.keepFeatured)
+            return;
+        if (await this.listingBoostModel.exists(this.otherFeaturing(boost, { endDate: { $gt: new Date() } })))
+            return;
+        await this.propertyModel.findByIdAndUpdate(boost.propertyId, { isFeatured: false });
     }
     getBoostDescription(boostType) {
         const descriptions = {

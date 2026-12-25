@@ -13,6 +13,9 @@ import { Transaction, TransactionDocument, TransactionStatus, TransactionType } 
 import { Property, PropertyDocument } from '../../properties/schemas/property.schema';
 import { CreateListingBoostDto } from '../dto/payment.dto';
 
+/** The boosts that also put a listing in the "featured" rows */
+const FEATURING = [BoostType.FEATURED, BoostType.HOMEPAGE];
+
 @Injectable()
 export class ListingBoostService {
   private readonly logger = new Logger(ListingBoostService.name);
@@ -192,11 +195,7 @@ export class ListingBoostService {
       await boost.save();
 
       // Update property's featured status if needed
-      if (boost.boostType === BoostType.FEATURED || boost.boostType === BoostType.HOMEPAGE) {
-        await this.propertyModel.findByIdAndUpdate(boost.propertyId, {
-          isFeatured: true,
-        });
-      }
+      if (FEATURING.includes(boost.boostType)) await this.feature(boost);
 
       this.logger.log(`Boost activated: ${boost._id}`);
       return boost;
@@ -271,31 +270,39 @@ export class ListingBoostService {
       .exec();
   }
 
-  /**
-   * Track boost impression
-   */
-  async trackImpression(boostId: string): Promise<void> {
-    await this.listingBoostModel.findByIdAndUpdate(boostId, {
-      $inc: { impressions: 1 },
-    });
+  private live() {
+    const now = new Date();
+    return { status: BoostStatus.ACTIVE, startDate: { $lte: now }, endDate: { $gte: now } };
   }
 
-  /**
-   * Track boost click
-   */
-  async trackClick(boostId: string): Promise<void> {
-    await this.listingBoostModel.findByIdAndUpdate(boostId, {
-      $inc: { clicks: 1 },
-    });
+  /** Which listings are boosted now: the site only reports on those. Read at most once a minute. */
+  private boosted: { at: number; ids: string[] } = { at: 0, ids: [] };
+  async getBoostedIds(): Promise<string[]> {
+    if (Date.now() - this.boosted.at > 60_000) {
+      const ids = await this.listingBoostModel.distinct('propertyId', this.live());
+      this.boosted = { at: Date.now(), ids: ids.map(String) };
+    }
+    return this.boosted.ids;
   }
 
-  /**
-   * Track boost inquiry
-   */
-  async trackInquiry(boostId: string): Promise<void> {
-    await this.listingBoostModel.findByIdAndUpdate(boostId, {
-      $inc: { inquiries: 1 },
+  /** Who was already counted: a visitor counts once a day per listing, so results can't be pumped up */
+  private counted = new Map<string, true>();
+
+  async record(kind: 'impressions' | 'clicks', propertyIds: unknown, visitor: string): Promise<void> {
+    const asked = (Array.isArray(propertyIds) ? propertyIds : []).slice(0, 50).filter((x): x is string => typeof x === 'string');
+    if (!asked.length) return;
+    const boosted = new Set(await this.getBoostedIds());
+    const day = new Date().toISOString().slice(0, 10);
+    const fresh = [...new Set(asked)].filter((id) => {
+      const key = `${day}|${kind}|${id}|${visitor}`;
+      if (!boosted.has(id) || this.counted.has(key)) return false;
+      this.counted.set(key, true);
+      return true;
     });
+    // The oldest are forgotten first: the memory stays small
+    for (const key of this.counted.keys()) { if (this.counted.size <= 50_000) break; this.counted.delete(key); }
+    if (!fresh.length) return;
+    await this.listingBoostModel.updateMany({ ...this.live(), propertyId: { $in: fresh.map((x) => new Types.ObjectId(x)) } }, { $inc: { [kind]: 1 } });
   }
 
   /**
@@ -322,11 +329,7 @@ export class ListingBoostService {
     await boost.save();
 
     // Remove featured status from property if needed
-    if (boost.boostType === BoostType.FEATURED || boost.boostType === BoostType.HOMEPAGE) {
-      await this.propertyModel.findByIdAndUpdate(boost.propertyId, {
-        isFeatured: false,
-      });
-    }
+    if (FEATURING.includes(boost.boostType)) await this.unfeature(boost);
 
     this.logger.log(`Boost cancelled: ${boost._id}`);
     return boost;
@@ -350,11 +353,7 @@ export class ListingBoostService {
         await boost.save();
 
         // Remove featured status from property
-        if (boost.boostType === BoostType.FEATURED || boost.boostType === BoostType.HOMEPAGE) {
-          await this.propertyModel.findByIdAndUpdate(boost.propertyId, {
-            isFeatured: false,
-          });
-        }
+        if (FEATURING.includes(boost.boostType)) await this.unfeature(boost);
 
         this.logger.log(`Boost expired: ${boost._id}`);
       }
@@ -368,6 +367,25 @@ export class ListingBoostService {
   // ==========================================
   // PRIVATE HELPER METHODS
   // ==========================================
+
+  /** The other paid boosts that keep this listing featured (or did, until the hourly check ends them) */
+  private otherFeaturing(boost: ListingBoostDocument, more: any = {}) {
+    return { _id: { $ne: boost._id }, propertyId: boost.propertyId, boostType: { $in: FEATURING }, status: BoostStatus.ACTIVE, ...more };
+  }
+
+  private async feature(boost: ListingBoostDocument): Promise<void> {
+    const other = await this.listingBoostModel.findOne(this.otherFeaturing(boost)).select('keepFeatured').lean().exec();
+    const before: any = await this.propertyModel.findByIdAndUpdate(boost.propertyId, { isFeatured: true }).select('isFeatured').lean().exec();
+    // Already featured, and not by an earlier boost: that was HoroHouse's own choice
+    const keep = other ? !!other.keepFeatured : before?.isFeatured === true;
+    if (keep) await this.listingBoostModel.updateOne({ _id: boost._id }, { $set: { keepFeatured: true } });
+  }
+
+  private async unfeature(boost: ListingBoostDocument): Promise<void> {
+    if (boost.keepFeatured) return;
+    if (await this.listingBoostModel.exists(this.otherFeaturing(boost, { endDate: { $gt: new Date() } }))) return;
+    await this.propertyModel.findByIdAndUpdate(boost.propertyId, { isFeatured: false });
+  }
 
   private getBoostDescription(boostType: BoostType): string {
     const descriptions = {

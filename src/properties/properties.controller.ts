@@ -189,6 +189,7 @@ export class PropertiesController {
       limit: query.limit ? parseInt(query.limit) : 20,
       sortBy: query.sortBy || 'createdAt',
       sortOrder: query.sortOrder || 'desc',
+      boosts: query.boosts !== 'off',
     };
 
     return this.propertiesService.findAll(filters, options, req.user);
@@ -750,7 +751,7 @@ export class PropertiesController {
     @Body() body: { isFeatured: boolean },
     @Req() req: FastifyRequest & { user: User },
   ) {
-    return this.propertiesService.update(id, { isFeatured: body.isFeatured }, req.user);
+    return this.propertiesService.setBadge(id, { isFeatured: body?.isFeatured }, req.user);
   }
 
   @Patch(':id/verify')
@@ -764,7 +765,7 @@ export class PropertiesController {
     @Body() body: { isVerified: boolean },
     @Req() req: FastifyRequest & { user: User },
   ) {
-    return this.propertiesService.update(id, { isVerified: body.isVerified }, req.user);
+    return this.propertiesService.setBadge(id, { isVerified: body?.isVerified }, req.user);
   }
 
   @Patch(':id/activate')

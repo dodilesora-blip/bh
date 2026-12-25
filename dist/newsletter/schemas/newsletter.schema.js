@@ -14,6 +14,7 @@ const mongoose_1 = require("@nestjs/mongoose");
 let Newsletter = class Newsletter {
     email;
     isActive;
+    confirmSentAt;
 };
 exports.Newsletter = Newsletter;
 __decorate([
@@ -24,6 +25,10 @@ __decorate([
     (0, mongoose_1.Prop)({ default: true }),
     __metadata("design:type", Boolean)
 ], Newsletter.prototype, "isActive", void 0);
+__decorate([
+    (0, mongoose_1.Prop)({ type: Date }),
+    __metadata("design:type", Date)
+], Newsletter.prototype, "confirmSentAt", void 0);
 exports.Newsletter = Newsletter = __decorate([
     (0, mongoose_1.Schema)({ timestamps: true })
 ], Newsletter);

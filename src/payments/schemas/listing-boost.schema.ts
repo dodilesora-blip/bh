@@ -64,6 +64,10 @@ export class ListingBoost {
   @Prop({ default: 0 })
   inquiries?: number;
 
+  /** HoroHouse had featured the listing itself before this boost: it stays featured afterwards */
+  @Prop({ default: false })
+  keepFeatured?: boolean;
+
   // Cancellation
   @Prop()
   cancelledAt?: Date;

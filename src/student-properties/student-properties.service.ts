@@ -1,3 +1,4 @@
+import { boostedFirst, usualOrder } from '../properties/boosted-first';
 import {
   Injectable,
   NotFoundException,
@@ -172,17 +173,20 @@ export class StudentPropertiesService {
     // Student-Approved listings always surface first within the sorted results
     sort['studentDetails.isStudentApproved'] = -1;
 
-    const [properties, total] = await Promise.all([
+    const read = (q: any, from: number, n: number): Promise<any[]> =>
       this.propertyModel
-        .find(filter)
+        .find(q)
         // Open to everyone: same as the listing page, no phone numbers and no private calendar links
         .select('-externalCalendars -contactPhone -publishedBy -hostConfirmedAt -awaitingHostConfirmation')
         .populate('ownerId', 'name profilePicture averageRating')
         .populate('agentId', 'name profilePicture agency')
         .sort(sort)
-        .skip(skip)
-        .limit(limit)
-        .exec(),
+        .skip(from)
+        .limit(n)
+        .exec() as Promise<any[]>;
+
+    const [properties, total] = await Promise.all([
+      usualOrder(mongoSortKey, sortOrder) ? boostedFirst(this.propertyModel as any, filter, { sort, skip, limit }, read) : read(filter, skip, limit),
       this.propertyModel.countDocuments(filter),
     ]);
 
