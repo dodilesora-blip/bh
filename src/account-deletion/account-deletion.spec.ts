@@ -25,7 +25,7 @@ function build(opts: { user?: any; counts?: Counts; wallet?: any } = {}) {
   });
   const names = ['Booking', 'Transaction', 'DigitalLease', 'EssOrder', 'EssShop', 'Subscription', 'Wallet', 'Notification', 'Wishlist', 'Property', 'Review', 'StudentProfile', 'User'];
   const models: any = Object.fromEntries(names.map((n) => [n, model(n)]));
-  const connection: any = { models, collection: () => ({ deleteMany: jest.fn().mockResolvedValue({}) }) };
+  const connection: any = { models, collection: () => ({ deleteMany: jest.fn().mockResolvedValue({}), distinct: async () => [] }) };
   const apple: any = { revoke: jest.fn().mockResolvedValue(true) };
   const email: any = { sendAccountDeletedEmail: jest.fn().mockResolvedValue(undefined) };
   const service = new AccountDeletionService(connection, userModel, apple, email);

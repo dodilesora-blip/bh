@@ -15,6 +15,7 @@ import { UsersModule } from './users/users.module';
 import { PropertiesModule } from './properties/properties.module';
 import { HistoryModule } from './history/history.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { AudienceModule } from './audience/audience.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
 import { EmailModule } from './email/email.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
@@ -114,6 +115,7 @@ import { TeamModule } from './team/team.module';
     PropertiesModule,
     HistoryModule,
     AnalyticsModule,
+    AudienceModule,
     CloudinaryModule,
     EmailModule,
     OnboardingModule,

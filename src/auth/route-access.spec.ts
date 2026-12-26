@@ -152,6 +152,7 @@ const OPEN = new Set<string>([
   'GET /wishlists/shared/:token',
   'PATCH /newsletter/unsubscribe',
   'POST /ai-chat/chat/guest',
+  'POST /audience/acts',
   'POST /auth/apple',
   'POST /auth/check-email',
   'POST /auth/forgot-password',

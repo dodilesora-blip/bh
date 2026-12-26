@@ -103,7 +103,7 @@ describe('account deletion and the real schemas', () => {
       updateOne: async (filter: any, update: any) => { asked.push({ name: 'User', kind: 'update', filter, update }); },
     };
     const service = new AccountDeletionService(
-      { models, collection: () => ({ deleteMany: async () => ({}) }) } as any, userModel,
+      { models, collection: () => ({ deleteMany: async () => ({}), distinct: async () => [] }) } as any, userModel,
       { revoke: async () => true } as any, { sendAccountDeletedEmail: async () => undefined } as any,
     );
     (service as any).logger = { log: () => undefined, warn: () => undefined, error: (m: string) => { throw new Error(m); } };

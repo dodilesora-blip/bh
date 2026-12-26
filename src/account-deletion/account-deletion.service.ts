@@ -234,6 +234,14 @@ export class AccountDeletionService {
       await this.step(name, async () => this.model(name)?.deleteMany(filter).exec());
     }
 
+    // The visit counts of their phones and browsers, also from before they signed in on them
+    await this.step('audience', async () => {
+      const seen = await this.connection.collection('audience_visitors').distinct('visitorId', { userId: id });
+      await this.connection.collection('audience_events').deleteMany({ $or: [{ userId: id }, { visitorId: { $in: seen } }] });
+      await this.connection.collection('audience_visitors').deleteMany({ userId: id });
+      await this.connection.collection('audience_left_out').deleteMany({ userId: id });
+    });
+
     // The AI assistant's chats are written by the ML service
     await this.step('chat_sessions', async () => this.connection.collection('chat_sessions').deleteMany({ userId: { $in: [id, String(id)] } }));
 
