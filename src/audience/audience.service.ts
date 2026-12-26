@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { AudienceReportDto, AudienceTrackDto } from './audience.dto';
 import { Act, buildReport, DAY, Person, startOf } from './audience.report';
-import { Device, deviceOf, isBot, isInside, placeKey, Service, servicesOf, wasRealSearch, word } from './audience.rules';
+import { countryCode, Device, deviceOf, isBot, isInside, phoneCountry, placeKey, Service, servicesOf, signInPlace, wasRealSearch, word } from './audience.rules';
 import {
   AudienceEvent, AudienceEventDocument, AudienceLeftOut, AudienceLeftOutDocument, AudienceVisitor, AudienceVisitorDocument,
 } from './audience.schemas';
@@ -11,7 +11,6 @@ import {
 /** More than this many records in one report and the oldest are left out (and the page says so) */
 const MAX = 250_000;
 const KEEP_MS = 60_000;
-const COUNTRY: Record<string, string> = { cameroon: 'CM', cameroun: 'CM', senegal: 'SN', 'cote d ivoire': 'CI', 'ivory coast': 'CI', france: 'FR', gabon: 'GA', nigeria: 'NG' };
 /** Saved searches that can be real ones (wasRealSearch has the last word) */
 const ASKED = {
   activityType: 'search',
@@ -139,7 +138,7 @@ export class AudienceService {
   private people = () => this.once('people', async () => {
     const [users, visitors, leftOut, students, leases] = await Promise.all([
       this.db.collection('users').aggregate([{ $project: {
-        role: 1, email: 1, staffPermissions: 1, appLanguage: 1, country: 1, city: 1, referredByAmbassador: 1, ua: { $last: { $ifNull: ['$sessions.userAgent', []] } },
+        role: 1, email: 1, staffPermissions: 1, appLanguage: 1, country: 1, city: 1, referredByAmbassador: 1, phoneNumber: 1, ua: { $last: { $ifNull: ['$sessions.userAgent', []] } }, places: '$sessions.location',
       } }]).toArray(),
       this.visitors.find().sort({ firstAt: 1 }).lean(),
       this.leftOut.find().lean(),
@@ -156,8 +155,12 @@ export class AudienceService {
       if (isInside(u)) { out.add(id); }
       const kind = u.role === 'host' ? 'host' : u.role === 'landlord' ? 'landlord' : u.role === 'agent' ? 'agent'
         : u.role === 'student' || isStudent.has(id) ? 'student' : isTenant.has(id) ? 'tenant' : 'member';
+      // Where they last signed in from; else what they wrote; else, for the country, their phone number
+      const from = ((u.places ?? []) as string[]).map(signInPlace).filter((x) => x.country).pop();
+      const wrote = countryCode(u.country); const phone = phoneCountry(u.phoneNumber);
       people.set(id, {
-        signedIn: true, kind, lang: u.appLanguage, country: COUNTRY[placeKey(u.country)], city: /^test/i.test(u.city ?? '') ? undefined : word(u.city), device: deviceOf(u.ua),
+        signedIn: true, kind, lang: u.appLanguage, country: from?.country ?? wrote ?? phone, byPhone: !from && !wrote && !!phone,
+        city: from ? from.city : /^test/i.test(u.city ?? '') ? undefined : word(u.city), device: deviceOf(u.ua),
         channel: u.referredByAmbassador ? 'friend' : undefined,
       });
     }
@@ -169,6 +172,7 @@ export class AudienceService {
       // Later visits say where they are now; the first says how they came
       const now: Partial<Person> = { device: v.device, country: v.country, city: v.city, area: v.area, lat: v.lat, lng: v.lng };
       Object.entries(now).forEach(([k, x]) => { if (x !== undefined && x !== null) (p as any)[k] = x; });
+      if (v.country) p.byPhone = false;
       p.lang = v.lang ?? p.lang;
       if (v.heard && !heard.has(id)) { p.channel = v.heard; heard.add(id); }
       else if (!p.channel || (p.channel === 'direct' && v.channel)) p.channel = v.channel;

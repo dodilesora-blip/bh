@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { FairThrottlerGuard, REQUESTS_A_MINUTE } from './common/fair-throttler.guard';
 import { ScheduleModule } from '@nestjs/schedule';
 import { APP_GUARD, APP_FILTER } from '@nestjs/core';
 import { SentryModule, SentryGlobalFilter } from '@sentry/nestjs/setup';
@@ -97,12 +98,12 @@ import { TeamModule } from './team/team.module';
         {
           name: 'default',
           ttl: 60 * 1000,
-          limit: 100,
+          limit: REQUESTS_A_MINUTE,
         },
         {
           name: 'notifications',
           ttl: 60 * 1000,
-          limit: 200,
+          limit: REQUESTS_A_MINUTE,
         },
       ],
       inject: [ConfigService],
@@ -169,10 +170,9 @@ import { TeamModule } from './team/team.module';
     AppService,
     // Fixed: was returning the class itself instead of instantiating it,
     // which silently broke throttling in production.
-    // ThrottlerGuard works in both envs — it's a no-op cost in dev.
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: FairThrottlerGuard,
     },
     {
       // Unexpected server errors (not 4xx answers) go to Sentry

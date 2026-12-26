@@ -1,7 +1,9 @@
 import 'reflect-metadata';
+import { ValidationPipe } from '@nestjs/common';
+import { AudienceReportDto, AudienceTrackDto } from './audience.dto';
 import { AudienceEventSchema, AudienceLeftOutSchema, AudienceVisitorSchema } from './audience.schemas';
 import { Act, buildReport, DAY, Person, startOf, tidy } from './audience.report';
-import { deviceOf, isBot, isInside, servicesOf, wasRealSearch, word } from './audience.rules';
+import { countryCode, phoneCountry, signInPlace, deviceOf, isBot, isInside, servicesOf, wasRealSearch, word } from './audience.rules';
 
 const D = (day: string, h = 12) => startOf(day) + h * 3_600_000;
 const act = (who: string, day: string, action: Act['action'] = 'view', more: Partial<Act> & { h?: number } = {}): Act => ({ who, at: D(day, more.h), action, services: ['stay'], ...more });
@@ -28,6 +30,12 @@ describe('who counts as active', () => {
     expect([isBot('Googlebot/2.1'), isBot(undefined), isBot('Mozilla/5.0 (Linux; Android 14) Chrome/140')]).toEqual([true, true, false]);
     expect([isInside({ role: 'admin' }), isInside({ staffPermissions: ['users'] }), isInside({ email: 'a@example.com' }), isInside({ role: 'host', email: 'a@gmail.com' })]).toEqual([true, true, true, false]);
     expect(word('  <b>Bastos</b> ')).toBe('b Bastos /b');
+  });
+  it('reads the place of a sign-in and the country of a phone', () => {
+    expect([signInPlace('Yaoundé, Cameroon'), signInPlace('Amsterdam, The Netherlands'), signInPlace('Dallas, United States'), signInPlace('Unknown Location'), signInPlace('Local Network')])
+      .toEqual([{ city: 'Yaoundé', country: 'CM' }, { city: 'Amsterdam', country: 'NL' }, { city: 'Dallas', country: 'US' }, {}, {}]);
+    expect(['Cameroun', 'France', 'Germany', 'United Kingdom', 'Côte d’Ivoire', 'Ivory Coast', 'Nowhere'].map(countryCode)).toEqual(['CM', 'FR', 'DE', 'GB', 'CI', 'CI', undefined]);
+    expect(['+237 690 00 00 00', '690000000', '+33612345678', '+22370000000', '+12345678901', 'google_1234567890', 'temp_1', undefined].map(phoneCountry)).toEqual(['CM', 'CM', 'FR', 'ML', undefined, undefined, undefined, undefined]);
   });
   it('the same listing within half an hour is one visit', () => {
     const at = D('2026-12-08'); const v = (m: number, property = 'x'): Act => ({ who: 'a', at: at + m * 60_000, action: 'view', property, services: [] });
@@ -96,4 +104,25 @@ it('the collections can be created', () => {
   expect(Object.keys(AudienceVisitorSchema.paths)).toEqual(expect.arrayContaining(['visitorId', 'device', 'heard', 'lat']));
   expect(Object.keys(AudienceEventSchema.paths)).toEqual(expect.arrayContaining(['action', 'service', 'at']));
   expect(AudienceLeftOutSchema.path('userId')).toBeDefined();
+});
+
+describe('what the website and the app send is accepted', () => {
+  const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
+  const read = (metatype: any, v: object, type: 'body' | 'query' = 'body') => pipe.transform(JSON.parse(JSON.stringify(v)), { type, metatype });
+  it('a visit from the website, from the app, and an answer alone', async () => {
+    const act = { action: 'view', propertyId: '6a5dd2ff5ce02761a4c13e77', ago: 1500 };
+    await expect(read(AudienceTrackDto, { visitorId: '0b9c3f6e-8f43-4a5e-9c11-3c1a2b4d5e6f', device: 'web', lang: 'fr', country: 'CM', city: 'Yaoundé', lat: 3.9, lng: 11.5, channel: 'whatsapp', campaign: 'christmas', acts: [act] })).resolves.toBeDefined();
+    await expect(read(AudienceTrackDto, { visitorId: '19b5a1c2d3e-0123456789abcdef0123', device: 'iphone', lang: 'en', area: 'Bastos', acts: [act, { action: 'search', service: 'hall', place: 'Douala', ago: 0 }] })).resolves.toBeDefined();
+    await expect(read(AudienceTrackDto, { visitorId: '19b5a1c2d3e-0123456789abcdef0123', device: 'android', lang: 'fr', heard: 'tiktok', acts: [] })).resolves.toBeDefined();
+  });
+  it('made-up actions, devices and fields are refused', async () => {
+    const ok = { visitorId: '0b9c3f6e-8f43-4a5e-9c11-3c1a2b4d5e6f', device: 'web', acts: [] };
+    await expect(read(AudienceTrackDto, { ...ok, device: 'fridge' })).rejects.toBeDefined();
+    await expect(read(AudienceTrackDto, { ...ok, userId: 'x' })).rejects.toBeDefined();
+    await expect(read(AudienceTrackDto, { ...ok, acts: [{ action: 'booking' }] })).rejects.toBeDefined();
+  });
+  it('the page’s filters', async () => {
+    await expect(read(AudienceReportDto, { from: '2026-11-27', to: '2026-12-26', country: 'abroad', city: 'Paris', device: 'web', service: 'student' }, 'query')).resolves.toBeDefined();
+    await expect(read(AudienceReportDto, { from: '2026-11-27', to: '2026-12-26', country: 'CM' }, 'query')).resolves.toBeDefined();
+  });
 });

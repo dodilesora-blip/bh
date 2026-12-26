@@ -19,6 +19,8 @@ import { buildIcalFeed, fetchIcal, normalizeIcalUrl, assertSafeIcalUrl, parseIca
 
 /** Most external calendars a listing can import (Airbnb, Booking.com, Google…). */
 const MAX_EXTERNAL_CALENDARS = 5;
+/** Different public searches kept in memory at once (each for 30 s) */
+const MAX_KEPT_LISTS = 100;
 import { uploadBufferToCloudinary, deleteFromCloudinary } from '../utils/cloudinary';
 import { WatermarkService } from '../watermark/watermark.service';
 import { CoHostsService } from '../co-hosts/co-hosts.service';
@@ -37,6 +39,8 @@ import {
 import { User, UserRole, UserDocument } from '../users/schemas/user.schema';
 import { hasArea } from '../auth/team-areas';
 import { boostedFirst, usualOrder } from './boosted-first';
+import { homeCard, type HomeLists } from './home-lists';
+import { warmPhotos } from '../utils/warm-photos';
 import { HistoryService } from '../history/history.service';
 import { ActivityType } from '../history/schemas/history.schema';
 import { UserInteractionsService } from '../user-interactions/user-interactions.service';
@@ -243,7 +247,7 @@ export class PropertiesService implements OnModuleInit {
         .updateMany({ listingType: ListingType.SALE, isActive: true }, { $set: { isActive: false } })
         .exec();
       if (res.modifiedCount > 0) {
-        this.cacheInvalidate('featured_');
+        this.cacheInvalidate('featured_'); this.cacheInvalidate('home_');
         this.cacheInvalidate('recent_');
         this.logger.log(`Selling removed: ${res.modifiedCount} listing(s) for sale switched off`);
       }
@@ -322,6 +326,21 @@ export class PropertiesService implements OnModuleInit {
     for (const key of this.cache.keys()) {
       if (key.startsWith(pattern)) this.cache.delete(key);
     }
+    // Whatever changes the home changes the search lists too
+    if (pattern === 'home_') this.cacheInvalidate('list_');
+  }
+
+  /** The same work asked several times within `ttlMs` is done once. Kept small: the oldest go first. */
+  private shared<T>(key: string, ttlMs: number, work: () => Promise<T>): Promise<T> {
+    const kept = this.cacheGet<Promise<T>>(key);
+    if (kept) return kept;
+    const lists = [...this.cache.keys()].filter((k) => k.startsWith('list_'));
+    if (lists.length >= MAX_KEPT_LISTS) lists.slice(0, lists.length - MAX_KEPT_LISTS + 1).forEach((k) => this.cache.delete(k));
+    const asked = work();
+    this.cacheSet(key, asked, ttlMs);
+    // A failure isn't kept: the next person asks again
+    asked.catch(() => this.cache.delete(key));
+    return asked;
   }
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -419,7 +438,7 @@ export class PropertiesService implements OnModuleInit {
       // Invalidate caches that may now be stale
       this.cacheInvalidate('popular_cities');
       this.cacheInvalidate('recent_');
-      this.cacheInvalidate('featured_');
+      this.cacheInvalidate('featured_'); this.cacheInvalidate('home_');
 
       this.logger.log(
         `Property created: ${savedProperty._id} by user ${user._id} (approvalStatus: ${savedProperty.approvalStatus})`,
@@ -492,10 +511,17 @@ export class PropertiesService implements OnModuleInit {
       await this.applyDateFilter(query, filters);
 
       // Main query + count in parallel — both use .lean() to skip hydration
-      const [properties, total] = await Promise.all([
-        this.readList(query, { sort, skip, limit }, !includeInactive && options.boosts !== false && usualOrder(sortBy, sortOrder)),
+      const boosts = !includeInactive && options.boosts !== false && usualOrder(sortBy, sortOrder);
+      const read = () => Promise.all([
+        this.readList(query, { sort, skip, limit }, boosts),
         this.propertyModel.countDocuments(query),
       ]);
+      // The public list is the same for everyone: many people asking at once share one read.
+      // Not with dates (prices for those nights are added to each listing) nor for admins.
+      const dated = !!(filters.checkIn || filters.checkOut);
+      const [properties, total] = includeInactive || dated
+        ? await read()
+        : await this.shared(`list_${JSON.stringify([filters, page, limit, sortBy, sortOrder, boosts])}`, 30_000, read);
 
       await this.attachDateQuotes(properties as any[], filters);
 
@@ -598,15 +624,15 @@ export class PropertiesService implements OnModuleInit {
       throw new BadRequestException(`Invalid property ID format: ${id}`);
     }
 
-    const [property] = await Promise.all([
-      this.propertyModel
-        .findById(id)
-        .populate('ownerId', 'name email phoneNumber profilePicture')
-        .populate('agentId', 'name email phoneNumber profilePicture agency licenseNumber')
-        .lean()
-        .exec(),
-      this.propertyModel.findByIdAndUpdate(id, { $inc: { viewsCount: 1 } }).exec(),
-    ]);
+    // Counting the view neither delays the page nor can break it
+    this.propertyModel.updateOne({ _id: id }, { $inc: { viewsCount: 1 } }).exec()
+      .catch((e: any) => this.logger.warn(`View not counted for ${id}: ${e?.message}`));
+    const property = await this.propertyModel
+      .findById(id)
+      .populate('ownerId', 'name email phoneNumber profilePicture')
+      .populate('agentId', 'name email phoneNumber profilePicture agency licenseNumber')
+      .lean()
+      .exec();
     // Views per day, for the host's insights
     this.hostInsights?.recordView(id);
 
@@ -825,7 +851,7 @@ export class PropertiesService implements OnModuleInit {
 
       // Invalidate relevant caches
       this.cacheInvalidate(`similar_${id}`);
-      this.cacheInvalidate('featured_');
+      this.cacheInvalidate('featured_'); this.cacheInvalidate('home_');
 
       this.logger.log(
         `Property updated: ${id} by user ${user._id}${resubmit ? ' (refused listing sent back for review)' : ''}`,
@@ -932,7 +958,7 @@ export class PropertiesService implements OnModuleInit {
     if (!property) throw new NotFoundException('Property not found');
     this.assertCanReview(property, user);
     const updated = await this.propertyModel.findByIdAndUpdate(id, { $set: badge }, { new: true }).lean().exec();
-    this.cacheInvalidate('featured_');
+    this.cacheInvalidate('featured_'); this.cacheInvalidate('home_');
     this.cacheInvalidate('recent_');
     this.logger.log(`Property ${id}: ${JSON.stringify(badge)} by ${user._id}`);
     return updated as unknown as Property;
@@ -954,7 +980,7 @@ export class PropertiesService implements OnModuleInit {
       .lean()
       .exec();
 
-    this.cacheInvalidate('featured_');
+    this.cacheInvalidate('featured_'); this.cacheInvalidate('home_');
     this.cacheInvalidate('recent_');
     this.logger.log(`Property ${id} approved by admin ${admin._id}`);
     void this.notifyReviewDecision(updated, true);
@@ -1021,7 +1047,7 @@ export class PropertiesService implements OnModuleInit {
 
       await this.propertyModel.findByIdAndDelete(id);
       this.cacheInvalidate(`similar_${id}`);
-      this.cacheInvalidate('popular_cities');
+      this.cacheInvalidate('popular_cities'); this.cacheInvalidate('home_');
       this.logger.log(`Property deleted: ${id} by user ${user._id}`);
     } catch (error) {
       this.logger.error(`Error deleting property ${id}:`, error);
@@ -1057,6 +1083,7 @@ export class PropertiesService implements OnModuleInit {
       return { url: result.secure_url, publicId: result.public_id };
     }),
   );
+  void warmPhotos(uploads.map((u) => u.url));
 
   // Added in the database itself: saving the list read before the upload could undo a deletion
   const updated = await this.propertyModel.findByIdAndUpdate(
@@ -1144,6 +1171,30 @@ export class PropertiesService implements OnModuleInit {
   // ════════════════════════════════════════════════════════════════════════════
   // AGGREGATES / CONVENIENCE ENDPOINTS  (all cached)
   // ════════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Everything the app's home shows for one kind of listing, in one small answer: on a weak
+   * connection each extra request costs seconds. Only what a small card draws, one photo each.
+   * The same for everyone, so it's kept a minute.
+   */
+  async getHome(kind: ListingKindFilter = {}): Promise<HomeLists> {
+    const byKind = listingKindQuery(kind);
+    const key = `home_${JSON.stringify(byKind)}`;
+    return this.shared(key, 60_000, () => {
+      const base = { ...this.buildBaseListQuery({}, false), ...byKind };
+      const list = (query: any, sort: any, boosts = false) => this.readList(query, { sort, skip: 0, limit: 10 }, boosts);
+      const newest = { createdAt: -1 };
+      const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      return Promise.all([
+        list({ ...base, isFeatured: true }, newest, true),
+        list(base, { viewsCount: -1 }),
+        list({ ...base, createdAt: { $gte: monthAgo } }, newest),
+        list(base, { price: 1 }),
+      ]).then(([promoted, popular, fresh, budget]) => ({
+        promoted: promoted.map(homeCard), popular: popular.map(homeCard), new: fresh.map(homeCard), budget: budget.map(homeCard),
+      }));
+    });
+  }
 
   async getMostViewed(limit = 10, kind: ListingKindFilter = {}): Promise<Property[]> {
     const byKind = listingKindQuery(kind);
@@ -1918,7 +1969,7 @@ export class PropertiesService implements OnModuleInit {
     await this.propertyModel.findByIdAndUpdate(propertyId, { $set: update }, { new: true }).exec();
     this.cacheInvalidate(`property_${propertyId}`);
     this.cacheInvalidate(`similar_${propertyId}`);
-    this.cacheInvalidate('featured_');
+    this.cacheInvalidate('featured_'); this.cacheInvalidate('home_');
     this.cacheInvalidate('recent_');
     return this.getCalendarSettings(propertyId, user);
   }

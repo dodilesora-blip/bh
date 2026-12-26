@@ -263,6 +263,18 @@ export class PropertiesController {
     return this.propertiesService.searchByText(query.q, filters, options, req.user);
   }
 
+  @Get('home')
+  @Public()
+  @ApiOperation({ summary: "The app's home lists for one kind of listing, in one small answer" })
+  @ApiResponse({ status: 200, description: 'promoted, popular, new and budget' })
+  async getHome(
+    @Query('listingType') listingType?: string,
+    @Query('propertyType') propertyType?: string,
+    @Query('isStudentFriendly') isStudentFriendly?: string,
+  ) {
+    return this.propertiesService.getHome({ listingType, propertyType, isStudentFriendly: isStudentFriendly === 'true' });
+  }
+
   @Get('most-viewed')
   @Public()
   @ApiOperation({ summary: 'Get most viewed properties' })

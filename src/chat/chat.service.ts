@@ -889,9 +889,14 @@ export class ChatService implements OnModuleInit {
      * Get unread messages count
      */
     async getUnreadCount(userId: string): Promise<number> {
-        const conversations = await this.conversationModel.find({
-            'participants.userId': new Types.ObjectId(userId),
-        });
+        // Asked at every opening of the app: only the counters, not the whole conversations.
+        // Archived ones aren't in the list, so they don't count.
+        const me = new Types.ObjectId(userId);
+        const conversations = await this.conversationModel
+            .find({ 'participants.userId': me, archivedBy: { $ne: me } })
+            .select('participants.userId participants.unreadCount')
+            .lean()
+            .exec();
 
         let totalUnread = 0;
         for (const conv of conversations) {
@@ -899,7 +904,7 @@ export class ChatService implements OnModuleInit {
                 p => p.userId.toString() === userId,
             );
             if (userParticipant) {
-                totalUnread += userParticipant.unreadCount;
+                totalUnread += userParticipant.unreadCount || 0;
             }
         }
 

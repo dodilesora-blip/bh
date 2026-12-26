@@ -122,6 +122,13 @@ const MAX_CODE_ATTEMPTS = 5;
 const OAUTH_CODE_TTL_MS = 2 * 60 * 1000;
 /** A refresh token replaced less than this long ago is still accepted (two requests racing) */
 const ROTATION_GRACE_MS = 30 * 1000;
+/** What JwtStrategy and the socket guards read of the signed-in account. Read on every request: keep it short. */
+export const SIGNED_IN_FIELDS = [
+  'isActive', 'sessions.id', 'sessions.isActive', 'sessions.expiresAt',
+  'name', 'email', 'phoneNumber', 'role', 'staffPermissions', 'emailVerified', 'phoneVerified', 'profilePicture',
+  'preferences', 'agentPreferences', 'onboardingCompleted', 'onboardingStatus', 'licenseNumber', 'agency',
+  'googleId', 'appleId', 'password',
+].join(' ');
 
 @Injectable()
 export class AuthService {
@@ -954,7 +961,9 @@ async registerWithEmail(dto: RegisterWithEmailDto, req?: any): Promise<AuthToken
    * Validate user from JWT payload
    */
   async validateUser(payload: JwtPayload): Promise<UserDocument> {
-    const user = await this.userModel.findById(payload.sub).select('+password');
+    // On every signed-in request: only what the guards and controllers read, not the whole account
+    // (its viewing and search history, payouts…)
+    const user = await this.userModel.findById(payload.sub).select(SIGNED_IN_FIELDS);
     if (!user || !user.isActive) {
       throw new UnauthorizedException('User not found or inactive');
     }

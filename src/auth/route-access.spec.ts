@@ -105,6 +105,7 @@ const OPEN = new Set<string>([
   'GET /newsletter/confirm',
   'GET /properties',
   'GET /properties/:id',
+  'GET /properties/home',
   'GET /properties/:id/blocked-dates',
   'GET /properties/:id/nearby',
   'GET /properties/:id/short-term-details',

@@ -14,6 +14,7 @@ import { Booking, BookingDocument, BookingStatus, PaymentStatus } from '../booki
 import { Property, PropertyDocument, ListingType } from '../properties/schemas/property.schema';
 import { User, UserRole } from '../users/schemas/user.schema';
 import { uploadBufferToCloudinary, deleteFromCloudinary } from '../utils/cloudinary';
+import { warmPhotos } from '../utils/warm-photos';
 import {
     CreateRoomDto,
     UpdateRoomDto,
@@ -223,6 +224,7 @@ export class RoomsService {
                 return { url: result.secure_url, publicId: result.public_id };
             })
         );
+        void warmPhotos(uploads.map((u) => u.url));
 
         // Added in the database itself: saving the list read before the upload could undo a deletion
         const updated = await this.roomModel

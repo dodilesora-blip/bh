@@ -11,6 +11,8 @@ export interface Act {
 export interface Person {
   signedIn: boolean; kind?: string; lang?: string; channel?: Channel; campaign?: string;
   device?: Device; country?: string; city?: string; area?: string; lat?: number; lng?: number;
+  /** The country is only that of their phone number */
+  byPhone?: boolean;
 }
 export interface Filters {
   from: number; to: number;
@@ -165,6 +167,8 @@ export function buildReport(all: Act[], who: Map<string, Person>, first: Map<str
     series,
     /** How many of the active people each question can be answered for */
     known: { total, country: known(countries), city: known(cities), area: known(areas), device: known(devices), lang: known(langs), channel: known(from), service: known(services) },
+    /** People whose country is only that of their phone number */
+    byPhone: [...active].filter((w) => of(w)?.byPhone).length,
     inCameroon, abroad, countries: top(countries), cities: placed(cities, 'c').slice(0, 60), areas: placed(areas, 'a').slice(0, 60),
     kinds: top(kinds), devices: top(devices), langs: top(langs), services: top(services),
     channels: results(from), campaigns: results(campaigns).slice(0, 12),
