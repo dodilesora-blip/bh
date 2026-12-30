@@ -350,6 +350,7 @@ export class PropertiesController {
       city: query.city,
       search: query.search,
       ownerId: query.ownerId,
+      featured: query.featured === 'true',
     };
     const options = {
       page: query.page ? parseInt(query.page) : 1,

@@ -1,5 +1,8 @@
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/schemas/notification.schema';
 import {
   Injectable,
+  Optional,
   NotFoundException,
   BadRequestException,
   ForbiddenException,
@@ -122,6 +125,7 @@ export class UsersService {
     @InjectModel(Property.name) private propertyModel: Model<PropertyDocument>,
     private configService: ConfigService,
     private reviewsService: ReviewsService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {
     // Configure Cloudinary
     cloudinary.config({
@@ -2486,6 +2490,21 @@ export class UsersService {
       .exec();
 
     this.logger.log(`✅ Host ${id} verification ${decision}d by admin`);
+    const approved = decision === 'approve';
+    const why = rejectionReason?.trim().slice(0, 200);
+    this.notifications
+      ?.create({
+        userId: id,
+        type: NotificationType.SYSTEM,
+        title: approved ? 'Your host ID is verified ✅' : 'We could not verify your host ID',
+        message: approved ? 'Guests now see that you are a verified host.' : `${why ? `Reason: ${why}. ` : ''}You can upload a new photo.`,
+        fr: {
+          title: approved ? 'Votre pièce d’hôte est vérifiée ✅' : 'Nous n’avons pas pu vérifier votre pièce d’hôte',
+          message: approved ? 'Les voyageurs voient maintenant que vous êtes un hôte vérifié.' : `${why ? `Motif : ${why}. ` : ''}Vous pouvez envoyer une nouvelle photo.`,
+        },
+        link: '/profile/verify-identity',
+      } as any)
+      .catch((e: any) => this.logger.warn(`host ID notification failed: ${e?.message}`));
     return {
       message: `Host verification ${decision}d`,
       verificationStatus: newStatus,

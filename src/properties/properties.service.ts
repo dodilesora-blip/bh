@@ -889,6 +889,8 @@ export class PropertiesService implements OnModuleInit {
       city?: string;
       ownerId?: string;
       search?: string;
+      /** Only boosted listings */
+      featured?: boolean;
     } = {},
     options: PropertySearchOptions = {},
   ): Promise<{ properties: Property[]; total: number; page: number; totalPages: number }> {
@@ -896,6 +898,7 @@ export class PropertiesService implements OnModuleInit {
     const skip = (page - 1) * limit;
 
     const query: any = {};
+    if (filters.featured) query.isFeatured = true;
     if (filters.approvalStatus) query.approvalStatus = filters.approvalStatus;
     if (filters.propertyType) query.type = filters.propertyType;
     if (filters.listingType) query.listingType = filters.listingType;
