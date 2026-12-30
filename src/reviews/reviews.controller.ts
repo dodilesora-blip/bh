@@ -162,6 +162,7 @@ export class ReviewsController {
       limit: query.limit ? parseInt(query.limit) : 20,
       sortBy: query.sortBy || 'createdAt',
       sortOrder: query.sortOrder || 'desc',
+      hostOnly: query.hostOnly === 'true',
     });
   }
 

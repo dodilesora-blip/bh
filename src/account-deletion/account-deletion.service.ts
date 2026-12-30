@@ -189,7 +189,7 @@ export class AccountDeletionService {
           'phoneVerificationCode', 'phoneVerificationExpires', 'phoneVerificationSentAt',
           'emailVerificationToken', 'emailVerificationExpires', 'resetPasswordToken', 'resetPasswordExpires',
           'oauthCodeHash', 'oauthCodeChallenge', 'oauthCodeExpires', 'oauthCodeNewUser', 'oauthLinkHash', 'oauthLinkExpires',
-          'licenseNumber', 'agency', 'bio', 'website', 'address', 'city', 'country', 'referredByAmbassador', 'referredAt',
+          'licenseNumber', 'agency', 'bio', 'profileWork', 'profileDream', 'profileSchool', 'profileHome', 'interests', 'website', 'address', 'city', 'country', 'referredByAmbassador', 'referredAt',
         ]),
       } as any,
     );

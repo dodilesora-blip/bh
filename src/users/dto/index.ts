@@ -355,6 +355,15 @@ export class UpdateUserDto extends PartialType(CreateUserDto) {
   propertiesSold?: number;
 }
 
+/** What people can pick under "My interests"; the app has a picture and words for each */
+export const PROFILE_INTERESTS = [
+  'hiking', 'culture', 'swimming', 'walking', 'coffee', 'heritage', 'food', 'history', 'music', 'museums',
+  'outdoors', 'photography', 'reading', 'shopping', 'football', 'dancing', 'travel', 'cooking', 'beach',
+  'movies', 'fitness', 'tech', 'gaming',
+] as const;
+
+const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
 export class UpdateOwnProfileDto extends OmitType(UpdateUserDto, [
   'isActive',
   'emailVerified',
@@ -365,7 +374,51 @@ export class UpdateOwnProfileDto extends OmitType(UpdateUserDto, [
   'firebaseUid',
   'googleId',
   'profilePicture', 
-] as const) {}
+  'bio',
+] as const) {
+  /** An empty text removes what was written */
+  @ApiPropertyOptional({ description: 'About me, on the public profile' })
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @Length(0, 1000)
+  bio?: string;
+
+  @ApiPropertyOptional({ example: 'Architect' })
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @Length(0, 80)
+  profileWork?: string;
+
+  @ApiPropertyOptional({ example: 'Zanzibar', description: 'Where I have always wanted to go' })
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @Length(0, 80)
+  profileDream?: string;
+
+  @ApiPropertyOptional({ example: 'University of Buea' })
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @Length(0, 80)
+  profileSchool?: string;
+
+  @ApiPropertyOptional({ description: 'Hosts: what makes my home unique' })
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @Length(0, 120)
+  profileHome?: string;
+
+  @ApiPropertyOptional({ enum: PROFILE_INTERESTS, isArray: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsIn(PROFILE_INTERESTS as unknown as string[], { each: true })
+  interests?: string[];
+}
 
 // Update Preferences DTO
 export class UpdatePreferencesDto extends UserPreferencesDto { }

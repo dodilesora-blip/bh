@@ -232,7 +232,7 @@ export class UsersService {
     // Deactivated accounts are not shown. Only yes/no verification flags go out.
     const user: any = await this.userModel
       .findOne({ _id: id, isActive: { $ne: false } })
-      .select('name profilePicture bio city country role createdAt emailVerified phoneVerified languages identityVerification.status')
+      .select('name profilePicture bio city country role createdAt emailVerified phoneVerified languages identityVerification.status profileWork profileDream profileSchool profileHome interests')
       .lean()
       .exec();
 
@@ -240,9 +240,16 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
+    // Trips, ratings and since when they host; the page still opens if this can't be counted
+    const activity = await this.reviewsService.getPersonActivity(id).catch((e: any) => {
+      this.logger.warn(`profile activity failed: ${e?.message}`);
+      return null;
+    });
+
     const { identityVerification, ...rest } = user;
     return {
       ...rest,
+      activity,
       _id: String(user._id),
       emailVerified: !!user.emailVerified,
       phoneVerified: !!user.phoneVerified,

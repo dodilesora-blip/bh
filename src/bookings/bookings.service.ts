@@ -880,7 +880,8 @@ export class BookingsService {
   async getHostBookings(hostId: string, query: BookingQueryDto): Promise<PaginatedBookings> {
     const coHosted = await this.coHosts.propertyIdsFor(hostId);
     const mine = { hostId: new Types.ObjectId(hostId) };
-    return this.paginateBookings(coHosted.length ? { $or: [mine, { propertyId: { $in: coHosted } }] } : mine, query);
+    if (!coHosted.length) return this.paginateBookings(mine, query);
+    return this.withoutOthersPayouts(await this.paginateBookings({ $or: [mine, { propertyId: { $in: coHosted } }] }, query), hostId);
   }
 
   /**
@@ -889,7 +890,8 @@ export class BookingsService {
    */
   async getPropertyBookings(propertyId: string, query: BookingQueryDto, user: User): Promise<PaginatedBookings> {
     await this.assertCanManageProperty(propertyId, user);
-    return this.paginateBookings({ propertyId: new Types.ObjectId(propertyId) }, query);
+    const result = await this.paginateBookings({ propertyId: new Types.ObjectId(propertyId) }, query);
+    return user.role === UserRole.ADMIN ? result : this.withoutOthersPayouts(result, user._id.toString());
   }
 
 
@@ -1647,6 +1649,19 @@ export class BookingsService {
     ]);
 
     return { bookings, total, page, totalPages: Math.ceil(total / limit) };
+  }
+
+  /** Same rule as getBookingById: a co-host runs the stay, the owner's payout stays private. */
+  private withoutOthersPayouts(result: PaginatedBookings, viewerId: string): PaginatedBookings {
+    const bookings = result.bookings.map((booking: any) => {
+      const hostId = booking.hostId?._id ?? booking.hostId;
+      if (hostId?.toString() === viewerId) return booking;
+      const copy = typeof booking.toObject === 'function' ? booking.toObject() : { ...booking };
+      delete copy.payout;
+      copy.viewerIsCoHost = true;
+      return copy;
+    });
+    return { ...result, bookings };
   }
 
   private async findBookingOrThrow(id: string): Promise<BookingDocument> {

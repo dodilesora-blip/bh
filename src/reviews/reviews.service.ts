@@ -48,6 +48,19 @@ export interface ReviewOptions {
   limit?: number;
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
+  /** Leave out what hosts wrote about this person as a guest */
+  hostOnly?: boolean;
+}
+
+export interface PersonActivity {
+  /** Completed stays as a guest */
+  trips: number;
+  /** Written by hosts about this person as a guest */
+  asGuest: { count: number; average: number };
+  /** Written by guests and clients about this person as a host or an agent */
+  asHost: { count: number; average: number };
+  /** When their first listing still online was added; null when they have none */
+  hostingSince: Date | null;
 }
 
 // ─── Service ──────────────────────────────────────────────────────────────────
@@ -654,7 +667,7 @@ export class ReviewsService {
       $or: [
         { reviewType: ReviewType.AGENT, agentId: new Types.ObjectId(agentId) },
         { reviewType: ReviewType.STAY, propertyId: { $in: propertyIds } },
-        { reviewType: ReviewType.GUEST, reviewedUserId: new Types.ObjectId(agentId) }
+        ...(options.hostOnly ? [] : [{ reviewType: ReviewType.GUEST, reviewedUserId: new Types.ObjectId(agentId) }]),
       ]
     };
 
@@ -709,6 +722,44 @@ export class ReviewsService {
       .exec();
 
     return this.calculateReviewStats(reviews);
+  }
+
+  /**
+   * The numbers at the top of a public profile. Opinions as a guest and as a host are kept
+   * apart: a host's rating must not mix in how they behaved in someone else's home.
+   */
+  async getPersonActivity(userId: string): Promise<PersonActivity> {
+    const uid = new Types.ObjectId(userId);
+    const properties = await this.propertyModel
+      .find({ $or: [{ agentId: uid }, { ownerId: uid }] })
+      .select('_id createdAt isActive')
+      .lean()
+      .exec();
+
+    const published = { isActive: true, isPublished: true };
+    const summary = async (match: any) => {
+      const [r] = await this.reviewModel.aggregate([
+        { $match: { ...published, ...match } },
+        { $group: { _id: null, count: { $sum: 1 }, average: { $avg: '$rating' } } },
+      ]);
+      return { count: r?.count ?? 0, average: r ? Math.round(r.average * 100) / 100 : 0 };
+    };
+
+    const [trips, asGuest, asHost] = await Promise.all([
+      this.bookingModel.countDocuments({ guestId: uid, status: BookingStatus.COMPLETED }),
+      summary({ reviewType: ReviewType.GUEST, reviewedUserId: uid }),
+      summary({
+        $or: [
+          { reviewType: ReviewType.AGENT, agentId: uid },
+          { reviewType: ReviewType.STAY, propertyId: { $in: properties.map((p) => p._id) } },
+        ],
+      }),
+    ]);
+
+    const starts = properties
+      .filter((p: any) => p.isActive !== false && p.createdAt)
+      .map((p: any) => new Date(p.createdAt).getTime());
+    return { trips, asGuest, asHost, hostingSince: starts.length ? new Date(Math.min(...starts)) : null };
   }
 
   /**

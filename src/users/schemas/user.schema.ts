@@ -540,6 +540,25 @@ export class User {
   @Prop()
   bio?: string;
 
+  // ── Public profile, written by the person (all optional) ──────────────────
+
+  @Prop({ trim: true })
+  profileWork?: string;
+
+  @Prop({ trim: true })
+  profileDream?: string;
+
+  @Prop({ trim: true })
+  profileSchool?: string;
+
+  /** Hosts: what makes their home unique */
+  @Prop({ trim: true })
+  profileHome?: string;
+
+  /** Keys from PROFILE_INTERESTS */
+  @Prop({ type: [String], default: undefined })
+  interests?: string[];
+
   @Prop()
   website?: string;
 
