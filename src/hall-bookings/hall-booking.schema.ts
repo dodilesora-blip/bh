@@ -2,7 +2,7 @@
 // or declines. Payment (deposit, balance, caution) comes after acceptance.
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
-import { HALL_SLOTS, type HallSlot } from '../properties/event-hall';
+import { HALL_CANCELLATIONS, HALL_SLOTS, type HallCancellation, type HallSlot } from '../properties/event-hall';
 import type { HallPrice } from './hall-pricing';
 
 export type HallBookingDocument = HallBooking & Document;
@@ -87,6 +87,10 @@ export class HallBooking {
 
   @Prop({ type: Object, required: true })
   price: HallPrice;
+
+  /** The hall's cancellation rule when the guest asked: later changes don't touch this booking */
+  @Prop({ type: String, enum: HALL_CANCELLATIONS })
+  cancellationPolicy?: HallCancellation;
 
   @Prop({ type: String, enum: Object.values(HallBookingStatus), default: HallBookingStatus.REQUESTED, index: true })
   status: HallBookingStatus;

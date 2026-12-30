@@ -337,6 +337,7 @@ export class HallBookingsService {
       extras,
       message: String(input.message ?? '').trim().slice(0, 1000),
       price,
+      ...(hall.cancellationPolicy ? { cancellationPolicy: hall.cancellationPolicy } : {}),
       status: HallBookingStatus.REQUESTED,
     });
 

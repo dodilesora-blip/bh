@@ -226,6 +226,9 @@ export class CreatePropertyDto {
     hasWaterTank?: boolean;    // château d'eau
     hasSolarBackup?: boolean;
     furnished?: boolean;
+    // Checked in place-details.ts
+    spaceType?: any;
+    sleeping?: any;
   };
 
   // ── Short-term specific ───────────────────────────────────────────────────

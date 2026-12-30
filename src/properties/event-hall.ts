@@ -19,6 +19,16 @@ export const HALL_EQUIPMENT = [
   'decoration', 'projector', 'wifi', 'dressing_room', 'parking',
 ] as const;
 
+/**
+ * What the guest gets back when they cancel (HoroHouse's team applies it):
+ *   flexible – everything up to 7 days before the event, then the deposit is kept
+ *   moderate – everything up to 30 days before, then the deposit is kept
+ *   strict   – the deposit is kept whenever they cancel
+ * The balance and the caution are given back in all three.
+ */
+export const HALL_CANCELLATIONS = ['flexible', 'moderate', 'strict'] as const;
+export type HallCancellation = (typeof HALL_CANCELLATIONS)[number];
+
 export interface HallSlotPrice {
   enabled: boolean;
   /** Price for that slot, in XAF */
@@ -63,6 +73,8 @@ export interface EventHallDetails {
   setupHours?: number;
   /** Days ahead a booking must be made */
   minNoticeDays?: number;
+  /** Missing on halls listed before owners were asked */
+  cancellationPolicy?: HallCancellation;
 }
 
 const DEFAULT_TIMES: Record<HallSlot, { start: string; end: string }> = {
@@ -125,6 +137,8 @@ export function cleanEventHall(raw: any): EventHallDetails {
     setupHours: num(raw.setupHours, 0, 48),
     minNoticeDays: num(raw.minNoticeDays, 0, 365),
   };
+
+  if (HALL_CANCELLATIONS.includes(raw.cancellationPolicy)) hall.cancellationPolicy = raw.cancellationPolicy;
 
   // Only kept with "other" ticked: plain text, one line, short
   const other = String(raw.otherEvents ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 120);

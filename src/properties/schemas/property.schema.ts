@@ -1,3 +1,4 @@
+import type { SleepingRoom, SpaceType } from '../place-details';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types } from 'mongoose';
 import type { EventHallDetails } from '../event-hall';
@@ -136,6 +137,10 @@ export interface PropertyAmenities {
   /** Solar backup for power cuts */
   hasSolarBackup?: boolean;
   furnished?: boolean;
+  /** Stays: the entire place, a private room or a shared one (place-details.ts) */
+  spaceType?: SpaceType;
+  /** Stays: the beds in each bedroom, in order */
+  sleeping?: SleepingRoom[];
 }
 
 export interface ShortTermAmenities {

@@ -59,6 +59,7 @@ import { townOf } from '../common/city.util';
 import { NearbyService, NearbyPlace, NEARBY_RADIUS } from '../geocoding/nearby.service';
 import { calendarHoldFilter } from '../bookings/calendar-hold';
 import { cleanEventHall, hallFromPrice } from './event-hall';
+import { cleanAmenities, withCaption } from './place-details';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
 
@@ -387,6 +388,7 @@ export class PropertiesService implements OnModuleInit {
       if (createPropertyDto.listingType === ListingType.SHORT_TERM) {
         this.validateShortTermFields(createPropertyDto);
       }
+      if (restDto.amenities) restDto.amenities = cleanAmenities(restDto.amenities);
 
       // An admin setting the listing up for a host: it's the host's from the start (bookings,
       // payouts, calendar and inbox all follow ownerId), approved, and hidden until they confirm.
@@ -690,7 +692,7 @@ export class PropertiesService implements OnModuleInit {
       // Fetch only the fields we need for the permission check — not the full document
       const property = await this.propertyModel
         .findById(id)
-        .select('ownerId agentId title description city type price originalPrice listingType images amenities shortTermAmenities houseRules studentDetails awaitingHostConfirmation approvalStatus')
+        .select('ownerId agentId title description city type price originalPrice listingType images amenities shortTermAmenities houseRules studentDetails eventHall awaitingHostConfirmation approvalStatus')
         .lean()
         .exec();
 
@@ -719,13 +721,20 @@ export class PropertiesService implements OnModuleInit {
         if (!isHall) {
           delete updatePropertyDto.eventHall;
         } else {
-          const hall = cleanEventHall(updatePropertyDto.eventHall);
+          const sent = updatePropertyDto.eventHall as any;
+          const hall = cleanEventHall({
+            ...sent,
+            // The website and older apps don't send it: the owner's choice stays
+            cancellationPolicy: sent?.cancellationPolicy ?? (property as any).eventHall?.cancellationPolicy,
+          });
           (updatePropertyDto as any).eventHall = hall;
           updatePropertyDto.price = hallFromPrice(hall);
           updatePropertyDto.pricingUnit = PricingUnit.DAILY;
           (updatePropertyDto as any).type = PropertyType.EVENT_HALL;
         }
       }
+
+      if (updatePropertyDto.amenities) updatePropertyDto.amenities = cleanAmenities(updatePropertyDto.amenities);
 
       const isAdmin = user.role === UserRole.ADMIN;
       // Verified and featured are HoroHouse's to give (PATCH :id/verify and :id/feature)
@@ -795,18 +804,21 @@ export class PropertiesService implements OnModuleInit {
         }
       }
 
-      // Photos: the update may only reorder or drop existing photos. New ones go through
+      // Photos: the update may only reorder, name or drop existing photos. New ones go through
       // the upload route (watermark + Cloudinary); any other URL is refused.
       if (updatePropertyDto.images !== undefined) {
         const current = new Map<string, any>(
           (((property as any).images ?? []) as any[]).map((img) => [String(img.publicId), img]),
         );
         const ordered: any[] = [];
+        const seen = new Set<string>();
         for (const img of updatePropertyDto.images ?? []) {
           const pid = String((img as any)?.publicId ?? '');
           const known = current.get(pid);
           if (!known) throw new BadRequestException('Unknown photo in the list. Upload new photos instead.');
-          if (!ordered.includes(known)) ordered.push(known);
+          if (seen.has(pid)) continue;
+          seen.add(pid);
+          ordered.push(withCaption(known, img));
         }
         updatePropertyDto.images = ordered;
       }
