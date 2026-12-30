@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsMongoId, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsMongoId, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { CHANNELS, DEVICES, SERVICES } from './audience.rules';
 import type { Channel, Device, Service } from './audience.rules';
 
@@ -27,6 +27,26 @@ export class AudienceTrackDto {
   @IsOptional() @IsString() @MaxLength(60) campaign?: string;
   @IsOptional() @IsIn(CHANNELS as unknown as string[]) heard?: Channel;
   @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => AudienceActDto) acts: AudienceActDto[];
+}
+
+/** "I am on this page": sent when it opens, then once a minute while it stays on screen */
+export class AudienceHereDto {
+  @Matches(/^[a-z0-9-]{16,40}$/i) visitorId: string;
+  @IsIn(DEVICES as unknown as string[]) device: Device;
+  @IsString() @MaxLength(300) page: string;
+  @IsOptional() @IsMongoId() propertyId?: string;
+  @IsOptional() @IsIn(['en', 'fr', 'ar']) lang?: string;
+  @IsOptional() @Matches(/^[A-Z]{2}$/) country?: string;
+  @IsOptional() @IsString() @MaxLength(80) city?: string;
+  @IsOptional() @IsString() @MaxLength(80) area?: string;
+  @IsOptional() @IsNumber() @Min(-90) @Max(90) lat?: number;
+  @IsOptional() @IsNumber() @Min(-180) @Max(180) lng?: number;
+  @IsOptional() @IsBoolean() precise?: boolean;
+}
+
+/** How far back the live view looks, in minutes */
+export class AudienceLiveDto {
+  @IsOptional() @IsInt() @Min(1) @Max(30 * 1440) minutes?: number;
 }
 
 export class AudienceReportDto {

@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
-import { AudienceReportDto, AudienceTrackDto } from './audience.dto';
+import { AudienceHereDto, AudienceReportDto, AudienceTrackDto } from './audience.dto';
+import { cleanIp, cleanPage, HERE_MS, KEEP_DAYS, onePerPerson, Seen } from './audience.live';
 import { Act, buildReport, DAY, Person, startOf } from './audience.report';
 import { countryCode, Device, deviceOf, isBot, isInside, phoneCountry, placeKey, Service, servicesOf, signInPlace, wasRealSearch, word } from './audience.rules';
 import {
-  AudienceEvent, AudienceEventDocument, AudienceLeftOut, AudienceLeftOutDocument, AudienceVisitor, AudienceVisitorDocument,
+  AudienceEvent, AudienceEventDocument, AudienceLeftOut, AudienceLeftOutDocument, AudienceLive, AudienceLiveDocument, AudienceStep, AudienceStepDocument, AudienceVisitor, AudienceVisitorDocument,
 } from './audience.schemas';
 
 /** More than this many records in one report and the oldest are left out (and the page says so) */
@@ -34,6 +35,8 @@ export class AudienceService {
     @InjectConnection() private readonly db: Connection,
     @InjectModel(AudienceVisitor.name) private readonly visitors: Model<AudienceVisitorDocument>,
     @InjectModel(AudienceEvent.name) private readonly events: Model<AudienceEventDocument>,
+    @InjectModel(AudienceLive.name) private readonly now: Model<AudienceLiveDocument>,
+    @InjectModel(AudienceStep.name) private readonly steps: Model<AudienceStepDocument>,
     @InjectModel(AudienceLeftOut.name) private readonly leftOut: Model<AudienceLeftOutDocument>,
   ) {}
 
@@ -66,6 +69,112 @@ export class AudienceService {
       { upsert: true },
     );
     if (acts.length) await this.events.insertMany(acts, { ordered: false });
+  }
+
+  // ── Live view ──────────────────────────────────────────────────────────────
+
+  private indexes?: Promise<unknown>;
+  /** Made with the first record. The two on dates also remove what is older than 30 days */
+  private ready() {
+    const old = { expireAfterSeconds: KEEP_DAYS * 86_400 };
+    this.indexes ??= Promise.all([
+      this.now.collection.createIndex({ visitorId: 1 }, { unique: true }), this.now.collection.createIndex({ at: 1 }, old), this.now.collection.createIndex({ userId: 1 }),
+      this.steps.collection.createIndex({ visitorId: 1, at: -1 }), this.steps.collection.createIndex({ userId: 1, at: -1 }), this.steps.collection.createIndex({ at: 1 }, old),
+    ]).catch((e) => { this.indexes = undefined; throw e; }); // nothing is kept without its removal date
+    return this.indexes;
+  }
+
+  async here(dto: AudienceHereDto, user: { _id?: unknown; role?: string; staffPermissions?: string[]; email?: string } | null, userAgent?: string, ip?: string): Promise<void> {
+    if (dto.device === 'web' && isBot(userAgent)) return;
+    if (user && isInside(user)) return;
+    await this.ready();
+    const at = new Date();
+    const page = cleanPage(dto.page);
+    const userId = user?._id ? new Types.ObjectId(String(user._id)) : undefined;
+    const propertyId = dto.propertyId ? new Types.ObjectId(dto.propertyId) : undefined;
+    const spot = dto.lat !== undefined && dto.lng !== undefined;
+    const round = (n: number) => Math.round(n * 100) / 100;
+    const about = {
+      userId, propertyId, page, device: dto.device, lang: dto.lang, country: dto.country, city: word(dto.city), area: word(dto.area), ip: cleanIp(ip),
+      lat: spot ? round(dto.lat!) : undefined, lng: spot ? round(dto.lng!) : undefined, precise: spot ? !!dto.precise : undefined,
+    };
+    // What isn't known any more goes: someone who signed out, or left a listing
+    const set = Object.fromEntries(Object.entries(about).filter(([, v]) => v !== undefined));
+    const unset = Object.fromEntries(Object.entries(about).filter(([, v]) => v === undefined).map(([k]) => [k, 1]));
+    const had = await this.now.findOneAndUpdate(
+      { visitorId: dto.visitorId }, { $set: { ...set, at }, ...(Object.keys(unset).length ? { $unset: unset } : {}), $setOnInsert: { since: at } }, { upsert: true, new: false },
+    ).lean();
+    const same = had && had.page === page && String(had.propertyId ?? '') === String(propertyId ?? '') && +at - +new Date(had.at) < 30 * 60_000;
+    if (same) return;
+    if (had) await this.now.updateOne({ visitorId: dto.visitorId }, { $set: { since: at } });
+    await this.steps.create({ visitorId: dto.visitorId, userId, page, propertyId, at });
+  }
+
+  async live(minutes: number) {
+    const from = new Date(Date.now() - minutes * 60_000);
+    const [live, counted, leftOut] = await Promise.all([
+      this.now.find({ at: { $gte: from } }).sort({ at: -1 }).limit(1000).lean(),
+      this.visitors.find({ lastAt: { $gte: from } }).sort({ lastAt: -1 }).limit(1000).lean(),
+      this.leftOut.find().lean(),
+    ]);
+    const all = onePerPerson(live as Seen[], counted.map((v: any) => ({ ...v, at: v.lastAt, precise: !!v.area })), new Set(leftOut.map((x) => String(x.userId))));
+    const [users, homes] = await Promise.all([this.faces(all.map((x) => x.userId)), this.homes(all.map((x) => x.propertyId))]);
+    // An account can join the team after its visits
+    const people = all.filter((x) => { const u = users.get(String(x.userId)); return !u || !isInside(u); });
+    const now = Date.now();
+    return {
+      at: new Date(now), total: people.length, online: people.filter((x) => x.page && now - +new Date(x.at) < HERE_MS).length,
+      people: people.slice(0, 500).map((x) => {
+        const u: any = users.get(String(x.userId));
+        return {
+          id: x.visitorId, user: u ? { id: String(u._id), name: u.name, photo: u.profilePicture, role: u.role } : undefined,
+          device: x.device, lang: x.lang, country: x.country, city: x.city, area: x.area, lat: x.lat, lng: x.lng, precise: !!x.precise,
+          page: x.page, listing: homes.get(String(x.propertyId)), ip: x.ip, since: x.since, at: x.at, online: !!x.page && now - +new Date(x.at) < HERE_MS,
+        };
+      }),
+    };
+  }
+
+  /** One person's last 30 days. That they wrote or booked, never what they wrote */
+  async path(visitorId: string) {
+    if (!/^[a-z0-9-]{16,40}$/i.test(visitorId)) throw new BadRequestException('Unknown visitor');
+    const [live, visitor] = await Promise.all([this.now.findOne({ visitorId }).lean(), this.visitors.findOne({ visitorId }).lean()]);
+    if (!live && !visitor) throw new NotFoundException('Unknown visitor');
+    const userId = live ? live.userId : visitor?.userId;
+    const since = { $gte: new Date(Date.now() - KEEP_DAYS * DAY) };
+    // A browser can pass from one person to another: an account's path is the account's alone
+    const mine = userId ? { userId } : { visitorId, userId: { $exists: false } };
+    const get = (name: string, match: object, fields: Record<string, 1>) => this.db.collection(name).find({ ...match, createdAt: since }).project(fields).sort({ createdAt: -1 }).limit(100).toArray();
+    const none = Promise.resolve([] as any[]);
+    const [steps, events, messages, visits, bookings, halls] = await Promise.all([
+      this.steps.find({ ...mine, at: since }).sort({ at: -1 }).limit(300).lean(),
+      this.events.find({ ...mine, at: since, action: { $ne: 'view' } }).sort({ at: -1 }).limit(100).lean(),
+      userId ? get('messages', { senderId: userId, type: { $ne: 'system' } }, { createdAt: 1 }) : none,
+      userId ? get('appointments', { clientId: userId }, { propertyId: 1, createdAt: 1 }) : none,
+      userId ? get('bookings', { guestId: userId }, { propertyId: 1, createdAt: 1 }) : none,
+      userId ? get('hallbookings', { guestId: userId }, { propertyId: 1, createdAt: 1 }) : none,
+    ]);
+    const rows = [
+      ...steps.map((x) => ({ at: x.at, kind: 'page', page: x.page, propertyId: x.propertyId })),
+      ...events.map((x) => ({ at: x.at, kind: x.action as string, place: x.place, service: x.service, propertyId: x.propertyId })),
+      ...messages.map((x) => ({ at: x.createdAt, kind: 'message' })),
+      ...visits.map((x) => ({ at: x.createdAt, kind: 'visit', propertyId: x.propertyId })),
+      ...[...bookings, ...halls].map((x) => ({ at: x.createdAt, kind: 'booking', propertyId: x.propertyId })),
+    ].sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 300) as { at: Date; kind: string; page?: string; place?: string; service?: string; propertyId?: unknown }[];
+    const homes = await this.homes(rows.map((x) => x.propertyId));
+    return rows.map(({ propertyId, ...x }) => ({ ...x, listing: homes.get(String(propertyId)) }));
+  }
+
+  private async faces(ids: unknown[]) {
+    const list = [...new Set(ids.filter(Boolean).map(String))].map((x) => new Types.ObjectId(x));
+    const rows = list.length ? await this.db.collection('users').find({ _id: { $in: list } }).project({ name: 1, profilePicture: 1, role: 1, email: 1, staffPermissions: 1 }).toArray() : [];
+    return new Map<string, any>(rows.map((u: any) => [String(u._id), u]));
+  }
+
+  private async homes(ids: unknown[]) {
+    const list = [...new Set(ids.filter(Boolean).map(String))].map((x) => new Types.ObjectId(x));
+    const rows = list.length ? await this.db.collection('properties').find({ _id: { $in: list } }).project({ title: 1, city: 1 }).toArray() : [];
+    return new Map(rows.map((p: any) => [String(p._id), { id: String(p._id), title: p.title as string, city: p.city as string }]));
   }
 
   // ── The page ───────────────────────────────────────────────────────────────

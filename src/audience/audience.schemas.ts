@@ -50,6 +50,46 @@ export type AudienceEventDocument = AudienceEvent & Document;
 export const AudienceEventSchema = SchemaFactory.createForClass(AudienceEvent);
 AudienceEventSchema.index({ at: 1 });
 
+/**
+ * Where each phone or browser was last seen, for the live view: the page open, the internet
+ * address, the town. Only from people who accepted it. Removed after 30 days (see AudienceService).
+ * The indexes are made with the first record, not when the server starts.
+ */
+@Schema({ collection: 'audience_live', versionKey: false, autoIndex: false, autoCreate: false })
+export class AudienceLive {
+  @Prop({ required: true, type: String }) visitorId: string;
+  @Prop({ type: Types.ObjectId }) userId?: Types.ObjectId;
+  @Prop({ type: String }) device?: Device;
+  @Prop({ type: String }) lang?: string;
+  @Prop({ type: String }) country?: string;
+  @Prop({ type: String }) city?: string;
+  @Prop({ type: String }) area?: string;
+  @Prop({ type: Number }) lat?: number;
+  @Prop({ type: Number }) lng?: number;
+  /** From the phone's own position (about 1 km), not guessed from the connection */
+  @Prop({ type: Boolean }) precise?: boolean;
+  @Prop({ type: String }) page?: string;
+  @Prop({ type: Types.ObjectId }) propertyId?: Types.ObjectId;
+  @Prop({ type: String }) ip?: string;
+  /** When they opened this page */
+  @Prop({ type: Date }) since?: Date;
+  @Prop({ required: true, type: Date }) at: Date;
+}
+export type AudienceLiveDocument = AudienceLive & Document;
+export const AudienceLiveSchema = SchemaFactory.createForClass(AudienceLive);
+
+/** Each page opened, for one person's path. Removed after 30 days too */
+@Schema({ collection: 'audience_steps', versionKey: false, autoIndex: false, autoCreate: false })
+export class AudienceStep {
+  @Prop({ required: true, type: String }) visitorId: string;
+  @Prop({ type: Types.ObjectId }) userId?: Types.ObjectId;
+  @Prop({ required: true, type: String }) page: string;
+  @Prop({ type: Types.ObjectId }) propertyId?: Types.ObjectId;
+  @Prop({ required: true, type: Date }) at: Date;
+}
+export type AudienceStepDocument = AudienceStep & Document;
+export const AudienceStepSchema = SchemaFactory.createForClass(AudienceStep);
+
 /** Accounts the owner left out of the numbers (test accounts) */
 @Schema({ collection: 'audience_left_out', versionKey: false })
 export class AudienceLeftOut {

@@ -154,6 +154,7 @@ const OPEN = new Set<string>([
   'PATCH /newsletter/unsubscribe',
   'POST /ai-chat/chat/guest',
   'POST /audience/acts',
+  'POST /audience/here',
   'POST /auth/apple',
   'POST /auth/check-email',
   'POST /auth/forgot-password',

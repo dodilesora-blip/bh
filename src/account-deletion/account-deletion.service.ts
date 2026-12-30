@@ -238,6 +238,8 @@ export class AccountDeletionService {
     await this.step('audience', async () => {
       const seen = await this.connection.collection('audience_visitors').distinct('visitorId', { userId: id });
       await this.connection.collection('audience_events').deleteMany({ $or: [{ userId: id }, { visitorId: { $in: seen } }] });
+      await this.connection.collection('audience_live').deleteMany({ $or: [{ userId: id }, { visitorId: { $in: seen } }] });
+      await this.connection.collection('audience_steps').deleteMany({ $or: [{ userId: id }, { visitorId: { $in: seen } }] });
       await this.connection.collection('audience_visitors').deleteMany({ userId: id });
       await this.connection.collection('audience_left_out').deleteMany({ userId: id });
     });

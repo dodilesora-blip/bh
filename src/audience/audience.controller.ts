@@ -4,7 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt.auth.guard';
 import { Public, Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { UserRole } from '../users/schemas/user.schema';
-import { AudienceReportDto, AudienceTrackDto, LeaveOutDto } from './audience.dto';
+import { AudienceHereDto, AudienceLiveDto, AudienceReportDto, AudienceTrackDto, LeaveOutDto } from './audience.dto';
 import { AudienceService } from './audience.service';
 
 @ApiTags('Audience')
@@ -21,6 +21,27 @@ export class AudienceController {
   async track(@Body() dto: AudienceTrackDto, @Req() req: any, @Headers('user-agent') ua?: string): Promise<void> {
     await this.audience.track(dto, req.user ?? null, ua);
   }
+
+  // No limit of its own: phones behind one mobile network share an address
+  @Post('here')
+  @Public()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'The page a visitor has open, for those who accepted it' })
+  async here(@Body() dto: AudienceHereDto, @Req() req: any, @Headers('user-agent') ua?: string): Promise<void> {
+    await this.audience.here(dto, req.user ?? null, ua, req.ip);
+  }
+
+  @Get('live')
+  @ApiBearerAuth()
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Who is here now, or was lately' })
+  live(@Query() q: AudienceLiveDto) { return this.audience.live(q.minutes ?? 60); }
+
+  @Get('live/:visitorId')
+  @ApiBearerAuth()
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'What one person did in the last 30 days' })
+  path(@Param('visitorId') visitorId: string) { return this.audience.path(visitorId); }
 
   @Get('report')
   @ApiBearerAuth()

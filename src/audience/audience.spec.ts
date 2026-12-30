@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
-import { AudienceReportDto, AudienceTrackDto } from './audience.dto';
+import { cleanIp, cleanPage, onePerPerson } from './audience.live';
+import { AudienceHereDto, AudienceReportDto, AudienceTrackDto } from './audience.dto';
+import { AudienceService } from './audience.service';
 import { AudienceEventSchema, AudienceLeftOutSchema, AudienceVisitorSchema } from './audience.schemas';
 import { Act, buildReport, DAY, Person, startOf, tidy } from './audience.report';
 import { countryCode, phoneCountry, signInPlace, deviceOf, isBot, isInside, servicesOf, wasRealSearch, word } from './audience.rules';
@@ -124,5 +126,68 @@ describe('what the website and the app send is accepted', () => {
   it('the page’s filters', async () => {
     await expect(read(AudienceReportDto, { from: '2026-11-27', to: '2026-12-26', country: 'abroad', city: 'Paris', device: 'web', service: 'student' }, 'query')).resolves.toBeDefined();
     await expect(read(AudienceReportDto, { from: '2026-11-27', to: '2026-12-26', country: 'CM' }, 'query')).resolves.toBeDefined();
+  });
+});
+
+describe('the live view', () => {
+  it('keeps nothing private from the address of a page', () => {
+    expect(['/fr/trips/66f0a1b2c3d4e5f6a7b8c9d0', '/en', '/fr/auth/reset-password/abcdefgh?token=x', '/en/wishlists/shared/abc', '(tabs)/index', 'property/[id]', '/fr/rent/yaounde/bastos', '/en/reserve/x?phone=690000000'].map(cleanPage))
+      .toEqual(['/trips/:id', '/', '/auth/reset-password/:id', '/wishlists/shared/:id', '/', '/property/:id', '/rent/yaounde/bastos', '/reserve/x']);
+  });
+  it('reads real internet addresses only', () => {
+    expect(['::ffff:41.202.1.2', '2a01:cb00::1', '127.0.0.1', '10.0.0.4', '::1', 'x', undefined].map(cleanIp)).toEqual(['41.202.1.2', '2a01:cb00::1', undefined, undefined, undefined, undefined, undefined]);
+  });
+  it('shows a person once, where they were last, and never those left out', () => {
+    const at = (m: number) => new Date(Date.UTC(2026, 11, 29, 12, m));
+    const got = onePerPerson(
+      [{ visitorId: 'phone', userId: 'u1', at: at(1), page: '/' }, { visitorId: 'pc', userId: 'u1', at: at(5), page: '/rent' }, { visitorId: 'team', userId: 'u2', at: at(6) }],
+      [{ visitorId: 'pc', at: at(9) }, { visitorId: 'old', at: at(3) }], new Set(['u2']));
+    expect(got.map((x) => x.visitorId)).toEqual(['pc', 'old']);
+  });
+  it('accepts the page a visitor is on and nothing else', async () => {
+    const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true, transformOptions: { enableImplicitConversion: true } });
+    const ok = { visitorId: 'a'.repeat(20), device: 'web', page: '/fr' };
+    const try_ = (v: object) => pipe.transform(v, { type: 'body', metatype: AudienceHereDto }).then(() => true, () => false);
+    expect(await Promise.all([try_(ok), try_({ ...ok, ip: '1.1.1.1' }), try_({ ...ok, page: undefined }), try_({ ...ok, lat: 200 })])).toEqual([true, false, false, false]);
+  });
+});
+
+describe('recording the page someone is on', () => {
+  const setup = () => {
+    let row: any = null; const steps: any[] = []; const made: any[] = []; const writes: any[] = [];
+    const collection = { createIndex: async (k: any, o: any) => { made.push([k, o]); } };
+    const now = {
+      collection,
+      findOneAndUpdate: (_: any, u: any) => ({ lean: async () => { writes.push(u); const had = row; row = { ...u.$setOnInsert, ...had, ...u.$set }; Object.keys(u.$unset ?? {}).forEach((k) => delete row[k]); return had; } }),
+      updateOne: async (_: any, u: any) => { Object.assign(row, u.$set); },
+    };
+    const svc = new AudienceService({} as any, {} as any, {} as any, now as any, { collection, create: async (x: any) => { steps.push(x); } } as any, {} as any);
+    return { svc, steps, made, writes, row: () => row };
+  };
+  const ua = 'Mozilla/5.0 (Linux; Android 14) Chrome/140';
+  const on = (page: string, more = {}) => ({ visitorId: 'a'.repeat(20), device: 'web' as const, page, city: 'Douala', ...more });
+  it('adds a step when the page changes, not every minute', async () => {
+    const t = setup();
+    await t.svc.here(on('/fr'), null, ua, '41.202.1.2');
+    await t.svc.here(on('/fr'), null, ua, '41.202.1.2');
+    await t.svc.here(on('/fr/rent/douala'), null, ua, '41.202.1.3');
+    expect(t.steps.map((x) => x.page)).toEqual(['/', '/rent/douala']);
+    expect(t.row()).toMatchObject({ page: '/rent/douala', ip: '41.202.1.3', city: 'Douala' });
+    // A field in two parts of one update is refused by the database
+    t.writes.forEach((u) => { const k = [u.$set, u.$unset, u.$setOnInsert].flatMap((x) => Object.keys(x ?? {})); expect(new Set(k).size).toBe(k.length); });
+  });
+  it('forgets the account after signing out, and sets the 30 day removal', async () => {
+    const t = setup();
+    await t.svc.here(on('/fr'), { _id: '66f0a1b2c3d4e5f6a7b8c9d0', role: 'member' }, ua, '41.202.1.2');
+    expect(String(t.row().userId)).toBe('66f0a1b2c3d4e5f6a7b8c9d0');
+    await t.svc.here(on('/fr'), null, ua, '41.202.1.2');
+    expect(t.row().userId).toBeUndefined();
+    expect(t.made.filter(([, o]) => o?.expireAfterSeconds === 30 * 86_400).length).toBe(2);
+  });
+  it('never records the team or robots', async () => {
+    const t = setup();
+    await t.svc.here(on('/fr'), { _id: '66f0a1b2c3d4e5f6a7b8c9d0', role: 'admin' }, ua, '41.202.1.2');
+    await t.svc.here(on('/fr'), null, 'Googlebot/2.1', '41.202.1.2');
+    expect([t.row(), t.steps.length]).toEqual([null, 0]);
   });
 });
