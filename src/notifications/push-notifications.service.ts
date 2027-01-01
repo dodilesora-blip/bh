@@ -13,6 +13,9 @@ const dynamicImport = new Function('modulePath', 'return import(modulePath)') as
   modulePath: string,
 ) => Promise<any>;
 
+/** One phone, with its own words when they differ from the others' */
+export interface PushTo { userId: string; token: string; own?: { title: string; body: string; data?: Record<string, any> } }
+
 @Injectable()
 export class PushNotificationsService implements OnModuleInit {
   private readonly logger = new Logger(PushNotificationsService.name);
@@ -71,26 +74,24 @@ export class PushNotificationsService implements OnModuleInit {
    * nothing at all went out, so the caller can try the same phones again later.
    */
   async sendMany(
-    phones: { userId: string; token: string }[],
+    phones: PushTo[],
     payload: { title: string; body: string; data?: Record<string, any> },
     pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
   ): Promise<{ tickets: { id: string; token: string }[]; failed: number; gone: number; why?: string; unreachable?: boolean }> {
     const out = { tickets: [] as { id: string; token: string }[], failed: 0, gone: 0 } as { tickets: { id: string; token: string }[]; failed: number; gone: number; why?: string; unreachable?: boolean };
     const good = phones.filter((p) => this.ExpoClass.isExpoPushToken(p.token));
     out.failed += phones.length - good.length;
-    const title = cleanTitle(payload.title) || payload.title;
-    const body = shortBody(payload.body);
-
     // The number on each app icon, ten people at a time
     const badges = new Map<string, number | undefined>();
     const people = [...new Set(good.map((p) => p.userId))];
     for (let i = 0; i < people.length; i += 10) {
       await Promise.all(people.slice(i, i + 10).map(async (id) => { badges.set(id, await this.unreadTotal(id)); }));
     }
-    const messages = good.map(({ userId, token }): ExpoPushMessage => {
+    const messages = good.map(({ userId, token, own }): ExpoPushMessage => {
+      const { title: raw, body, data } = own ?? payload;
       const badge = badges.get(userId);
       return {
-        to: token, sound: 'default', title, body, data: payload.data ?? {}, channelId: channelFor(payload.data?.type),
+        to: token, sound: 'default', title: cleanTitle(raw) || raw, body: shortBody(body), data: data ?? {}, channelId: channelFor(data?.type),
         // "normal" waits for the phone to wake up: a message to everyone should arrive now
         priority: 'high',
         ...(typeof badge === 'number' ? { badge } : {}),

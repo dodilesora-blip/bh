@@ -18,6 +18,11 @@ export class Broadcast {
   @Prop({ type: String }) link?: string;
   @Prop({ type: String, required: true }) type: string;
   @Prop({ type: Object }) metadata?: Record<string, any>;
+  /** A big day of the calendar (event-calendar.ts): its words for each language and kind of account */
+  @Prop({ type: String }) event?: string;
+  @Prop({ type: Object }) texts?: Record<string, any>;
+  /** After this, the rest isn't sent: nobody wants a Christmas message on the 27th */
+  @Prop({ type: Date }) until?: Date;
 
   @Prop({ type: String, required: true }) target: string;
   @Prop({ type: String }) role?: string;

@@ -7,8 +7,9 @@ import { Model, Types } from 'mongoose';
 import { EmailService } from '../email/email.service';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { AdminAudienceDto, AdminNotifChannel, AdminNotifTarget, AdminSendNotificationDto } from './dto/admin-send-notification.dto';
+import { firstName, isOwner, langOf, withName, Words } from './event-calendar';
 import { NotificationsGateway } from './notifications.gateway';
-import { PushNotificationsService } from './push-notifications.service';
+import { PushNotificationsService, type PushTo } from './push-notifications.service';
 import { Broadcast, BroadcastDocument } from './schemas/broadcast.schema';
 import { Notification, NotificationDocument, NotificationType } from './schemas/notification.schema';
 
@@ -21,6 +22,20 @@ const GIVE_UP_MS = 3 * 24 * 60 * MIN;
 /** Emails held back by the provider's daily limit get longer: a part goes out each day */
 const GIVE_UP_EMAIL_MS = 14 * 24 * 60 * MIN;
 const MAX_TRIES = 12;
+/** On the email provider's free plan (100 a day), most are kept for sign-up codes and bookings */
+const FREE_PLAN_MAX = 50;
+
+export interface EventTexts { fr: Words; en: Words; ownerFr?: Words; ownerEn?: Words; art?: string }
+/** The words for one person: their language, their kind of account, their first name */
+export function wordsFor(t: EventTexts, u: { name?: string; role?: string; appLanguage?: string }): Words & { lang: 'fr' | 'en'; owner: boolean } {
+  const lang = langOf(u.appLanguage);
+  const owner = isOwner(u.role);
+  const w = (owner && (lang === 'fr' ? t.ownerFr : t.ownerEn)) || t[lang];
+  const name = firstName(u.name);
+  return { title: withName(w.title, name), message: withName(w.message, name), more: w.more && withName(w.more, name), lang, owner };
+}
+/** A page that exists in the app and on the website */
+const pageFor = (owner: boolean) => (owner ? '/hosting' : '/explore');
 
 /** Real addresses only: made-up test ones bounce, which gets the good ones sent to spam */
 export const REAL_EMAIL = [
@@ -77,6 +92,12 @@ export class BroadcastService {
     return { ...who, emailNotifications: { $ne: false }, $and: REAL_EMAIL };
   }
 
+  /** Who a stage writes to. Messages for a big day also leave out those who turned "Tips and offers" off. */
+  private reach(b: any, how: 'phone' | 'email') {
+    const who = how === 'phone' ? this.withPhone(this.who(b)) : this.withEmail(this.who(b));
+    return b.event ? { ...who, 'notificationPrefs.offers': { $ne: false } } : who;
+  }
+
   /** How many people, phones and email addresses a message would reach */
   async audience(dto: AdminAudienceDto): Promise<{ people: number; phones: number; emails: number }> {
     const who = this.who(dto);
@@ -124,6 +145,27 @@ export class BroadcastService {
     return this.view(made.toObject(), false);
   }
 
+  /** The message of a big day, to everyone (or to one person, as a test). False when it was already sent. */
+  async startEvent(e: { event: string; texts: EventTexts; until: Date; requestId?: string; only?: string }): Promise<boolean> {
+    if (e.requestId && (await this.broadcasts.findOne({ requestId: e.requestId }).lean())) return false;
+    const to = e.only ? { target: AdminNotifTarget.USERS, userIds: [new Types.ObjectId(e.only)] } : { target: AdminNotifTarget.ALL };
+    const as = { ...to, event: e.event };
+    const [people, emails, tokens] = await Promise.all([
+      this.users.countDocuments(this.who(to)), this.users.countDocuments(this.reach(as, 'email')), this.users.distinct('pushTokens.token', this.reach(as, 'phone')),
+    ]);
+    try {
+      await this.broadcasts.create({
+        ...as, requestId: e.requestId, site: this.site, texts: e.texts, until: e.until, title: withName(e.texts.fr.title, ''), message: withName(e.texts.fr.message, ''),
+        type: NotificationType.SYSTEM, metadata: { event: e.event }, channel: AdminNotifChannel.BOTH, stage: 'list', lockedUntil: new Date(0), people, phones: tokens.length, emails,
+      } as any);
+    } catch (err: any) {
+      if (err?.code === 11000) return false;
+      throw err;
+    }
+    setImmediate(() => void this.work());
+    return true;
+  }
+
   async recent() {
     const rows = await this.broadcasts.find({}).sort({ createdAt: -1 }).limit(10).lean();
     return rows.map((r) => this.view(r));
@@ -142,9 +184,9 @@ export class BroadcastService {
   }
 
   private view(b: any, already?: boolean) {
-    const { _id, title, message, link, target, role, channel, status, stage, why, resumeAt, people, phones, phonesSent, phonesFailed, phonesGone, phoneWhy, emails, emailsSent, emailsFailed, createdAt, endedAt } = b;
+    const { event, _id, title, message, link, target, role, channel, status, stage, why, resumeAt, people, phones, phonesSent, phonesFailed, phonesGone, phoneWhy, emails, emailsSent, emailsFailed, createdAt, endedAt } = b;
     return {
-      id: String(_id), title, message, link, target, role, channel, status, stage, why: why ?? undefined, resumeAt: resumeAt ?? undefined, people, phones, phonesSent, phonesFailed, phonesGone, phoneWhy, emails, emailsSent, emailsFailed, createdAt, endedAt,
+      id: String(_id), event, title, message, link, target, role, channel, status, stage, why: why ?? undefined, resumeAt: resumeAt ?? undefined, people, phones, phonesSent, phonesFailed, phonesGone, phoneWhy, emails, emailsSent, emailsFailed, createdAt, endedAt,
       // The app's admin page reads this one
       sent: people, ...(already !== undefined && { already }),
     };
@@ -187,7 +229,7 @@ export class BroadcastService {
     const id = start._id;
     let b = start;
     try {
-      if (Date.now() - new Date(b.createdAt).getTime() > (b.stage === 'email' ? GIVE_UP_EMAIL_MS : GIVE_UP_MS)) {
+      if (this.over(b) || Date.now() - new Date(b.createdAt).getTime() > (b.stage === 'email' ? GIVE_UP_EMAIL_MS : GIVE_UP_MS)) {
         await this.note(id, owner, { status: 'failed', why: 'too_late', endedAt: new Date(), tickets: [] });
         return;
       }
@@ -214,6 +256,8 @@ export class BroadcastService {
     }
   }
 
+  private over = (b: any) => !!b.until && Date.now() > new Date(b.until).getTime();
+
   /** The people of this stage, a group at a time, starting after the last one handled */
   private async *groups(filter: Record<string, any>, after: any, size: number, fields: string): AsyncGenerator<any[]> {
     let last = after ?? null;
@@ -228,15 +272,19 @@ export class BroadcastService {
   /** The message in everyone's notifications, in the app and on the site */
   private async fillLists(b: any, owner: string) {
     const broadcastId = String(b._id);
-    for await (const rows of this.groups(this.who(b), b.after, 500, '_id')) {
+    for await (const rows of this.groups(this.who(b), b.after, 500, '_id name role appLanguage')) {
       const ids = rows.map((u) => u._id);
       // After a restart, part of this group may have it already
       const had = new Set((await this.notifications.find({ userId: { $in: ids }, 'metadata.broadcastId': broadcastId }).select('userId').lean().exec()).map((n: any) => String(n.userId)));
-      const fresh = ids.filter((i) => !had.has(String(i)));
+      const fresh = rows.filter((u) => !had.has(String(u._id)));
       if (fresh.length) {
-        const saved = await this.notifications.insertMany(fresh.map((userId) => ({
-          userId, type: b.type, title: b.title, message: b.message, link: b.link, metadata: { ...(b.metadata ?? {}), sentByAdmin: String(b.adminId), broadcastId },
-        })));
+        const saved = await this.notifications.insertMany(fresh.map((u) => {
+          const w = b.texts && wordsFor(b.texts, u);
+          return {
+            userId: u._id, type: b.type, title: w?.title ?? b.title, message: w?.message ?? b.message, link: w ? pageFor(w.owner) : b.link,
+            metadata: { ...(b.metadata ?? {}), ...(b.adminId && { sentByAdmin: String(b.adminId) }), broadcastId },
+          };
+        }));
         saved.forEach((n: any) => { try { this.gateway.sendNotificationToUser(String(n.userId), n.toObject()); } catch { /* they'll see it when they open it */ } });
       }
       await this.note(b._id, owner, { after: ids[ids.length - 1] });
@@ -245,9 +293,14 @@ export class BroadcastService {
 
   private async sendPushes(b: any, owner: string) {
     const seen = new Set<string>();
-    for await (const rows of this.groups(this.withPhone(this.who(b)), b.after, 100, '_id pushTokens')) {
-      const phones: { userId: string; token: string }[] = [];
-      rows.forEach((u) => (u.pushTokens ?? []).forEach((t: any) => { if (!seen.has(t.token)) { seen.add(t.token); phones.push({ userId: String(u._id), token: t.token }); } }));
+    for await (const rows of this.groups(this.reach(b, 'phone'), b.after, 100, '_id pushTokens name role appLanguage')) {
+      if (this.over(b)) throw new Later('too_late', 0);
+      const phones: PushTo[] = [];
+      rows.forEach((u) => {
+        const w = b.texts && wordsFor(b.texts, u);
+        const own = w && { title: w.title, body: w.message, data: { route: pageFor(w.owner), type: b.type, event: b.event } };
+        (u.pushTokens ?? []).forEach((t: any) => { if (!seen.has(t.token)) { seen.add(t.token); phones.push({ userId: String(u._id), token: t.token, own }); } });
+      });
       const r = await this.push.sendMany(phones, { title: b.title, body: b.message, data: { route: b.link, type: b.type } });
       // Nothing went out: the same group is tried again in a moment
       if (r.unreachable) throw new Later('provider', 2 * MIN);
@@ -258,13 +311,18 @@ export class BroadcastService {
   }
 
   private async sendEmails(b: any, owner: string) {
-    const filter = this.withEmail(this.who(b));
+    const filter = this.reach(b, 'email');
     let after = b.after;
-    let size = 100;
+    // For a big day, a small group first: the provider's answer says whether it's the free plan
+    let size = b.event ? 10 : 100;
+    let sent = b.emailsSent ?? 0;
     for (;;) {
-      const { value: rows } = await this.groups(filter, after, size, '_id email name appLanguage').next();
+      if (this.over(b)) throw new Later('too_late', 0);
+      const { value: rows } = await this.groups(filter, after, size, '_id email name role appLanguage').next();
       if (!rows) return;
-      const r = await this.email.sendAdminNotificationBatch(rows, { title: b.title, message: b.message, link: b.link }, String(b._id));
+      const r = await this.email.sendAdminNotificationBatch(rows, b.texts
+        ? (p: any) => { const w = wordsFor(b.texts, p); return { ...w, art: b.texts.art, link: pageFor(w.owner) }; }
+        : { title: b.title, message: b.message, link: b.link }, String(b._id));
       // Less than a full group is left for today: use it up with small ones before waiting
       if ((r.wait === 'daily' || r.wait === 'monthly') && size > 10) { size = 10; continue; }
       if (r.wait === 'daily') throw new Later('daily_limit', 60 * MIN);
@@ -272,6 +330,11 @@ export class BroadcastService {
       if (r.wait) throw new Later(r.why ?? 'provider', 3 * MIN);
       after = rows[rows.length - 1]._id;
       await this.note(b._id, owner, { after }, { $inc: { emailsSent: r.sent, emailsFailed: r.failed } });
+      sent += r.sent;
+      if (b.event) {
+        if (r.usedToday === undefined) size = 100;
+        else if (sent >= FREE_PLAN_MAX || r.usedToday >= FREE_PLAN_MAX) { await this.note(b._id, owner, { why: 'free_plan' }); return; }
+      }
       // The provider takes a few requests a second
       await this.pause(700);
     }

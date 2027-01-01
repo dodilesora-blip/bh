@@ -6,7 +6,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Resend } from 'resend';
 import { User, UserDocument } from '../users/schemas/user.schema';
-import { body as emailBody, esc as escHtml, frame, Parts } from './email-kit';
+import { body as emailBody, esc as escHtml, frame, type Art, Parts } from './email-kit';
 import { HostEmailData, HostEmailKind, hostEmail } from './host-emails';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -71,6 +71,9 @@ interface PropertyWarningTemplateParams extends BaseTemplateParams {
  * that address has its app in French (users.appLanguage), English otherwise, including
  * for addresses that aren't an account, like newsletter sign-ups.
  */
+/** A message written for one person: their language, their kind of account, their name */
+export interface EventMail { title: string; message: string; more?: string; link: string; lang: 'fr' | 'en'; owner: boolean; art?: string }
+
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -924,17 +927,23 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
    * provider is down, or the plan's limit for the day or the month is reached).
    */
   async sendAdminNotificationBatch(
-    people: { email: string; name?: string; appLanguage?: string }[],
-    mail: { title: string; message: string; link?: string },
+    people: { email: string; name?: string; appLanguage?: string; role?: string }[],
+    /** The same words for all, or a function that writes them for each person */
+    mail: { title: string; message: string; link?: string } | ((p: { name?: string; appLanguage?: string; role?: string }) => EventMail),
     key: string,
     pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
-  ): Promise<{ sent: number; failed: number; wait?: 'daily' | 'monthly' | 'later'; why?: string }> {
+  ): Promise<{ sent: number; failed: number; wait?: 'daily' | 'monthly' | 'later'; why?: string; usedToday?: number }> {
     const from = this.configService.get<string>('FROM_EMAIL', 'HoroHouse <onboarding@resend.dev>');
     // Sent from a developer's computer, the links would lead to that computer
     const local = /^https?:\/\/(localhost|127\.)/.test(this.frontendUrl) ? this.frontendUrl : '';
     const fix = (s?: string) => (local && s ? s.split(local).join('https://www.horohouse.com') : s ?? '');
-    const mails: { from: string; to: string; subject: string; text: string; html: string }[] = [];
+    const mails: { from: string; to: string; subject: string; text: string; html: string; headers?: Record<string, string> }[] = [];
     for (const p of people) {
+      if (typeof mail === 'function') {
+        const m = this.eventMail(p.email, mail(p));
+        mails.push({ ...m, from, text: fix(m.text), html: fix(m.html) });
+        continue;
+      }
       const t: T = (en, fr) => (p.appLanguage === 'fr' ? fr : en);
       const m = this.adminMail(t, p.email, await this.greetName(p.email, p.name), mail.title, mail.message, mail.link);
       mails.push({ from, to: m.to, subject: m.subject, text: fix(m.text), html: fix(m.html) });
@@ -944,10 +953,12 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
     let why = 'provider';
     for (let i = 0; i < 4; i++) {
       try {
-        const { data, error } = await this.getResendClient().batch.send(mails, { idempotencyKey, batchValidation: 'permissive' });
+        const { data, error, headers } = await this.getResendClient().batch.send(mails, { idempotencyKey, batchValidation: 'permissive' });
         if (!error) {
           const failed = data?.errors?.length ?? 0;
-          return { sent: mails.length - failed, failed };
+          // The provider only says how many went out today on its free plan
+          const used = headers?.['x-resend-daily-quota'];
+          return { sent: mails.length - failed, failed, ...(used !== undefined && { usedToday: Number(used) || 0 }) };
         }
         why = error.name;
         if (why === 'daily_quota_exceeded') return { sent: 0, failed: 0, wait: 'daily', why };
@@ -960,6 +971,28 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
       await pause(1500 * 2 ** i);
     }
     return { sent: 0, failed: 0, wait: 'later', why };
+  }
+
+  /** The message of a big day (notifications/event-calendar.ts), with a link to stop getting them */
+  private eventMail(to: string, m: EventMail) {
+    const t: T = (en, fr) => (m.lang === 'fr' ? fr : en);
+    const stop = `${this.apiUrl}/api/v1/event-messages/stop?email=${encodeURIComponent(to)}&token=${unsubscribeToken(to)}`;
+    const href = `${this.frontendUrl}${m.link}`;
+    const words = [m.message, m.more].filter(Boolean) as string[];
+    return {
+      to,
+      subject: m.title,
+      text: `${m.title}\n\n${words.join('\n\n')}\n\n${href}\n\n${this.signoff(t)}\n\n${t('Stop these messages', 'Ne plus recevoir ces messages')}: ${stop}`,
+      html: this.page(t, {
+        art: m.art as Art, title: escHtml(m.title), intro: words.map(escHtml).join('<br/><br/>'),
+        cta: { href, label: m.owner ? t('Open my space', 'Ouvrir mon espace') : t('See the homes', 'Voir les logements') },
+        outro: this.signoff(t),
+      }, {
+        preheader: escHtml(m.message),
+        reason: `${t('You get this because you have a HoroHouse account.', 'Vous recevez ce message car vous avez un compte HoroHouse.')} <a href="${stop}" style="color:#5B6475;">${t('Stop these messages', 'Ne plus recevoir ces messages')}</a>`,
+      }),
+      headers: { 'List-Unsubscribe': `<${stop}>` },
+    };
   }
 
   private buildAdminNotificationTemplate(p: BaseTemplateParams & {

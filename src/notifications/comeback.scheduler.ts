@@ -4,6 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Property, ApprovalStatus } from '../properties/schemas/property.schema';
+import { isEventDay } from './event-calendar';
 import { PushNotificationsService } from './push-notifications.service';
 
 /**
@@ -88,6 +89,8 @@ export class ComebackScheduler {
   @Cron('0 11 * * *', { name: 'comeback-pushes', timeZone: 'Africa/Douala' })
   async run(): Promise<void> {
     if ((process.env.COMEBACK_PUSHES ?? '').toLowerCase() === 'off') return;
+    // That day everyone already gets a message (event-calendar.ts)
+    if (isEventDay(new Date())) return;
     if (this.running) return;
     this.running = true;
     try {

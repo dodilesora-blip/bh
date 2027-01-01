@@ -5,6 +5,7 @@ import { Model, Types } from 'mongoose';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Property, ListingType, ApprovalStatus } from '../properties/schemas/property.schema';
 import { Booking, BookingStatus } from '../bookings/schema/booking.schema';
+import { isEventDay } from './event-calendar';
 import { PushNotificationsService } from './push-notifications.service';
 import { listingCoverUrl } from './push-image';
 
@@ -66,6 +67,8 @@ export class ListingNudgeScheduler {
   @Cron('0 18 * * *', { name: 'listing-nudges', timeZone: 'Africa/Douala' })
   async run(): Promise<void> {
     if ((process.env.LISTING_NUDGES ?? '').toLowerCase() === 'off') return;
+    // That day everyone already gets a message (event-calendar.ts)
+    if (isEventDay(new Date())) return;
     if (this.running) return;
     this.running = true;
     try {

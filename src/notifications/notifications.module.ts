@@ -10,6 +10,9 @@ import { PushNotificationsService } from './push-notifications.service';
 import { ListingNudgeScheduler } from './listing-nudge.scheduler';
 import { ComebackScheduler } from './comeback.scheduler';
 import { BroadcastService } from './broadcast.service';
+import { EventMessagesController } from './event-messages.controller';
+import { EventMessagesService } from './event-messages.service';
+import { EventSetting, EventSettingSchema } from './schemas/event-setting.schema';
 import { Broadcast, BroadcastSchema } from './schemas/broadcast.schema';
 import { Notification, NotificationSchema } from './schemas/notification.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
@@ -23,6 +26,7 @@ import { EmailModule } from '../email/email.module';
     MongooseModule.forFeature([
       { name: Notification.name, schema: NotificationSchema },
       { name: Broadcast.name, schema: BroadcastSchema },
+      { name: EventSetting.name, schema: EventSettingSchema },
       { name: User.name, schema: UserSchema },
       // Listing photo on pushes + the "homes are going fast" reminder
       { name: Property.name, schema: PropertySchema },
@@ -56,7 +60,7 @@ import { EmailModule } from '../email/email.module';
       inject: [ConfigService],
     }),
   ],
-  controllers: [NotificationsController],
+  controllers: [NotificationsController, EventMessagesController],
   providers: [
     NotificationsService,
     NotificationsGateway,
@@ -64,6 +68,7 @@ import { EmailModule } from '../email/email.module';
     ListingNudgeScheduler,
     ComebackScheduler,
     BroadcastService,
+    EventMessagesService,
   ],
   exports: [
     NotificationsService,

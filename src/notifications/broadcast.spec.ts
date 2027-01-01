@@ -186,3 +186,37 @@ describe('emails', () => {
     expect(b.send).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('the message of a big day', () => {
+  const texts = { fr: { title: 'Joyeux Noël{name} !', message: 'Bonnes fêtes' }, en: { title: 'Merry Christmas{name}!', message: 'Enjoy' }, ownerFr: { title: 'Merci{name}', message: 'Merci d’accueillir' } };
+  const soon = () => new Date(Date.now() + 3_600_000);
+
+  it('everyone gets their own words, and only once', async () => {
+    const users = people(3).map((u, i) => ({ ...u, ...[{}, { appLanguage: 'en', name: 'Bob' }, { role: 'host' }][i] }));
+    const { s, notes, push, jobs } = build(users);
+    expect(await s.startEvent({ event: 'christmas', requestId: 'event-christmas-2027', texts, until: soon() })).toBe(true);
+    await settle(s);
+    expect(await s.startEvent({ event: 'christmas', requestId: 'event-christmas-2027', texts, until: soon() })).toBe(false);
+    expect(push.sendMany.mock.calls[0][0].map((p: any) => [p.own.title, p.own.data.route])).toEqual([['Joyeux Noël, Ana !', '/explore'], ['Merry Christmas, Bob!', '/explore'], ['Merci, Ana', '/hosting']]);
+    expect(notes.map((n) => n.title)).toEqual(['Joyeux Noël, Ana !', 'Merry Christmas, Bob!', 'Merci, Ana']);
+    expect(jobs[0].status).toBe('done');
+  });
+
+  it('what is left at midnight is not sent the next day', async () => {
+    const { s, jobs, email } = build(people(5), { email: { sendAdminNotificationBatch: jest.fn(async () => ({ sent: 0, failed: 0, wait: 'daily' })) } });
+    await s.startEvent({ event: 'christmas', texts, until: soon() });
+    await settle(s);
+    expect(jobs[0]).toMatchObject({ status: 'waiting', why: 'daily_limit' });
+    const asked = email.sendAdminNotificationBatch.mock.calls.length;
+    jobs[0].until = new Date(0); jobs[0].resumeAt = new Date(0);
+    await s.work();
+    expect(jobs[0]).toMatchObject({ status: 'failed', why: 'too_late' });
+    expect(email.sendAdminNotificationBatch).toHaveBeenCalledTimes(asked);
+  });
+
+  it('on the free email plan, most of the day’s emails are kept for codes and bookings', async () => {
+    const run = async (answer: any) => { const b = build(people(250), { email: { sendAdminNotificationBatch: async (r: any[]) => ({ sent: r.length, failed: 0, ...answer }) } }); await b.s.startEvent({ event: 'x', texts, until: soon() }); await settle(b.s); return b.jobs[0]; };
+    expect(await run({ usedToday: 5 })).toMatchObject({ status: 'done', emailsSent: 50, why: 'free_plan' });
+    expect(await run({})).toMatchObject({ status: 'done', emailsSent: 250 });
+  });
+});
