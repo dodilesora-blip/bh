@@ -162,7 +162,7 @@ export class PropertiesService implements OnModuleInit {
    * which shows the reason and an "Edit listing" button when it was refused.
    * Never blocks the decision: a failure is only logged.
    */
-  private async notifyReviewDecision(listing: any, approved: boolean, reason?: string): Promise<void> {
+  private async notifyReviewDecision(listing: any, approved: boolean, reason?: string, forHost = false): Promise<void> {
     if (!this.notifications || !listing) return;
     const id = String(listing._id ?? '');
     const title = String(listing.title ?? '').trim() || 'Your listing';
@@ -171,13 +171,18 @@ export class PropertiesService implements OnModuleInit {
       .filter((p, i, all) => Types.ObjectId.isValid(p) && all.indexOf(p) === i);
 
     const why = reason?.trim();
-    const en = approved
+    // Set up by the team: approved, but it's the host who puts it online
+    const en = approved && forHost
+      ? { title: 'Your home is ready to publish', message: `"${title}" was approved. Check it and tap Publish to open it to guests.` }
+      : approved
       ? { title: 'Your listing is live', message: `"${title}" was approved. Guests can now find it.` }
       : {
           title: 'Your listing wasn’t approved',
           message: `"${title}" needs changes${why ? `: ${why}` : '.'} Edit it and we’ll check it again.`,
         };
-    const fr = approved
+    const fr = approved && forHost
+      ? { title: 'Votre logement est prêt à être publié', message: `« ${title} » a été approuvée. Vérifiez-la et touchez Publier pour l’ouvrir aux voyageurs.` }
+      : approved
       ? { title: 'Votre annonce est en ligne', message: `« ${title} » a été approuvée. Les voyageurs peuvent maintenant la trouver.` }
       : {
           title: 'Votre annonce n’a pas été approuvée',
@@ -191,7 +196,7 @@ export class PropertiesService implements OnModuleInit {
             userId,
             type: NotificationType.PROPERTY_UPDATE,
             ...en,
-            link: `/property/${id}`,
+            link: approved && forHost ? '/(tabs)/properties' : `/property/${id}`,
             // propertyId: the push carries the listing's photo
             metadata: { propertyId: id, kind: approved ? 'listing_approved' : 'listing_rejected', ...(why ? { reason: why } : {}) },
           } as any,
@@ -980,14 +985,16 @@ export class PropertiesService implements OnModuleInit {
   }
 
   async approveProperty(id: string, admin: User): Promise<Property> {
-    const property = await this.propertyModel.findById(id).select('ownerId agentId').lean().exec();
+    const property = await this.propertyModel.findById(id).select('ownerId agentId awaitingHostConfirmation').lean().exec();
     if (!property) throw new NotFoundException('Property not found');
     this.assertCanReview(property, admin);
+    // Set up by the team: it stays hidden until its host checks it and publishes it
+    const forHost = (property as any).awaitingHostConfirmation === true;
 
     const updated = await this.propertyModel
       .findByIdAndUpdate(
         id,
-        { approvalStatus: ApprovalStatus.APPROVED, isActive: true, $unset: { rejectionReason: '' } },
+        { approvalStatus: ApprovalStatus.APPROVED, isActive: !forHost, $unset: { rejectionReason: '' } },
         { new: true },
       )
       .populate('ownerId', 'name email phoneNumber')
@@ -998,10 +1005,10 @@ export class PropertiesService implements OnModuleInit {
     this.cacheInvalidate('featured_'); this.cacheInvalidate('home_');
     this.cacheInvalidate('recent_');
     this.logger.log(`Property ${id} approved by admin ${admin._id}`);
-    void this.notifyReviewDecision(updated, true);
+    void this.notifyReviewDecision(updated, true, undefined, forHost);
     // A host someone invited published their first listing: reward who invited them
     const ownerId = (updated as any)?.ownerId?._id ?? (updated as any)?.ownerId;
-    if (ownerId) void this.hostPlans?.onListingApproved(String(ownerId));
+    if (ownerId && !forHost) void this.hostPlans?.onListingApproved(String(ownerId));
     return updated as unknown as Property;
   }
 

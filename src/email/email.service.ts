@@ -194,7 +194,8 @@ export class EmailService {
     recipientName: string,
     homeTitle: string,
     resetToken: string | null,
-  ): Promise<void> {
+    reminder = false,
+  ): Promise<boolean> {
     const t = await this.translatorFor(recipientEmail);
     const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
     const displayName = await this.greetName(recipientEmail, recipientName);
@@ -205,21 +206,25 @@ export class EmailService {
         `Open the HoroHouse app and sign in with this email: choose your password with the link below (valid 7 days), or tap "Continue with Google" if this is a Gmail address.`,
         `Ouvrez l'application HoroHouse et connectez-vous avec cet e-mail : choisissez votre mot de passe avec le lien ci-dessous (valable 7 jours), ou touchez « Continuer avec Google » s'il s'agit d'une adresse Gmail.`,
       )
-      : t('Open the HoroHouse app and sign in to your account as usual.', "Ouvrez l'application HoroHouse et connectez-vous à votre compte comme d'habitude.");
+      : t('Open the HoroHouse app or the website and sign in to your account as usual.', "Ouvrez l'application ou le site HoroHouse et connectez-vous à votre compte comme d'habitude.");
     const intro = t(
       `The HoroHouse team has set up "${title}" for you. It isn't visible to guests yet: check the photos, price and rules, change anything you like, then tap "Publish".`,
       `L'équipe HoroHouse a préparé « ${title} » pour vous. Il n'est pas encore visible des voyageurs : vérifiez les photos, le prix et les règles, modifiez ce que vous voulez, puis touchez « Publier ».`,
     );
-    await this.safeSendMail({
+    return this.safeSendMail({
       to: recipientEmail,
-      subject: t(`Your home is ready to publish on ${this.brandName}`, `Votre logement est prêt à être publié sur ${this.brandName}`),
+      subject: reminder
+        ? t(`Reminder: your home is waiting for you on ${this.brandName}`, `Rappel : votre logement vous attend sur ${this.brandName}`)
+        : t(`Your home is ready to publish on ${this.brandName}`, `Votre logement est prêt à être publié sur ${this.brandName}`),
       text: `${this.hi(t, displayName)}\n\n${intro}\n\n${howToSignIn}${setUrl ? `\n\n${setUrl}\n\n${t('Code for the app', "Code pour l'application")}: ${resetToken}` : ''}\n\n${this.signoff(t)}`,
       html: this.page(t, {
         art: 'key',
         title: t('Your home is ready to publish', 'Votre logement est prêt à être publié'),
         intro: `${esc(this.hi(t, displayName))}<br/>${esc(intro)}`,
         callout: { tone: 'blue', text: esc(howToSignIn) },
-        cta: setUrl ? { href: setUrl, label: t('Choose my password', 'Choisir mon mot de passe') } : undefined,
+        cta: setUrl
+          ? { href: setUrl, label: t('Choose my password', 'Choisir mon mot de passe') }
+          : { href: `${this.frontendUrl}/dashboard/property`, label: t('Check my home', 'Vérifier mon logement') },
         code: setUrl && resetToken ? { label: t('Code for the app', "Code pour l'application"), value: esc(resetToken) } : undefined,
         outro: this.signoff(t),
       }),
@@ -557,7 +562,8 @@ private getResendClient(): Resend {
   return new Resend(apiKey);
 }
 
-private async safeSendMail(options: SendMailOptions): Promise<void> {
+/** Never throws. True when the email left, false when it couldn't be sent. */
+private async safeSendMail(options: SendMailOptions): Promise<boolean> {
   this.logger.log(`Sending email to: ${options.to} | Subject: ${options.subject}`);
   try {
     const resend = this.getResendClient();
@@ -573,12 +579,14 @@ private async safeSendMail(options: SendMailOptions): Promise<void> {
 
     if (error) {
       this.logger.error(`❌ Resend error: ${error.message}`);
-      return;
+      return false;
     }
 
     this.logger.log(`✅ Email sent: ${data?.id}`);
+    return true;
   } catch (error) {
     this.logger.error(`❌ Failed to send email: ${(error as Error).message}`, (error as Error).stack);
+    return false;
   }
 }
 

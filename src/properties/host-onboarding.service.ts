@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as crypto from 'crypto';
 import { User, UserDocument, UserRole, OnboardingStatus } from '../users/schemas/user.schema';
-import { Property, PropertyDocument } from './schemas/property.schema';
+import { ApprovalStatus, Property, PropertyDocument } from './schemas/property.schema';
 import { UsersService } from '../users/users.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -124,11 +124,12 @@ export class HostOnboardingService {
    * notification, plus an email with a "choose your password" link for accounts that have no
    * password yet (new ones), or a plain heads-up for the others.
    */
-  async sendToHost(propertyId: string, admin: { _id?: any; id?: any }): Promise<{ notified: boolean; emailed: boolean }> {
+  async sendToHost(propertyId: string, admin: { _id?: any; id?: any } | null, reminder = false): Promise<{ notified: boolean; emailed: boolean }> {
     if (!Types.ObjectId.isValid(propertyId)) throw new BadRequestException('Invalid listing ID');
-    const property = await this.propertyModel.findById(propertyId).select('title ownerId awaitingHostConfirmation publishedBy').lean().exec();
+    const property = await this.propertyModel.findById(propertyId).select('title ownerId awaitingHostConfirmation approvalStatus').lean().exec();
     if (!property) throw new NotFoundException('Listing not found');
     if (!(property as any).awaitingHostConfirmation) throw new BadRequestException('This listing isn’t waiting for its host');
+    if ((property as any).approvalStatus === ApprovalStatus.REJECTED) throw new BadRequestException('This listing was taken offline. Approve it first.');
 
     const host = await this.userModel.findById((property as any).ownerId).select('+password name email').exec();
     if (!host) throw new NotFoundException('Host not found');
@@ -140,12 +141,12 @@ export class HostOnboardingService {
         {
           userId: String(host._id),
           type: NotificationType.PROPERTY_UPDATE,
-          title: 'Your home is ready to publish',
+          title: reminder ? 'Your home is waiting for you' : 'Your home is ready to publish',
           message: `The HoroHouse team set up "${title}" for you. Check it and tap Publish to open it to guests.`,
           link: '/(tabs)/properties',
         } as any,
         {
-          title: 'Votre logement est prêt à être publié',
+          title: reminder ? 'Votre logement vous attend' : 'Votre logement est prêt à être publié',
           message: `L’équipe HoroHouse a préparé « ${title} » pour vous. Vérifiez-le et touchez Publier pour l’ouvrir aux voyageurs.`,
         },
       );
@@ -165,20 +166,22 @@ export class HostOnboardingService {
         await host.save();
       }
       try {
-        await this.emailService.sendHostListingInviteEmail(host.email, host.name, title, token);
-        emailed = true;
+        emailed = await this.emailService.sendHostListingInviteEmail(host.email, host.name, title, token, reminder);
       } catch (e: any) {
         this.logger.warn(`Listing-ready email failed for ${host._id}: ${e?.message}`);
       }
     }
-    this.logger.log(`Listing ${propertyId} sent to host ${host._id} by admin ${String(admin?._id ?? admin?.id)}`);
+    // The next automatic reminder counts from here
+    if (notified || emailed) await this.propertyModel.updateOne({ _id: propertyId }, { $set: { hostToldAt: new Date() } }, { timestamps: false }).exec();
+    this.logger.log(`Listing ${propertyId} sent to host ${host._id} ${reminder ? 'as a reminder' : `by admin ${String(admin?._id ?? admin?.id)}`}`);
     return { notified, emailed };
   }
 
   /** Listings the team set up that their hosts haven't confirmed yet (admin follow-up) */
   async awaitingConfirmation(): Promise<any[]> {
     return this.propertyModel
-      .find({ awaitingHostConfirmation: true })
+      // Refused ones come back here once approved again
+      .find({ awaitingHostConfirmation: true, approvalStatus: { $ne: ApprovalStatus.REJECTED } })
       .select('title city images createdAt ownerId publishedBy')
       .populate('ownerId', 'name phoneNumber email')
       .sort({ createdAt: -1 })

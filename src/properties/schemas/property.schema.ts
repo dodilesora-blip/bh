@@ -686,6 +686,14 @@ export class Property {
   @Prop({ type: Date, default: null })
   hostConfirmedAt?: Date | null;
 
+  /** When the host was last told their home is ready (by the team or by a reminder) */
+  @Prop({ type: Date, select: false })
+  hostToldAt?: Date;
+
+  /** Automatic follow-ups done: 1 and 2 are reminders to the host, 3 is the note to the team */
+  @Prop({ type: Number, select: false })
+  hostFollowUps?: number;
+
   @Prop({ default: false })
   isVerified: boolean;
 
