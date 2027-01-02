@@ -679,20 +679,12 @@ export class Property {
   @Prop({ type: Types.ObjectId, ref: 'User', default: null })
   publishedBy?: Types.ObjectId | null;
 
-  /** Filled in by the team and hidden until the owner checks it and taps "Publish" */
+  /** Filled in by the team and not online yet: its photos are still being sent, or it was left unfinished */
   @Prop({ default: false })
   awaitingHostConfirmation: boolean;
 
   @Prop({ type: Date, default: null })
   hostConfirmedAt?: Date | null;
-
-  /** When the host was last told their home is ready (by the team or by a reminder) */
-  @Prop({ type: Date, select: false })
-  hostToldAt?: Date;
-
-  /** Automatic follow-ups done: 1 and 2 are reminders to the host, 3 is the note to the team */
-  @Prop({ type: Number, select: false })
-  hostFollowUps?: number;
 
   @Prop({ default: false })
   isVerified: boolean;

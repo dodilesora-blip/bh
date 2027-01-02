@@ -194,7 +194,6 @@ export class EmailService {
     recipientName: string,
     homeTitle: string,
     resetToken: string | null,
-    reminder = false,
   ): Promise<boolean> {
     const t = await this.translatorFor(recipientEmail);
     const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -208,18 +207,16 @@ export class EmailService {
       )
       : t('Open the HoroHouse app or the website and sign in to your account as usual.', "Ouvrez l'application ou le site HoroHouse et connectez-vous à votre compte comme d'habitude.");
     const intro = t(
-      `The HoroHouse team has set up "${title}" for you. It isn't visible to guests yet: check the photos, price and rules, change anything you like, then tap "Publish".`,
-      `L'équipe HoroHouse a préparé « ${title} » pour vous. Il n'est pas encore visible des voyageurs : vérifiez les photos, le prix et les règles, modifiez ce que vous voulez, puis touchez « Publier ».`,
+      `The HoroHouse team has published "${title}" for you. Guests can find it and contact you now, and bookings and payments come to your account. Check the photos, price and rules: you can change anything, or hide it, at any time.`,
+      `L'équipe HoroHouse a publié « ${title} » pour vous. Les voyageurs peuvent déjà le trouver et vous contacter, et les réservations et paiements arrivent sur votre compte. Vérifiez les photos, le prix et les règles : vous pouvez tout modifier, ou le masquer, à tout moment.`,
     );
     return this.safeSendMail({
       to: recipientEmail,
-      subject: reminder
-        ? t(`Reminder: your home is waiting for you on ${this.brandName}`, `Rappel : votre logement vous attend sur ${this.brandName}`)
-        : t(`Your home is ready to publish on ${this.brandName}`, `Votre logement est prêt à être publié sur ${this.brandName}`),
+      subject: t(`Your home is online on ${this.brandName}`, `Votre logement est en ligne sur ${this.brandName}`),
       text: `${this.hi(t, displayName)}\n\n${intro}\n\n${howToSignIn}${setUrl ? `\n\n${setUrl}\n\n${t('Code for the app', "Code pour l'application")}: ${resetToken}` : ''}\n\n${this.signoff(t)}`,
       html: this.page(t, {
         art: 'key',
-        title: t('Your home is ready to publish', 'Votre logement est prêt à être publié'),
+        title: t('Your home is online', 'Votre logement est en ligne'),
         intro: `${esc(this.hi(t, displayName))}<br/>${esc(intro)}`,
         callout: { tone: 'blue', text: esc(howToSignIn) },
         cta: setUrl

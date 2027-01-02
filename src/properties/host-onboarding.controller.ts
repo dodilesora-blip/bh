@@ -29,7 +29,7 @@ class FindOrCreateHostDto {
 
 /**
  * Admins publishing a home for a host: find or create the host's account, create the listing
- * with POST /properties { onBehalfOf }, then send it to the host, who checks it and publishes it.
+ * with POST /properties { onBehalfOf }, then put it online and tell the host.
  */
 @ApiTags('Admin · Listings for hosts')
 @ApiBearerAuth()
@@ -48,13 +48,13 @@ export class HostOnboardingController {
 
   @Post('listings/:propertyId/send')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Tell the host their listing is ready to check and publish (notification + email)' })
+  @ApiOperation({ summary: 'Put the listing online and tell its host (notification + email)' })
   send(@Param('propertyId') propertyId: string, @Req() req: any) {
     return this.hostOnboarding.sendToHost(propertyId, req.user);
   }
 
   @Get('listings/awaiting')
-  @ApiOperation({ summary: 'Listings the team set up that their hosts haven’t published yet' })
+  @ApiOperation({ summary: 'Listings the team set up that aren’t online yet' })
   awaiting() {
     return this.hostOnboarding.awaitingConfirmation();
   }

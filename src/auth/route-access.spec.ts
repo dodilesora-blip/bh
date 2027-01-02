@@ -81,6 +81,8 @@ const OPEN = new Set<string>([
   'GET /community/stats',
   'GET /comparisons/public',
   'GET /comparisons/share/:shareToken',
+  // The link in holiday emails: needs the code made for that address
+  'GET /event-messages/stop',
   'GET /geocode/reverse',
   'GET /geocode/search',
   'GET /hall-bookings/taken/:propertyId',

@@ -162,7 +162,7 @@ export class PropertiesService implements OnModuleInit {
    * which shows the reason and an "Edit listing" button when it was refused.
    * Never blocks the decision: a failure is only logged.
    */
-  private async notifyReviewDecision(listing: any, approved: boolean, reason?: string, forHost = false): Promise<void> {
+  private async notifyReviewDecision(listing: any, approved: boolean, reason?: string): Promise<void> {
     if (!this.notifications || !listing) return;
     const id = String(listing._id ?? '');
     const title = String(listing.title ?? '').trim() || 'Your listing';
@@ -171,18 +171,13 @@ export class PropertiesService implements OnModuleInit {
       .filter((p, i, all) => Types.ObjectId.isValid(p) && all.indexOf(p) === i);
 
     const why = reason?.trim();
-    // Set up by the team: approved, but it's the host who puts it online
-    const en = approved && forHost
-      ? { title: 'Your home is ready to publish', message: `"${title}" was approved. Check it and tap Publish to open it to guests.` }
-      : approved
+    const en = approved
       ? { title: 'Your listing is live', message: `"${title}" was approved. Guests can now find it.` }
       : {
           title: 'Your listing wasn’t approved',
           message: `"${title}" needs changes${why ? `: ${why}` : '.'} Edit it and we’ll check it again.`,
         };
-    const fr = approved && forHost
-      ? { title: 'Votre logement est prêt à être publié', message: `« ${title} » a été approuvée. Vérifiez-la et touchez Publier pour l’ouvrir aux voyageurs.` }
-      : approved
+    const fr = approved
       ? { title: 'Votre annonce est en ligne', message: `« ${title} » a été approuvée. Les voyageurs peuvent maintenant la trouver.` }
       : {
           title: 'Votre annonce n’a pas été approuvée',
@@ -196,7 +191,7 @@ export class PropertiesService implements OnModuleInit {
             userId,
             type: NotificationType.PROPERTY_UPDATE,
             ...en,
-            link: approved && forHost ? '/(tabs)/properties' : `/property/${id}`,
+            link: `/property/${id}`,
             // propertyId: the push carries the listing's photo
             metadata: { propertyId: id, kind: approved ? 'listing_approved' : 'listing_rejected', ...(why ? { reason: why } : {}) },
           } as any,
@@ -396,7 +391,8 @@ export class PropertiesService implements OnModuleInit {
       if (restDto.amenities) restDto.amenities = cleanAmenities(restDto.amenities);
 
       // An admin setting the listing up for a host: it's the host's from the start (bookings,
-      // payouts, calendar and inbox all follow ownerId), approved, and hidden until they confirm.
+      // payouts, calendar and inbox all follow ownerId) and approved. It goes online as soon as
+      // its photos are in (HostOnboardingService.sendToHost): the host has nothing to confirm.
       let owner: { _id: any; role: string } = { _id: user._id, role: user.role };
       const forHost = isAdmin && !!onBehalfOf;
       if (forHost) {
@@ -751,13 +747,10 @@ export class PropertiesService implements OnModuleInit {
       // and the old reason goes (the app shows "Waiting for approval" instead)
       const resubmit = !isAdmin && (property as any).approvalStatus === ApprovalStatus.REJECTED;
 
-      // Set up by the team: only its owner can put it online, and doing so is their confirmation
+      // Set up by the team: the admin or the owner puts it online
       if ((property as any).awaitingHostConfirmation && updatePropertyDto.isActive === true) {
-        if (!isOwnerOrAgent) {
-          throw new BadRequestException('This listing is waiting for its host to check it and publish it');
-        }
         (updatePropertyDto as any).awaitingHostConfirmation = false;
-        (updatePropertyDto as any).hostConfirmedAt = new Date();
+        if (isOwnerOrAgent) (updatePropertyDto as any).hostConfirmedAt = new Date();
       }
 
       if (
@@ -985,16 +978,14 @@ export class PropertiesService implements OnModuleInit {
   }
 
   async approveProperty(id: string, admin: User): Promise<Property> {
-    const property = await this.propertyModel.findById(id).select('ownerId agentId awaitingHostConfirmation').lean().exec();
+    const property = await this.propertyModel.findById(id).select('ownerId agentId').lean().exec();
     if (!property) throw new NotFoundException('Property not found');
     this.assertCanReview(property, admin);
-    // Set up by the team: it stays hidden until its host checks it and publishes it
-    const forHost = (property as any).awaitingHostConfirmation === true;
 
     const updated = await this.propertyModel
       .findByIdAndUpdate(
         id,
-        { approvalStatus: ApprovalStatus.APPROVED, isActive: !forHost, $unset: { rejectionReason: '' } },
+        { approvalStatus: ApprovalStatus.APPROVED, isActive: true, awaitingHostConfirmation: false, $unset: { rejectionReason: '' } },
         { new: true },
       )
       .populate('ownerId', 'name email phoneNumber')
@@ -1005,10 +996,10 @@ export class PropertiesService implements OnModuleInit {
     this.cacheInvalidate('featured_'); this.cacheInvalidate('home_');
     this.cacheInvalidate('recent_');
     this.logger.log(`Property ${id} approved by admin ${admin._id}`);
-    void this.notifyReviewDecision(updated, true, undefined, forHost);
+    void this.notifyReviewDecision(updated, true);
     // A host someone invited published their first listing: reward who invited them
     const ownerId = (updated as any)?.ownerId?._id ?? (updated as any)?.ownerId;
-    if (ownerId && !forHost) void this.hostPlans?.onListingApproved(String(ownerId));
+    if (ownerId) void this.hostPlans?.onListingApproved(String(ownerId));
     return updated as unknown as Property;
   }
 

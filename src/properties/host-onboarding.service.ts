@@ -4,6 +4,7 @@ import { Model, Types } from 'mongoose';
 import * as crypto from 'crypto';
 import { User, UserDocument, UserRole, OnboardingStatus } from '../users/schemas/user.schema';
 import { ApprovalStatus, Property, PropertyDocument } from './schemas/property.schema';
+import { PropertiesService } from './properties.service';
 import { UsersService } from '../users/users.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -43,8 +44,8 @@ export interface HostForListing {
 /**
  * The HoroHouse team publishing homes for hosts who don't have the time. The listing is
  * created under the host's own account (see PropertiesService.create, onBehalfOf), so
- * bookings, payouts, calendar and inbox work as if they had published it, and it stays
- * hidden until the host checks it and taps "Publish".
+ * bookings, payouts, calendar and inbox work as if they had published it. It goes online as
+ * soon as the admin has finished it; the host is told, and has nothing to confirm.
  */
 @Injectable()
 export class HostOnboardingService {
@@ -56,6 +57,7 @@ export class HostOnboardingService {
     @Inject(forwardRef(() => UsersService)) private readonly usersService: UsersService,
     private readonly emailService: EmailService,
     private readonly notifications: NotificationsService,
+    private readonly properties: PropertiesService,
   ) {}
 
   /**
@@ -120,20 +122,23 @@ export class HostOnboardingService {
   }
 
   /**
-   * After an admin finished setting up the listing (photos included): tell the host. In-app
-   * notification, plus an email with a "choose your password" link for accounts that have no
+   * After an admin finished setting up the listing (photos included): put it online and tell the
+   * host. Calling it again only tells them again. In-app notification, plus an email with a "choose your password" link for accounts that have no
    * password yet (new ones), or a plain heads-up for the others.
    */
-  async sendToHost(propertyId: string, admin: { _id?: any; id?: any } | null, reminder = false): Promise<{ notified: boolean; emailed: boolean }> {
+  async sendToHost(propertyId: string, admin: User): Promise<{ online: boolean; notified: boolean; emailed: boolean }> {
     if (!Types.ObjectId.isValid(propertyId)) throw new BadRequestException('Invalid listing ID');
-    const property = await this.propertyModel.findById(propertyId).select('title ownerId awaitingHostConfirmation approvalStatus').lean().exec();
+    const property = await this.propertyModel.findById(propertyId).select('title ownerId awaitingHostConfirmation approvalStatus publishedBy').lean().exec();
     if (!property) throw new NotFoundException('Listing not found');
-    if (!(property as any).awaitingHostConfirmation) throw new BadRequestException('This listing isn’t waiting for its host');
+    if (!(property as any).awaitingHostConfirmation && !(property as any).publishedBy) throw new BadRequestException('This listing wasn’t set up by HoroHouse');
     if ((property as any).approvalStatus === ApprovalStatus.REJECTED) throw new BadRequestException('This listing was taken offline. Approve it first.');
 
     const host = await this.userModel.findById((property as any).ownerId).select('+password name email').exec();
     if (!host) throw new NotFoundException('Host not found');
     const title = String((property as any).title ?? '');
+
+    // Online first: a notice that fails never keeps the home hidden
+    if ((property as any).awaitingHostConfirmation) await this.properties.update(propertyId, { isActive: true } as any, admin);
 
     let notified = false;
     try {
@@ -141,13 +146,13 @@ export class HostOnboardingService {
         {
           userId: String(host._id),
           type: NotificationType.PROPERTY_UPDATE,
-          title: reminder ? 'Your home is waiting for you' : 'Your home is ready to publish',
-          message: `The HoroHouse team set up "${title}" for you. Check it and tap Publish to open it to guests.`,
+          title: 'Your home is online',
+          message: `The HoroHouse team published "${title}" for you. Guests can find it now. You can change it or hide it at any time.`,
           link: '/(tabs)/properties',
         } as any,
         {
-          title: reminder ? 'Votre logement vous attend' : 'Votre logement est prêt à être publié',
-          message: `L’équipe HoroHouse a préparé « ${title} » pour vous. Vérifiez-le et touchez Publier pour l’ouvrir aux voyageurs.`,
+          title: 'Votre logement est en ligne',
+          message: `L’équipe HoroHouse a publié « ${title} » pour vous. Les voyageurs peuvent déjà le trouver. Vous pouvez le modifier ou le masquer à tout moment.`,
         },
       );
       notified = true;
@@ -166,18 +171,16 @@ export class HostOnboardingService {
         await host.save();
       }
       try {
-        emailed = await this.emailService.sendHostListingInviteEmail(host.email, host.name, title, token, reminder);
+        emailed = await this.emailService.sendHostListingInviteEmail(host.email, host.name, title, token);
       } catch (e: any) {
         this.logger.warn(`Listing-ready email failed for ${host._id}: ${e?.message}`);
       }
     }
-    // The next automatic reminder counts from here
-    if (notified || emailed) await this.propertyModel.updateOne({ _id: propertyId }, { $set: { hostToldAt: new Date() } }, { timestamps: false }).exec();
-    this.logger.log(`Listing ${propertyId} sent to host ${host._id} ${reminder ? 'as a reminder' : `by admin ${String(admin?._id ?? admin?.id)}`}`);
-    return { notified, emailed };
+    this.logger.log(`Listing ${propertyId} published for host ${host._id} by admin ${String((admin as any)?._id)}`);
+    return { online: true, notified, emailed };
   }
 
-  /** Listings the team set up that their hosts haven't confirmed yet (admin follow-up) */
+  /** Listings the team set up that aren't online yet: left unfinished, or from before they went online by themselves */
   async awaitingConfirmation(): Promise<any[]> {
     return this.propertyModel
       // Refused ones come back here once approved again
