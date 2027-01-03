@@ -4,8 +4,13 @@ import type { CheckoutMethod, CheckoutPurpose, MomoOperator } from '../schemas/c
 export class CreateCheckoutPaymentDto {
   /** What is being paid. Omitted = booking (older app versions). */
   @IsOptional()
-  @IsIn(['booking', 'subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall'])
+  @IsIn(['booking', 'subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall', 'damage'])
   purpose?: CheckoutPurpose;
+
+  // ── Damage during a stay ────────────────────────────────────────────────
+  @ValidateIf((o: CreateCheckoutPaymentDto) => o.purpose === 'damage')
+  @IsMongoId()
+  claimId?: string;
 
   // ── Salle de fête: a part of a booking ──────────────────────────────────
   @ValidateIf((o: CreateCheckoutPaymentDto) => o.purpose === 'hall')
@@ -82,8 +87,12 @@ export class CreateCheckoutPaymentDto {
 
 /** POST /checkout/quote — what a subscription / boost costs and which ways to pay apply */
 export class CheckoutQuoteQueryDto {
-  @IsIn(['subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall'])
-  purpose!: 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall';
+  @IsIn(['subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall', 'damage'])
+  purpose!: 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall' | 'damage';
+
+  @ValidateIf((o: CheckoutQuoteQueryDto) => o.purpose === 'damage')
+  @IsMongoId()
+  claimId?: string;
 
   // ── Salle de fête: a part of a booking ──────────────────────────────────
   @ValidateIf((o: CheckoutQuoteQueryDto) => o.purpose === 'hall')

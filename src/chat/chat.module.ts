@@ -40,6 +40,6 @@ import { SupportInboxController } from './support-inbox.controller';
   ],
   controllers: [ChatController, SupportInboxController],
   providers: [ChatService, CallService, ChatGateway],
-  exports: [ChatService],
+  exports: [ChatService, ChatGateway],
 })
 export class ChatModule {}

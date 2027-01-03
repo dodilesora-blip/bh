@@ -1,7 +1,7 @@
 // Request bodies for /auth/*. These are classes (not interfaces) so the global
 // ValidationPipe actually checks them — with interfaces it lets anything through.
 import {
-  IsEmail, IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, Length, Matches, MaxLength, MinLength,
+  IsBoolean, IsEmail, IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, Length, Matches, MaxLength, MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -65,6 +65,28 @@ export class LoginEmailDto {
 
   @ApiPropertyOptional() @IsOptional() @IsObject()
   deviceInfo?: any;
+}
+
+export class LoginCodeDto {
+  /** From the TWO_FACTOR_REQUIRED answer */
+  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(100)
+  ticket: string;
+
+  @ApiProperty() @IsString() @Matches(/^\d{6}$/)
+  code: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsObject()
+  deviceInfo?: any;
+}
+
+export class TwoStepRequestDto {
+  @ApiProperty() @IsBoolean()
+  on: boolean;
+}
+
+export class TwoStepConfirmDto extends TwoStepRequestDto {
+  @ApiProperty() @IsString() @Matches(/^\d{6}$/)
+  code: string;
 }
 
 export class SendPhoneCodeRequestDto {

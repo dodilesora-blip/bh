@@ -229,6 +229,7 @@ export class NotificationsService {
     [NotificationType.VIEWING]: 'bookings',
     [NotificationType.BOOKING_REMINDER]: 'reminders',
     [NotificationType.REVIEW_REQUEST]: 'reminders',
+    [NotificationType.SAVED_SEARCH]: 'reminders',
     [NotificationType.REVIEW_RECEIVED]: 'reviews',
     [NotificationType.REVIEW_PUBLISHED]: 'reviews',
     [NotificationType.REVIEW_RESPONSE]: 'reviews',

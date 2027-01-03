@@ -23,6 +23,7 @@ import { BoostStatus, BoostType, ListingBoost, ListingBoostDocument } from '../p
 import { Wallet, WalletDocument } from '../payments/schemas/wallet.schema';
 import { Subscription, SubscriptionDocument } from '../payments/schemas/subscription.schema';
 import { SubscriptionsService } from '../payments/services/subscriptions.service';
+import { DamageClaimsService } from '../damage-claims/damage-claims.service';
 import { HostPlansService } from '../host-plans/host-plans.service';
 import { isHostPlanName, tierOf } from '../host-plans/host-plan-tiers';
 import { ListingBoostService } from '../payments/services/listing-boost.service';
@@ -43,6 +44,7 @@ const DURATIONS = [24, 168, 720];
 export interface PurchaseRequest {
   purpose: Exclude<CheckoutPurpose, 'booking'>;
   changeId?: string;
+  claimId?: string;
   orderId?: string;
   cycleId?: string;
   hallBookingId?: string;
@@ -65,7 +67,7 @@ export interface PurchaseQuote {
 }
 
 export interface QuoteView {
-  purpose: 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall';
+  purpose: 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall' | 'damage';
   amount: number;
   currency: 'XAF';
   label: string;
@@ -105,6 +107,7 @@ export class PurchaseGateway {
     private readonly rent: SplitPaymentsService,
     @Inject(forwardRef(() => HallBookingsService)) private readonly halls: HallBookingsService,
     private readonly hostPlans: HostPlansService,
+    @Inject(forwardRef(() => DamageClaimsService)) private readonly damage: DamageClaimsService,
   ) {}
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -127,6 +130,12 @@ export class PurchaseGateway {
         key: `hall:${req.hallBookingId}:${req.hallPart}`,
         purchase: { label: h.label, hallBookingId: req.hallBookingId, hallPart: req.hallPart, propertyTitle: h.propertyTitle },
       };
+    }
+
+    if (req.purpose === 'damage') {
+      if (!req.claimId || !isValidObjectId(req.claimId)) throw new BadRequestException('Demande invalide.');
+      const d = await this.damage.payable(userId, req.claimId);
+      return { ...base, amount: d.amount, key: `damage:${req.claimId}`, purchase: { label: d.label, propertyTitle: d.propertyTitle, claimId: req.claimId, bookingId: d.bookingId } };
     }
 
     if (req.purpose === 'rent') {
@@ -278,7 +287,7 @@ export class PurchaseGateway {
       purchase: q.purchase,
       walletBalance,
       // Booking changes and kit orders can be refunded through CamerPay only
-      canUseWallet: req.purpose !== 'date_change' && req.purpose !== 'essentials' && req.purpose !== 'rent' && req.purpose !== 'hall' && walletBalance >= q.amount && q.amount > 0,
+      canUseWallet: req.purpose !== 'date_change' && req.purpose !== 'essentials' && req.purpose !== 'rent' && req.purpose !== 'hall' && req.purpose !== 'damage' && walletBalance >= q.amount && q.amount > 0,
       planBoostsLeft,
       canUsePlanCredit: req.purpose === 'boost' && planBoostsLeft !== 0,
     };
@@ -356,6 +365,14 @@ export class PurchaseGateway {
       if (result === 'not_possible') return { result, purchase, reason: 'hall_part_not_payable' };
       // endsAt tells the waiting screen it is done
       return { result, purchase: { ...purchase, endsAt: payment.paidAt ?? new Date() } };
+    }
+
+    if (payment.purpose === 'damage') {
+      const paid = await this.damage.markPaid(String(purchase.claimId), { amount: payment.amount, checkoutPaymentId: String(payment._id), paidAt: payment.paidAt });
+      if (paid.result === 'not_possible') return { result: paid.result, purchase, reason: 'damage_not_payable' };
+      // Also when 'already_done': the server may have stopped before the wallet. Never counted twice.
+      await this.walletService.creditOnce(paid.hostId, payment.amount, `Damage: ${purchase.propertyTitle ?? ''}`.trim(), `DAMAGE-${payment._id}`);
+      return { result: paid.result, purchase: { ...purchase, endsAt: payment.paidAt ?? new Date() } };
     }
 
     if (payment.purpose === 'rent') {

@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsNumber, IsEnum, IsBoolean, IsArray, ValidateNested, Min, Max } from 'class-validator';
+import { ArrayMaxSize, IsString, IsOptional, IsNumber, IsEnum, IsBoolean, IsArray, ValidateNested, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SearchFrequency } from '../schemas/saved-search.schema';
 
@@ -59,7 +59,26 @@ export class SearchCriteriaDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(200)
   radius?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  propertyTypes?: string[];
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  guests?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  features?: string[];
 }
 
 export class CreateSavedSearchDto {

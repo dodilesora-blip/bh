@@ -228,6 +228,32 @@ export class EmailService {
     });
   }
 
+  /** The code for signing in in two steps, or for switching that on or off. Says whether it left. */
+  async sendSignInCode(recipientEmail: string, recipientName: string, code: string, purpose: 'login' | 'on' | 'off'): Promise<boolean> {
+    const t = await this.translatorFor(recipientEmail);
+    const displayName = await this.greetName(recipientEmail, recipientName);
+    const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+    const title = purpose === 'login' ? t('Your sign-in code', 'Votre code de connexion')
+      : purpose === 'on' ? t('Turn on two-step sign-in', 'Activer la connexion en deux étapes')
+      : t('Turn off two-step sign-in', 'Désactiver la connexion en deux étapes');
+    const intro = t('Enter this code in HoroHouse. It works for 10 minutes.', 'Saisissez ce code dans HoroHouse. Il est valable 10 minutes.');
+    const warn = purpose === 'login'
+      ? t("If this wasn't you, someone knows your password: change it now. Never give this code to anyone, HoroHouse will never ask for it.", "Si ce n'était pas vous, quelqu'un connaît votre mot de passe : changez-le maintenant. Ne donnez ce code à personne, HoroHouse ne vous le demandera jamais.")
+      : t("If this wasn't you, change your password now. Never give this code to anyone.", "Si ce n'était pas vous, changez votre mot de passe maintenant. Ne donnez ce code à personne.");
+    return this.safeSendMail({
+      to: recipientEmail,
+      subject: `${code} · ${title}`,
+      text: `${this.hi(t, displayName)}\n\n${intro}\n\n${code}\n\n${warn}\n\n${this.signoff(t)}`,
+      html: this.page(t, {
+        art: 'key', title,
+        intro: `${esc(this.hi(t, displayName))}<br/>${esc(intro)}`,
+        code: { label: t('Your code', 'Votre code'), value: code },
+        callout: { tone: 'blue', text: esc(warn) },
+        outro: this.signoff(t),
+      }),
+    });
+  }
+
   async sendPasswordResetConfirmation(
     recipientEmail: string,
     recipientName: string,

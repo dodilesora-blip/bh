@@ -8,7 +8,7 @@ import { HydratedDocument, Types } from 'mongoose';
 export type CheckoutMethod = 'mobile_money' | 'card' | 'wallet' | 'plan_credit' | 'app_store' | 'google_play';
 export const CHECKOUT_METHODS: CheckoutMethod[] = ['mobile_money', 'card', 'wallet', 'plan_credit', 'app_store', 'google_play'];
 /** What the payment is for */
-export type CheckoutPurpose = 'booking' | 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall';
+export type CheckoutPurpose = 'booking' | 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall' | 'damage';
 
 /** Subscription / boost details, fixed when the payment starts (price never comes from the app) */
 export interface CheckoutPurchase {
@@ -31,6 +31,8 @@ export interface CheckoutPurchase {
   endsAt?: Date;
   /** Date change: the request being paid for, and the booking it moves */
   changeId?: string;
+  /** Damage during a stay */
+  claimId?: string;
   bookingId?: string;
   checkIn?: Date;
   checkOut?: Date;
@@ -65,7 +67,7 @@ export type ReviewResolution = 'refunded_camerpay' | 'refunded_manually' | 'no_r
  */
 @Schema({ collection: 'checkout_payments', timestamps: true })
 export class CheckoutPayment {
-  @Prop({ type: String, enum: ['booking', 'subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall'], default: 'booking', index: true })
+  @Prop({ type: String, enum: ['booking', 'subscription', 'boost', 'date_change', 'essentials', 'rent', 'hall', 'damage'], default: 'booking', index: true })
   purpose!: CheckoutPurpose;
 
   /** Bookings only */

@@ -112,7 +112,7 @@ export class ChatService implements OnModuleInit {
         const them = new Types.ObjectId(supportId);
         const populate = (q: any) => q
             .populate('participants.userId', 'name profilePicture')
-            .populate('propertyId', 'title images price address city');
+            .populate('propertyId', 'title images price address city ownerId agentId listingType type');
 
         const existing = await populate(this.conversationModel.findOne({ 'participants.userId': { $all: [me, them] }, isSupport: true })).exec();
         if (existing) return existing;
@@ -307,7 +307,7 @@ export class ChatService implements OnModuleInit {
                     isSupport: { $ne: true },
                 })
                 .populate('participants.userId', 'name profilePicture')
-                .populate('propertyId', 'title images price address city')
+                .populate('propertyId', 'title images price address city ownerId agentId listingType type')
                 .exec();
 
             if (propConv) return propConv;
@@ -321,7 +321,7 @@ export class ChatService implements OnModuleInit {
                 isSupport: { $ne: true },
             })
             .populate('participants.userId', 'name profilePicture')
-            .populate('propertyId', 'title images price address city')
+            .populate('propertyId', 'title images price address city ownerId agentId listingType type')
             .exec();
     }
 
@@ -376,7 +376,7 @@ export class ChatService implements OnModuleInit {
                 this.conversationModel
                     .find(matchQuery)
                     .populate('participants.userId', 'name profilePicture')
-                    .populate('propertyId', 'title images price address city')
+                    .populate('propertyId', 'title images price address city ownerId agentId listingType type')
                     .sort({ 'lastMessage.createdAt': -1 })
                     .skip(skip)
                     .limit(limit)
@@ -448,7 +448,7 @@ export class ChatService implements OnModuleInit {
         const conversation = await this.conversationModel
             .findById(conversationId)
             .populate('participants.userId', 'name profilePicture')
-            .populate('propertyId', 'title images price address city')
+            .populate('propertyId', 'title images price address city ownerId agentId listingType type')
             .exec();
 
         if (!conversation) {
@@ -473,6 +473,8 @@ export class ChatService implements OnModuleInit {
     async sendMessage(
         userId: string,
         dto: SendMessageDto & { attachments?: MessageAttachment[] },
+        /** Only from the server itself (a special offer): never what a client sent */
+        extra?: Record<string, any>,
     ): Promise<Message> {
         try {
             const {
@@ -535,7 +537,7 @@ export class ChatService implements OnModuleInit {
                 propertyReference,
                 replyTo: replyTo ? new Types.ObjectId(replyTo) : undefined,
                 status: MessageStatus.SENT,
-                ...(flagged ? { metadata: { offPlatform: flagged } } : {}),
+                ...(flagged || extra ? { metadata: { ...extra, ...(flagged ? { offPlatform: flagged } : {}) } } : {}),
             });
             if (flagged) await this.noteOffPlatform(conversationId, userId, flagged);
 
@@ -860,7 +862,7 @@ export class ChatService implements OnModuleInit {
         const updatedConversation = await this.conversationModel
             .findById(conversationId)
             .populate('participants.userId', 'name profilePicture')
-            .populate('propertyId', 'title images price address city')
+            .populate('propertyId', 'title images price address city ownerId agentId listingType type')
             .exec();
 
         // Add null check after fetching updated conversation

@@ -75,6 +75,8 @@ export interface BookingPriceBreakdown {
   promoCode?: string;
   promoPercent?: number;
   promoDiscount?: number;
+  /** What the host's special offer took off the normal price */
+  specialOfferDiscount?: number;
 }
 
 export interface BookingPayout {
@@ -171,6 +173,7 @@ export class Booking {
       promoCode: { type: String },
       promoPercent: { type: Number },
       promoDiscount: { type: Number, default: 0 },
+      specialOfferDiscount: { type: Number, default: 0 },
     },
     required: true,
   })
@@ -182,6 +185,10 @@ export class Booking {
 
   @Prop({ default: 'XAF' })
   currency: string;
+
+  /** Booked from a price the host offered this guest in the chat */
+  @Prop({ type: Types.ObjectId, ref: 'SpecialOffer' })
+  specialOfferId?: Types.ObjectId;
 
   // ── Status ───────────────────────────────────────────────────────────────
 

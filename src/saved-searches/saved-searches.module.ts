@@ -6,6 +6,7 @@ import { SavedSearch, SavedSearchSchema } from './schemas/saved-search.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { Property, PropertySchema } from '../properties/schemas/property.schema';
 import { EmailModule } from '../email/email.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { EmailModule } from '../email/email.module';
       { name: Property.name, schema: PropertySchema },
     ]),
     EmailModule,
+    NotificationsModule,
   ],
   controllers: [SavedSearchesController],
   providers: [SavedSearchesService],

@@ -6,6 +6,7 @@ import { User, UserSchema } from './schemas/user.schema';
 import { Property, PropertySchema } from '../properties/schemas/property.schema';
 import { ConfigModule } from '@nestjs/config';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SystemSettingsModule } from '../system-settings/system-settings.module';
 import { ReviewsModule } from 'src/reviews/reviews.module';
 
 @Module({
@@ -17,6 +18,7 @@ import { ReviewsModule } from 'src/reviews/reviews.module';
     ConfigModule,
     ReviewsModule,
     NotificationsModule,
+    SystemSettingsModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

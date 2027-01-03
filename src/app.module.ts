@@ -31,6 +31,9 @@ import { ChatModule } from './chat/chat.module';
 import { LeadsModule } from './leads/leads.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { HallBookingsModule } from './hall-bookings/hall-bookings.module';
+import { DamageClaimsModule } from './damage-claims/damage-claims.module';
+import { SpecialOffersModule } from './special-offers/special-offers.module';
+import { TripGuestsModule } from './trip-guests/trip-guests.module';
 import { SystemSettingsModule } from './system-settings/system-settings.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { ReportsModule } from './reports/reports.module';
@@ -131,6 +134,9 @@ import { TeamModule } from './team/team.module';
     LeadsModule,
     AppointmentsModule,
     HallBookingsModule,
+    DamageClaimsModule,
+    SpecialOffersModule,
+    TripGuestsModule,
     SystemSettingsModule,
     BookingsModule,
     ReportsModule,

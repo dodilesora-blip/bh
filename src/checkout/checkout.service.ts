@@ -59,6 +59,7 @@ export interface CheckoutPaymentView {
     checkOut?: string;
     orderId?: string;
     orderNumber?: string;
+    claimId?: string;
   };
   method: 'mobile_money' | 'card' | 'wallet' | 'plan_credit';
   operator?: string;
@@ -289,8 +290,9 @@ export class CheckoutService implements OnModuleInit {
     purpose: CheckoutPurpose,
   ): Promise<CheckoutPaymentView> {
     const q = await this.purchases.quote(userId, {
-      purpose: purpose as 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall',
+      purpose: purpose as 'subscription' | 'boost' | 'date_change' | 'essentials' | 'rent' | 'hall' | 'damage',
       changeId: dto.changeId,
+      claimId: dto.claimId,
       hallBookingId: dto.hallBookingId,
       hallPart: dto.hallPart,
       cycleId: dto.cycleId,
@@ -303,7 +305,7 @@ export class CheckoutService implements OnModuleInit {
     });
 
     // A date-change payment has to be refundable through CamerPay like the rest of the booking.
-    if ((purpose === 'date_change' || purpose === 'essentials' || purpose === 'rent' || purpose === 'hall') && (dto.method === 'wallet' || dto.method === 'plan_credit')) {
+    if ((purpose === 'date_change' || purpose === 'essentials' || purpose === 'rent' || purpose === 'hall' || purpose === 'damage') && (dto.method === 'wallet' || dto.method === 'plan_credit')) {
       throw new BadRequestException({ code: 'METHOD_NOT_ALLOWED', message: 'Choisissez Mobile Money ou la carte pour ce paiement.' });
     }
     if (dto.method === 'wallet' || dto.method === 'plan_credit') return this.payInstantly(userId, dto, purpose, q);
@@ -889,6 +891,7 @@ export class CheckoutService implements OnModuleInit {
             checkOut: pu.checkOut ? new Date(pu.checkOut).toISOString() : undefined,
             orderId: pu.orderId,
             orderNumber: pu.orderNumber,
+            claimId: pu.claimId,
           }
         : undefined,
       method: doc.method,

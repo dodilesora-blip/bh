@@ -59,6 +59,10 @@ export class SystemSettings {
     @Prop({ default: true })
     allowRegistration: boolean;
 
+    /** A host must have an approved ID before putting a new home online. Homes already online stay. */
+    @Prop({ default: false })
+    requireHostId: boolean;
+
     @Prop({ type: FeatureFlags, default: () => ({}) })
     featureFlags: FeatureFlags;
 

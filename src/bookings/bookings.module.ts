@@ -7,6 +7,7 @@ import { User, UserSchema } from '../users/schemas/user.schema';
 import { BookingsService } from './bookings.service';
 import { BookingsController } from './bookings.controller';
 import { BookingsScheduler } from './bookings.scheduler';
+import { DamageClaim, DamageClaimSchema } from '../damage-claims/damage-claim.schema';
 import { RoomsModule } from '../rooms/rooms.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -19,6 +20,8 @@ import { CoHostsModule } from '../co-hosts/co-hosts.module';
       // Re-import Property & User so the service can query them directly
       { name: Property.name, schema: PropertySchema },
       { name: User.name, schema: UserSchema },
+      // A guest with unpaid damage can't book again
+      { name: DamageClaim.name, schema: DamageClaimSchema },
     ]),
     forwardRef(() => RoomsModule),
     forwardRef(() => PaymentsModule),

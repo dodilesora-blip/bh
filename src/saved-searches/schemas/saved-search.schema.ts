@@ -36,6 +36,11 @@ export class SavedSearch {
     latitude?: number;
     longitude?: number;
     radius?: number;
+    /** Several kinds of place at once (the app) */
+    propertyTypes?: string[];
+    guests?: number;
+    /** The app's yes/no filters (see search-query.ts) */
+    features?: string[];
   };
 
   // Email notification settings
@@ -60,6 +65,10 @@ export class SavedSearch {
 
   @Prop({ type: [Types.ObjectId], ref: 'Property', default: [] })
   newMatchingProperties: Types.ObjectId[];
+
+  /** Homes that matched already: not news. Missing on searches saved before 2027. */
+  @Prop({ type: [Types.ObjectId], default: undefined, select: true })
+  knownProperties?: Types.ObjectId[];
 }
 
 export const SavedSearchSchema = SchemaFactory.createForClass(SavedSearch);

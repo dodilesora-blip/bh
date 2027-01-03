@@ -1,3 +1,4 @@
+import { SystemSettingsService } from '../system-settings/system-settings.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/schemas/notification.schema';
 import {
@@ -126,6 +127,7 @@ export class UsersService {
     private configService: ConfigService,
     private reviewsService: ReviewsService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly systemSettings?: SystemSettingsService,
   ) {
     // Configure Cloudinary
     cloudinary.config({
@@ -2344,12 +2346,13 @@ export class UsersService {
 
   // ════════════════════════════════════════════════════════════════════════
   // HOST IDENTITY VERIFICATION
-  // Off by default. Set HOST_ID_REQUIRED=true to require an approved ID before a
-  // host can publish. The upload, the admin queue and the badge work either way.
+  // Off by default. An admin switches it on in the app (Hosts to verify), or
+  // HOST_ID_REQUIRED=true does: a host then needs an approved ID before publishing. The upload, the admin queue and the badge work either way.
   // ════════════════════════════════════════════════════════════════════════
 
-  isHostIdRequired(): boolean {
-    return String(this.configService.get<string>('HOST_ID_REQUIRED') ?? '').toLowerCase() === 'true';
+  async isHostIdRequired(): Promise<boolean> {
+    if (String(this.configService.get<string>('HOST_ID_REQUIRED') ?? '').toLowerCase() === 'true') return true;
+    return !!(await this.systemSettings?.getSettings())?.requireHostId;
   }
 
   /** What the app shows on the host's "Verify your identity" screen. */
@@ -2370,7 +2373,7 @@ export class UsersService {
       reviewedAt: hp.verificationReviewedAt ?? null,
       rejectionReason: hp.verificationRejectionReason ?? null,
       hasDocument: !!hp.governmentIdPublicId,
-      idRequired: this.isHostIdRequired(),
+      idRequired: await this.isHostIdRequired(),
     };
   }
 
@@ -2379,12 +2382,12 @@ export class UsersService {
    * approval in PropertiesService). Does nothing while HOST_ID_REQUIRED is off.
    */
   async assertHostCanPublish(userId: string): Promise<void> {
-    if (!this.isHostIdRequired()) return;
+    if (!(await this.isHostIdRequired())) return;
     const user = await this.userModel.findById(userId).select('role hostProfile.verificationStatus').lean().exec();
     if (!user) throw new NotFoundException('User not found');
     if ((user as any).role !== UserRole.HOST) return;
     if ((user as any).hostProfile?.verificationStatus !== HostVerificationStatus.VERIFIED) {
-      throw new ForbiddenException('Verify your identity before publishing a listing');
+      throw new ForbiddenException({ code: 'HOST_ID_REQUIRED', message: 'Verify your identity before publishing a listing' });
     }
   }
 

@@ -130,6 +130,9 @@ export const SIGNED_IN_FIELDS = [
   'googleId', 'appleId', 'password',
 ].join(' ');
 
+const TWO_FACTOR_TTL_MS = 10 * 60_000;
+const TWO_FACTOR_RESEND_MS = 45_000;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -440,6 +443,18 @@ async registerWithEmail(dto: RegisterWithEmailDto, req?: any): Promise<AuthToken
         throw new UnauthorizedException({ message: 'This account is deactivated', code: 'ACCOUNT_DEACTIVATED' });
       }
 
+      // Two-step sign-in: the password is right, now the code sent by email
+      if (user.twoFactorEnabled) {
+        const ticket = await this.sendTwoFactorCode(user, 'login');
+        throw new UnauthorizedException({
+          code: 'TWO_FACTOR_REQUIRED',
+          // What an app that doesn't know this step yet shows
+          message: 'This account uses two-step sign-in. Update HoroHouse to enter the code we emailed you.',
+          ticket,
+          email: AuthService.maskEmail(user.email ?? ''),
+        });
+      }
+
       this.logger.log(`User ${String((user as any)?._id ?? '')} logged in with email`);
 
       const tokens = await this.generateTokens(user, req);
@@ -449,9 +464,91 @@ async registerWithEmail(dto: RegisterWithEmailDto, req?: any): Promise<AuthToken
         user: user.toJSON(),
       };
     } catch (error) {
-      this.logger.error('Email login failed:', error);
+      if ((error as any)?.response?.code !== 'TWO_FACTOR_REQUIRED') this.logger.error('Email login failed:', error);
       throw error;
     }
+  }
+
+  // ── Two-step sign-in (a code by email after the password) ─────────────────
+
+  private static maskEmail(email: string): string {
+    const [name, domain] = email.split('@');
+    return domain ? `${name.slice(0, 2)}•••@${domain}` : '';
+  }
+
+  /** Emails a code and returns the ticket that goes with it. At most one email per 45 seconds. */
+  private async sendTwoFactorCode(user: UserDocument, purpose: 'login' | 'on' | 'off'): Promise<string> {
+    if (!user.email) throw new BadRequestException('Add an email address to your account first');
+    const ticket = crypto.randomBytes(32).toString('base64url');
+    const now = Date.now();
+    const old = await this.userModel.findById(user._id).select('+twoFactorPurpose +twoFactorExpires +twoFactorSentAt +twoFactorCodeHash').lean();
+    const recent = !!old?.twoFactorCodeHash && old.twoFactorPurpose === purpose
+      && !!old.twoFactorSentAt && now - new Date(old.twoFactorSentAt).getTime() < TWO_FACTOR_RESEND_MS
+      && !!old.twoFactorExpires && new Date(old.twoFactorExpires).getTime() > now;
+    if (recent) {
+      // The email is on its way: same code, and the wrong tries still count
+      await this.userModel.updateOne({ _id: user._id }, { $set: { twoFactorTicketHash: sha256(ticket) } });
+      return ticket;
+    }
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    await this.userModel.updateOne({ _id: user._id }, {
+      $set: {
+        twoFactorCodeHash: sha256(code), twoFactorTicketHash: sha256(ticket), twoFactorPurpose: purpose,
+        twoFactorExpires: new Date(now + TWO_FACTOR_TTL_MS), twoFactorSentAt: new Date(now), twoFactorAttempts: 0,
+      },
+    });
+    if (!(await this.emailService.sendSignInCode(user.email, user.name ?? '', code, purpose))) {
+      await this.clearTwoFactorCode(user._id);
+      throw new ServiceUnavailableException('We could not send the code. Try again in a moment.');
+    }
+    return ticket;
+  }
+
+  private async clearTwoFactorCode(id: any): Promise<void> {
+    await this.userModel.updateOne({ _id: id }, { $unset: { twoFactorCodeHash: 1, twoFactorTicketHash: 1, twoFactorPurpose: 1, twoFactorExpires: 1, twoFactorSentAt: 1, twoFactorAttempts: 1 } });
+  }
+
+  /** Counts the try first, so tries sent together can't get past the limit. Works once. */
+  private async useTwoFactorCode(filter: Record<string, unknown>, code: string): Promise<UserDocument> {
+    const user = await this.userModel
+      .findOneAndUpdate(
+        { ...filter, twoFactorExpires: { $gt: new Date() }, twoFactorAttempts: { $lt: MAX_CODE_ATTEMPTS } },
+        { $inc: { twoFactorAttempts: 1 } },
+      )
+      .select('+twoFactorCodeHash');
+    if (!user?.twoFactorCodeHash) throw new BadRequestException({ code: 'CODE_EXPIRED', message: 'This code no longer works. Ask for a new one.' });
+    if (!safeEqual(user.twoFactorCodeHash, sha256(String(code ?? '').trim()))) {
+      throw new BadRequestException({ code: 'WRONG_CODE', message: 'Wrong code. Check the last email we sent you.' });
+    }
+    const used = await this.userModel.updateOne({ _id: user._id, twoFactorCodeHash: user.twoFactorCodeHash }, { $unset: { twoFactorCodeHash: 1 } });
+    if (!used.modifiedCount) throw new BadRequestException({ code: 'CODE_EXPIRED', message: 'This code no longer works. Ask for a new one.' });
+    await this.clearTwoFactorCode(user._id);
+    return user;
+  }
+
+  async loginWithTwoFactor(ticket: string, code: string, req?: any): Promise<AuthTokens> {
+    const { _id } = await this.useTwoFactorCode({ twoFactorTicketHash: sha256(String(ticket)), twoFactorPurpose: 'login' }, code);
+    const user = await this.userModel.findById(_id);
+    if (!user || !user.isActive) throw new UnauthorizedException({ message: 'This account is deactivated', code: 'ACCOUNT_DEACTIVATED' });
+    const tokens = await this.generateTokens(user, req);
+    return { ...tokens, user: user.toJSON() };
+  }
+
+  /** Switching it on or off: first a code to the account's email, then that code back */
+  async requestTwoFactorChange(userId: string, on: boolean): Promise<{ email: string }> {
+    const user = await this.userModel.findById(userId).select('+password');
+    if (!user) throw new NotFoundException('User not found');
+    if (!!user.twoFactorEnabled === on) throw new BadRequestException(on ? 'Two-step sign-in is already on' : 'Two-step sign-in is already off');
+    if (on && !user.password) throw new BadRequestException({ code: 'NO_PASSWORD', message: 'You sign in with Google or Apple, which already protect your account. Two-step sign-in is for accounts with a password.' });
+    await this.sendTwoFactorCode(user, on ? 'on' : 'off');
+    return { email: AuthService.maskEmail(user.email ?? '') };
+  }
+
+  async confirmTwoFactorChange(userId: string, on: boolean, code: string): Promise<{ twoFactorEnabled: boolean }> {
+    const user = await this.useTwoFactorCode({ _id: userId, twoFactorPurpose: on ? 'on' : 'off' }, code);
+    await this.userModel.updateOne({ _id: user._id }, { $set: { twoFactorEnabled: on } });
+    this.logger.log(`Two-step sign-in ${on ? 'on' : 'off'} for ${userId}`);
+    return { twoFactorEnabled: on };
   }
 
   /**
@@ -1034,35 +1131,6 @@ async registerWithEmail(dto: RegisterWithEmailDto, req?: any): Promise<AuthToken
     this.logger.log(`Password changed for user: ${user._id}`);
 
     return { message: 'Password changed successfully' };
-  }
-
-  /**
-   * Enable two-factor authentication
-   */
-  async enable2FA(_user: User): Promise<{ message: string; secret?: string }> {
-    // Sign-in never asks for a second code yet, so turning this "on" protected nothing
-    // while telling people it did. Refused until there is a real authenticator flow.
-    throw new BadRequestException('Two-step verification is not available yet');
-  }
-
-  /**
-   * Disable two-factor authentication
-   */
-  async disable2FA(user: User): Promise<{ message: string }> {
-    try {
-      const userId = user._id ? user._id.toString() : (user as any).id || (user as any).sub;
-      await this.userModel.findByIdAndUpdate(userId, {
-        twoFactorEnabled: false,
-        twoFactorSecret: undefined
-      });
-
-      this.logger.log(`2FA disabled for user: ${userId}`);
-
-      return { message: 'Two-factor authentication disabled successfully' };
-    } catch (error) {
-      this.logger.error('2FA disable failed:', error);
-      throw error;
-    }
   }
 
   /**

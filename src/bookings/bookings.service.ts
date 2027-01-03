@@ -10,6 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PromoCodesService } from '../host-plans/promo-codes.service';
+import { DamageClaim, DamageClaimDocument } from '../damage-claims/damage-claim.schema';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 
@@ -120,7 +121,47 @@ export class BookingsService {
     private readonly hostPayouts: HostPayoutsService,
     private readonly coHosts: CoHostsService,
     @Optional() private readonly promoCodes?: PromoCodesService,
+    @Optional() @InjectModel(DamageClaim.name) private readonly damageClaims?: Model<DamageClaimDocument>,
   ) { }
+
+  /** The price the host offered. Never dearer than today's normal price. */
+  private applyOffer(priceBreakdown: any, total: number) {
+    const discount = Math.max(0, priceBreakdown.totalAmount - total);
+    priceBreakdown.specialOfferDiscount = discount;
+    priceBreakdown.totalAmount -= discount;
+  }
+
+  /** Damage HoroHouse decided on, or the guest agreed to, is paid before the next stay */
+  private async assertNothingOwed(guestId: string): Promise<void> {
+    const owed = await this.damageClaims?.exists({ guestId: new Types.ObjectId(guestId), status: 'awaiting_payment' });
+    if (owed) {
+      throw new ForbiddenException({
+        code: 'DAMAGE_UNPAID',
+        message: 'You have damage to pay for from an earlier stay. Pay it in Trips before booking again.',
+      });
+    }
+  }
+
+  /** What a stay would cost this many guests, checked like a booking but without making one */
+  async quoteStay(p: { propertyId: string; roomId?: string; checkIn: string; checkOut: string; guests: number }) {
+    if (!Types.ObjectId.isValid(p.propertyId)) throw new BadRequestException('Invalid property ID');
+    const property: any = await this.propertyModel.findById(p.propertyId).exec();
+    if (!property) throw new NotFoundException('Property not found');
+    if (property.listingType !== 'short_term' || property.approvalStatus !== ApprovalStatus.APPROVED
+      || !property.isActive || property.availability !== PropertyStatus.ACTIVE) {
+      throw new BadRequestException('This property is not available for booking');
+    }
+    const { checkIn, checkOut, nights } = this.assertStayAllowed(property, new Date(p.checkIn), new Date(p.checkOut));
+    const room: any = p.roomId ? await this.roomsService.getRoomById(p.roomId) : null;
+    if (room && (String(room.propertyId) !== String(property._id) || room.isActive === false)) {
+      throw new BadRequestException('This room does not belong to this property');
+    }
+    const maxGuests = room?.maxGuests ?? property.shortTermAmenities?.maxGuests ?? 99;
+    if (p.guests > maxGuests) throw new BadRequestException(`This property accommodates a maximum of ${maxGuests} guest(s)`);
+    if (room) await this.roomsService.assertRoomDatesAvailable(String(room._id), checkIn, checkOut);
+    else await this.assertDatesAvailable(String(property._id), checkIn, checkOut);
+    return { property, room, checkIn, checkOut, nights, priceBreakdown: this.computePrice(property, nights, room, checkIn, p.guests) };
+  }
 
   /** The host's promo code on a stay: a percentage off the nights, after other discounts */
   private applyPromo(priceBreakdown: any, percent: number, code: string) {
@@ -142,7 +183,8 @@ export class BookingsService {
    * max guests. Computes full price breakdown. If property.isInstantBookable,
    * status is set to CONFIRMED immediately.
    */
-  async createBooking(dto: CreateBookingDto, guest: User): Promise<Booking> {
+  async createBooking(dto: CreateBookingDto, guest: User, offer?: { id: string; total: number }): Promise<Booking> {
+    await this.assertNothingOwed(String(guest._id));
     // ── 1. Resolve & validate the property ──────────────────────────────────
     const property = await this.propertyModel
       .findById(dto.propertyId)
@@ -225,7 +267,9 @@ export class BookingsService {
     }).exec();
     if (existingHold) {
       // Same stay but the guest switched breakfast on/off: price differs, so start over
-      const sameRate = !!(existingHold as any).withBreakfast === withBreakfast;
+      // (or it was at another price: a special offer, or not one)
+      const sameRate = !!(existingHold as any).withBreakfast === withBreakfast
+        && String((existingHold as any).specialOfferId ?? '') === (offer?.id ?? '');
       if (sameRate && existingHold.expiresAt!.getTime() > now.getTime() + RESUME_MIN_MS) {
         return existingHold;
       }
@@ -273,7 +317,8 @@ export class BookingsService {
     }
     // The host's promo code (counted now; given back if the booking isn't saved)
     let promoUsed: string | undefined;
-    if (dto.promoCode && this.promoCodes) {
+    if (offer) this.applyOffer(priceBreakdown, offer.total);
+    else if (dto.promoCode && this.promoCodes) {
       const promo = await this.promoCodes.use(dto.promoCode, dto.propertyId, nights);
       promoUsed = promo.code;
       this.applyPromo(priceBreakdown, promo.percentOff, promo.code);
@@ -301,9 +346,11 @@ export class BookingsService {
         fresh?.identityVerification?.status === 'verified' ||
         fresh?.hostProfile?.verificationStatus === 'verified';
     }
+    // A special offer is the host's yes already: the guest only has to pay
     const isInstantBook =
-      !!(property as any).isInstantBookable &&
-      (!(property as any).instantBookRequiresVerifiedGuest || guestVerified);
+      !!offer ||
+      (!!(property as any).isInstantBookable &&
+        (!(property as any).instantBookRequiresVerifiedGuest || guestVerified));
     const initialStatus = BookingStatus.PENDING;
     const confirmedAt = undefined;
 
@@ -337,6 +384,7 @@ export class BookingsService {
       expiresAt,
       guestNote: dto.guestNote,
       withBreakfast,
+      ...(offer ? { specialOfferId: new Types.ObjectId(offer.id) } : {}),
     });
 
     let saved: BookingDocument;
@@ -1391,6 +1439,11 @@ export class BookingsService {
     // A promo code used at booking keeps its percentage on the new dates
     const pb: any = booking.priceBreakdown ?? {};
     if (pb.promoCode && pb.promoPercent > 0) this.applyPromo(priceBreakdown, pb.promoPercent, pb.promoCode);
+    // So does a special offer
+    if (pb.specialOfferDiscount > 0) {
+      const share = pb.totalAmount / (pb.totalAmount + pb.specialOfferDiscount);
+      this.applyOffer(priceBreakdown, Math.round(priceBreakdown.totalAmount * share));
+    }
     return { nights, priceBreakdown };
   }
 

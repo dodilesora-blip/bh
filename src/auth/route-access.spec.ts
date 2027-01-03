@@ -65,6 +65,7 @@ const everyoneElse = Object.values(UserRole).filter((r) => r !== UserRole.ADMIN)
 
 /** Routes anyone can call without signing in. Adding one here is a decision, not an accident. */
 const OPEN = new Set<string>([
+  'POST /auth/login/code',
   'GET /auth/google',
   'GET /auth/google/callback',
   'GET /bookings/availability/:propertyId',

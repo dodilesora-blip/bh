@@ -57,7 +57,7 @@ function setup(paid = 0) {
   const credited = new Set<string>();
   const wallet: any = { creditOnce: jest.fn(async (_u: string, _a: number, _d: string, ref: string) => { const first = !credited.has(ref); credited.add(ref); return first; }) };
   const transactions: any = { updateOne: jest.fn(async () => ({})) };
-  const gateway = new PurchaseGateway(transactions, none, none, users, none, none, none, none, wallet, none, none, rent, none, none);
+  const gateway = new PurchaseGateway(transactions, none, none, users, none, none, none, none, wallet, none, none, rent, none, none, none);
   const payments = paymentsModel();
   let status = 'pending';
   const camerpay: any = {

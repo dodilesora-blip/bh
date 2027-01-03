@@ -488,6 +488,26 @@ export class User {
   @Prop({ select: false })
   twoFactorSecret?: string;
 
+  /** Sign-in in two steps: the code sent by email, hashed, and what it is for */
+  @Prop({ select: false })
+  twoFactorCodeHash?: string;
+
+  /** What the app sends back with the code, so the password isn't asked twice (hashed) */
+  @Prop({ select: false })
+  twoFactorTicketHash?: string;
+
+  @Prop({ type: String, select: false })
+  twoFactorPurpose?: 'login' | 'on' | 'off';
+
+  @Prop({ select: false })
+  twoFactorExpires?: Date;
+
+  @Prop({ select: false })
+  twoFactorSentAt?: Date;
+
+  @Prop({ default: 0, select: false })
+  twoFactorAttempts?: number;
+
   // ── One-time Google sign-in code (app swaps it for tokens with PKCE) ─────
   @Prop({ select: false })
   oauthCodeHash?: string;
@@ -893,6 +913,12 @@ UserSchema.set('toJSON', {
     delete ret.emailVerificationToken;
     delete ret.resetPasswordToken;
     delete ret.twoFactorSecret;
+    delete ret.twoFactorCodeHash;
+    delete ret.twoFactorTicketHash;
+    delete ret.twoFactorPurpose;
+    delete ret.twoFactorExpires;
+    delete ret.twoFactorSentAt;
+    delete ret.twoFactorAttempts;
     delete ret.phoneVerificationAttempts;
     delete ret.oauthCodeHash;
     delete ret.oauthCodeChallenge;

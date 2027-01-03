@@ -26,6 +26,9 @@ import {
   RegisterEmailDto,
   RegisterPhoneDto,
   LoginEmailDto,
+  LoginCodeDto,
+  TwoStepRequestDto,
+  TwoStepConfirmDto,
   LoginPhoneDto,
   SendPhoneCodeRequestDto,
   VerifyPhoneRequestDto,
@@ -172,6 +175,22 @@ export class AuthController {
     @Res({ passthrough: true }) res: FastifyReply,
   ): Promise<AuthTokens> {
     const tokens = await this.authService.loginWithEmail(dto, req);
+    this.setAuthCookies(res, tokens);
+    return tokens;
+  }
+
+  /** Second step, for accounts with two-step sign-in: login/email answered TWO_FACTOR_REQUIRED */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Post('login/code')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Finish signing in with the emailed code' })
+  async loginWithCode(
+    @Body() dto: LoginCodeDto,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) res: FastifyReply,
+  ): Promise<AuthTokens> {
+    const tokens = await this.authService.loginWithTwoFactor(dto.ticket, dto.code, req);
     this.setAuthCookies(res, tokens);
     return tokens;
   }
@@ -532,24 +551,26 @@ export class AuthController {
     return this.authService.changePassword(userId, body.currentPassword, body.newPassword, (req.user as any).sessionId);
   }
 
-  @Post('enable-2fa')
+  @Post('two-step')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Enable two-factor authentication' })
-  @ApiResponse({ status: 200, description: '2FA enabled successfully' })
-  async enable2FA(@Req() req: FastifyRequest & { user: User }) {
-    return this.authService.enable2FA(req.user);
+  @ApiOperation({ summary: 'Turn two-step sign-in on or off: emails a code' })
+  async requestTwoStep(@Body() body: TwoStepRequestDto, @Req() req: FastifyRequest & { user: User | JwtPayload }) {
+    const userId = '_id' in req.user ? req.user._id.toString() : req.user.sub;
+    return this.authService.requestTwoFactorChange(userId, body.on);
   }
 
-  @Post('disable-2fa')
+  @Post('two-step/confirm')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Disable two-factor authentication' })
-  @ApiResponse({ status: 200, description: '2FA disabled successfully' })
-  async disable2FA(@Req() req: FastifyRequest & { user: User }) {
-    return this.authService.disable2FA(req.user);
+  @ApiOperation({ summary: 'Turn two-step sign-in on or off: the emailed code' })
+  async confirmTwoStep(@Body() body: TwoStepConfirmDto, @Req() req: FastifyRequest & { user: User | JwtPayload }) {
+    const userId = '_id' in req.user ? req.user._id.toString() : req.user.sub;
+    return this.authService.confirmTwoFactorChange(userId, body.on, body.code);
   }
 
   @Get('sessions')
