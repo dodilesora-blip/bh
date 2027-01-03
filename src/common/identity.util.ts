@@ -6,3 +6,8 @@
 export function isIdentityVerified(user: any): boolean {
   return user?.identityVerification?.status === 'verified' || user?.hostProfile?.verificationStatus === 'verified';
 }
+
+/** 'verified' by either check, otherwise where the person's own check stands */
+export function identityStatus(user: any): string {
+  return isIdentityVerified(user) ? 'verified' : (user?.identityVerification?.status ?? 'unverified');
+}

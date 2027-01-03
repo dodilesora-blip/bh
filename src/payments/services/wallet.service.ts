@@ -721,8 +721,10 @@ export class WalletService {
 
   /** The saved destination for this kind of withdrawal (Mobile Money or bank) */
   private savedPayoutFor(wallet: any, method: string) {
-    const to = this.savedPayoutOf(method === 'bank_transfer' ? { ...wallet, mobileMoneyNumber: undefined } : { ...wallet, bankAccountNumber: undefined });
-    return to;
+    // Read field by field: `wallet` is a database record, and copying it with { ...wallet } loses them all
+    return this.savedPayoutOf(method === 'bank_transfer'
+      ? { bankAccountNumber: wallet.bankAccountNumber, bankAccountName: wallet.bankAccountName }
+      : { mobileMoneyNumber: wallet.mobileMoneyNumber, mobileMoneyProvider: wallet.mobileMoneyProvider });
   }
 
   /** Requests the automatic withdrawal when it's due. True when one was requested. */

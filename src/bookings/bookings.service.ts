@@ -133,10 +133,12 @@ export class BookingsService {
 
   /** Damage HoroHouse decided on, or the guest agreed to, is paid before the next stay */
   private async assertNothingOwed(guestId: string): Promise<void> {
-    const owed = await this.damageClaims?.exists({ guestId: new Types.ObjectId(guestId), status: 'awaiting_payment' });
+    const owed = await this.damageClaims?.findOne({ guestId: new Types.ObjectId(guestId), status: 'awaiting_payment' }).select('bookingId').lean();
     if (owed) {
       throw new ForbiddenException({
         code: 'DAMAGE_UNPAID',
+        // The stay to pay for, so the app can open it
+        bookingId: String(owed.bookingId),
         message: 'You have damage to pay for from an earlier stay. Pay it in Trips before booking again.',
       });
     }

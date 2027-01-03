@@ -1,4 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
+import { model } from 'mongoose';
+import { WalletSchema } from '../schemas/wallet.schema';
 import { WalletService } from './wallet.service';
 
 const TX = '507f1f77bcf86cd799439021';
@@ -204,6 +206,18 @@ describe('withdrawals go to the saved payout method only', () => {
     const { service, debit } = setup(wallet({ payoutMethodChangedAt: new Date(Date.now() - 3_600_000) }));
     expect(await codeOf(service.requestWithdrawal(HOST, 10000, 'mtn_momo', { phoneNumber: '677123456' }))).toBe('PAYOUT_METHOD_NEW');
     expect(debit).not.toHaveBeenCalled();
+  });
+
+  // What the database gives back isn't a plain object: its fields are lost when it's copied
+  it('finds the saved number and bank account on a real wallet record', async () => {
+    const WalletModel = model('WithdrawalTestWallet', WalletSchema);
+    const real = () => new WalletModel({ ...wallet(), userId: HOST, bankAccountNumber: '1000200030', bankAccountName: 'Test' });
+    const momo = setup(real());
+    await codeOf(momo.service.requestWithdrawal(HOST, 10000, 'mtn_momo', { phoneNumber: '677123456' }));
+    expect(momo.debit).toHaveBeenCalledWith(HOST, 10000, 'Withdrawal via mtn_momo', expect.any(String), { availableOnly: true });
+    const bank = setup(real());
+    await codeOf(bank.service.requestWithdrawal(HOST, 10000, 'bank_transfer', { accountNumber: '1000200030' }));
+    expect(bank.debit).toHaveBeenCalledWith(HOST, 10000, 'Withdrawal via bank_transfer', expect.any(String), { availableOnly: true });
   });
 
   it('accepts the saved number, written any way', async () => {

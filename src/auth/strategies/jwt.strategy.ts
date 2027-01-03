@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Strategy, ExtractJwt } from 'passport-jwt';
 
 import { AuthService, JwtPayload } from '../auth.service';
+import { identityStatus } from '../../common/identity.util';
 import { UserDocument } from '../../users/schemas/user.schema';
 
 @Injectable()
@@ -62,6 +63,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         googleId: user.googleId,            // Social connection status
         appleId: user.appleId,
         hasPassword: !!(user as any).password, // password is select:false; validateUser asks for it
+        twoFactorEnabled: !!user.twoFactorEnabled,
+        // Only the answer: verify-token sends it to the app
+        identityVerification: { status: identityStatus(user) },
       };
     } catch {
       throw new UnauthorizedException('Invalid token');

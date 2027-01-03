@@ -523,6 +523,7 @@ export class AuthController {
           googleId: (req.user as any).googleId,
           appleId: (req.user as any).appleId,
           hasPassword: !!(req.user as any).hasPassword,
+          twoFactorEnabled: !!(req.user as any).twoFactorEnabled,
           onboardingCompleted: (req.user as any).onboardingCompleted ?? false,
           onboardingStatus: (req.user as any).onboardingStatus || 'completed',
           // So the app knows the identity check is done (hosts verified through hostProfile count too)

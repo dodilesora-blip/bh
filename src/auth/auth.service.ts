@@ -127,7 +127,7 @@ export const SIGNED_IN_FIELDS = [
   'isActive', 'sessions.id', 'sessions.isActive', 'sessions.expiresAt',
   'name', 'email', 'phoneNumber', 'role', 'staffPermissions', 'emailVerified', 'phoneVerified', 'profilePicture',
   'preferences', 'agentPreferences', 'onboardingCompleted', 'onboardingStatus', 'licenseNumber', 'agency',
-  'googleId', 'appleId', 'password',
+  'googleId', 'appleId', 'password', 'twoFactorEnabled', 'identityVerification.status', 'hostProfile.verificationStatus',
 ].join(' ');
 
 const TWO_FACTOR_TTL_MS = 10 * 60_000;
